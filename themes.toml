@@ -1,0 +1,61 @@
+# Weekly mindset themes. Owner-editable — no code changes needed.
+# The bot rotates through [[theme]] entries in order, one per ISO week, starting at rotation_anchor.
+# To pick a specific theme for a week, add it under [overrides] (or use /admin theme).
+# Each week's theme is snapshotted when used, so editing this file never changes past trackers.
+#
+# square: the Unicode colored square used in trackers and progress bars.
+# accent: hex color used for embed accents.
+# line:   the short shared copy. {color} and {name} are filled in automatically.
+
+rotation_anchor = "2027-W01"
+
+[overrides]
+# "2027-W05" = "Purpose"
+
+[[theme]]
+name = "Courage"
+color = "orange"
+square = "🟧"
+accent = "#F28C28"
+quote = "Courage is taking action even when you don't feel ready."
+line = "This week, orange represents courage. Let every square you fill remind you to act despite your fears."
+
+[[theme]]
+name = "Consistency"
+color = "purple"
+square = "🟪"
+accent = "#8E5BD6"
+quote = "Small steps repeated become lasting change."
+line = "This week, purple represents consistency. Let every square you fill remind you that small steps add up."
+
+[[theme]]
+name = "Discipline"
+color = "blue"
+square = "🟦"
+accent = "#3B82F6"
+quote = "Keep showing up when motivation fades."
+line = "This week, blue represents discipline. Let every square you fill remind you to keep showing up."
+
+[[theme]]
+name = "Growth"
+color = "green"
+square = "🟩"
+accent = "#22A559"
+quote = "Focus on progress, not perfection."
+line = "This week, green represents growth. Let every square you fill remind you that progress beats perfection."
+
+[[theme]]
+name = "Resilience"
+color = "red"
+square = "🟥"
+accent = "#E0413A"
+quote = "A setback is a chance to choose your next step."
+line = "This week, red represents resilience. Let every square you fill remind you to choose your next step."
+
+[[theme]]
+name = "Purpose"
+color = "yellow"
+square = "🟨"
+accent = "#E9B824"
+quote = "Remember what makes your effort meaningful."
+line = "This week, yellow represents purpose. Let every square you fill remind you why your effort matters."

@@ -1,0 +1,25 @@
+"""Non-approved supporting text written for the bot (owner may revise).
+
+Anything here is NOT from the approved copy list; keep it short, friendly and in English.
+"""
+
+# Stage-2 variant when there is no further required check-in this week (spec: do not threaten a
+# nonexistent third strike).
+STRIKE_2_WEEK_ENDING = (
+    "⚠️ {member}, you've missed two check-ins in a row. This challenge week is ending, "
+    "but you can still report those days late. Even on hard days, showing up is a victory."
+)
+
+PAUSE_WELCOME_BACK = (
+    "👋 **Welcome back, {name}!**\n\n"
+    "Your pause has ended. We're glad you're here.\n"
+    "Whenever you're ready, set up your goals and join the weekly challenge."
+)
+PAUSE_WINDOW_OPEN = "Registration for **{week}** is open until **{closes}** (your local time)."
+PAUSE_WINDOW_CLOSED = (
+    "Registration for the next challenge week opens **{opens}** (your local time). "
+    "You can prepare your goals now — you'll confirm when registration opens."
+)
+
+NOT_YOUR_TRACKER = "This tracker belongs to another member — only they can update it. Cheer them on in the chat! 💬"
+NOT_ADMIN = "This command is for Momentum Fleet admins."

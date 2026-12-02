@@ -1,0 +1,234 @@
+"""Calendar, ISO week and deadline rules (master spec §2.2).
+
+All instants are timezone-aware UTC datetimes. All member-facing rules are evaluated in the member's
+own IANA time zone using ``zoneinfo``. Deadlines are computed from local calendar dates, never by
+adding 24 hours, so DST changes are handled correctly.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
+
+NOON = time(12, 0)
+REMINDER_TIME = time(9, 0)
+MIDNIGHT = time(0, 0)
+
+WEEKDAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+WEEKDAY_LETTERS = ("M", "T", "W", "T", "F", "S", "S")
+
+_WEEK_RE = re.compile(r"^(\d{4})-W(\d{2})$")
+
+
+# --------------------------------------------------------------------------- ISO weeks
+
+
+@dataclass(frozen=True, order=True)
+class WeekId:
+    """An ISO year + ISO week, e.g. 2027-W01. Never use the week number alone."""
+
+    iso_year: int
+    iso_week: int
+
+    def __post_init__(self) -> None:
+        # date.fromisocalendar validates the combination (e.g. W53 only exists in some years).
+        date.fromisocalendar(self.iso_year, self.iso_week, 1)
+
+    @classmethod
+    def of(cls, d: date) -> WeekId:
+        iso = d.isocalendar()
+        return cls(iso.year, iso.week)
+
+    @classmethod
+    def parse(cls, text: str) -> WeekId:
+        m = _WEEK_RE.match(text.strip())
+        if not m:
+            raise ValueError(f"Invalid ISO week: {text!r} (expected e.g. 2027-W01)")
+        return cls(int(m.group(1)), int(m.group(2)))
+
+    def __str__(self) -> str:
+        return f"{self.iso_year}-W{self.iso_week:02d}"
+
+    @property
+    def short(self) -> str:
+        return f"W{self.iso_week:02d}"
+
+    @property
+    def monday(self) -> date:
+        return date.fromisocalendar(self.iso_year, self.iso_week, 1)
+
+    @property
+    def sunday(self) -> date:
+        return self.monday + timedelta(days=6)
+
+    def days(self) -> list[date]:
+        return [self.monday + timedelta(days=i) for i in range(7)]
+
+    def contains(self, d: date) -> bool:
+        return self.monday <= d <= self.sunday
+
+    def next(self) -> WeekId:
+        return WeekId.of(self.monday + timedelta(days=7))
+
+    def prev(self) -> WeekId:
+        return WeekId.of(self.monday - timedelta(days=7))
+
+    def ordinal(self) -> int:
+        """Monotonic index (weeks since 0001-01-01's ISO week) for deterministic rotations."""
+        return self.monday.toordinal() // 7
+
+
+# --------------------------------------------------------------------------- time zones
+
+_ALLOWED_PREFIXES = (
+    "Africa/", "America/", "Antarctica/", "Arctic/", "Asia/", "Atlantic/", "Australia/",
+    "Europe/", "Indian/", "Pacific/",
+)
+
+
+@lru_cache(maxsize=1)
+def _canonical_zones() -> frozenset[str]:
+    return frozenset(z for z in available_timezones() if z.startswith(_ALLOWED_PREFIXES) or z == "UTC")
+
+
+def is_valid_timezone(name: str) -> bool:
+    """True only for region-style IANA names (e.g. America/Chicago) or UTC.
+
+    Ambiguous abbreviations such as CST or IST and legacy aliases such as US/Central are rejected.
+    """
+    return name in _canonical_zones()
+
+
+def get_zone(name: str) -> ZoneInfo:
+    if not is_valid_timezone(name):
+        raise ValueError(
+            f"Unknown or ambiguous time zone {name!r}. Use an IANA name such as America/Chicago."
+        )
+    try:
+        return ZoneInfo(name)
+    except ZoneInfoNotFoundError as exc:  # pragma: no cover - guarded above
+        raise ValueError(f"Unknown time zone {name!r}") from exc
+
+
+def search_timezones(query: str, limit: int = 25) -> list[str]:
+    """Autocomplete helper. Discord allows at most 25 choices."""
+    q = query.strip().lower().replace(" ", "_")
+    zones = sorted(_canonical_zones())
+    if not q:
+        popular = [
+            "America/Chicago", "America/New_York", "America/Denver", "America/Los_Angeles",
+            "America/Mexico_City", "America/Bogota", "America/Sao_Paulo", "Europe/London",
+            "Europe/Madrid", "Europe/Berlin", "Africa/Lagos", "Asia/Dubai", "Asia/Kolkata",
+            "Asia/Manila", "Asia/Singapore", "Asia/Tokyo", "Australia/Sydney", "Pacific/Auckland", "UTC",
+        ]
+        return popular[:limit]
+    starts = [z for z in zones if z.lower().split("/")[-1].startswith(q) or z.lower().startswith(q)]
+    contains = [z for z in zones if q in z.lower() and z not in starts]
+    return (starts + contains)[:limit]
+
+
+# --------------------------------------------------------------------------- local <-> UTC
+
+
+def local_instant(d: date, t: time, tz: ZoneInfo) -> datetime:
+    """UTC instant of local wall-clock time ``t`` on local date ``d``.
+
+    For a wall time that does not exist (DST gap), zoneinfo applies the pre-transition offset,
+    which yields an instant just after the gap — acceptable for midnight/noon boundaries.
+    """
+    return datetime.combine(d, t, tzinfo=tz).astimezone(UTC)
+
+
+def local_date(instant: datetime, tz: ZoneInfo) -> date:
+    return instant.astimezone(tz).date()
+
+
+def local_now(instant: datetime, tz: ZoneInfo) -> datetime:
+    return instant.astimezone(tz)
+
+
+# --------------------------------------------------------------------------- deadlines
+
+
+def checkin_deadline(d: date, tz: ZoneInfo) -> datetime:
+    """Check-in for active date D is due BEFORE 12:00 noon on D+1, local time (exclusive)."""
+    return local_instant(d + timedelta(days=1), NOON, tz)
+
+
+def is_on_time(submitted: datetime, d: date, tz: ZoneInfo) -> bool:
+    """11:59:59 local on D+1 is on time; 12:00:00 is late."""
+    return submitted < checkin_deadline(d, tz)
+
+
+def reminder_instant(d: date, tz: ZoneInfo) -> datetime:
+    """Private pre-deadline reminder for date D: 09:00 local on D+1."""
+    return local_instant(d + timedelta(days=1), REMINDER_TIME, tz)
+
+
+def registration_opens(week: WeekId, tz: ZoneInfo) -> datetime:
+    """Enrollment for ``week`` opens Sunday 00:00 local (the day before its Monday)."""
+    return local_instant(week.monday - timedelta(days=1), MIDNIGHT, tz)
+
+
+def registration_closes(week: WeekId, tz: ZoneInfo) -> datetime:
+    """Enrollment closes Monday 12:00 local (exclusive). Displayed as Monday 11:59 AM."""
+    return local_instant(week.monday, NOON, tz)
+
+
+def registration_open(week: WeekId, tz: ZoneInfo, now: datetime) -> bool:
+    return registration_opens(week, tz) <= now < registration_closes(week, tz)
+
+
+def enrollable_week(tz: ZoneInfo, now: datetime) -> WeekId | None:
+    """The week a member can register for right now, if any.
+
+    Sunday (any time) -> the upcoming week. Monday before noon -> the current week.
+    """
+    today = local_date(now, tz)
+    if today.weekday() == 6:
+        week = WeekId.of(today + timedelta(days=1))
+    else:
+        week = WeekId.of(today)
+    return week if registration_open(week, tz, now) else None
+
+
+def next_registration_opening(tz: ZoneInfo, now: datetime) -> datetime:
+    """Start of the next registration window that has not opened yet (or the current one if open)."""
+    week = enrollable_week(tz, now)
+    if week is not None:
+        return registration_opens(week, tz)
+    today = local_date(now, tz)
+    upcoming = WeekId.of(today).next()
+    return registration_opens(upcoming, tz)
+
+
+def tracker_publish_instant(week: WeekId, tz: ZoneInfo) -> datetime:
+    """New tracker appears Monday 00:00 local (or immediately if confirmed after that)."""
+    return local_instant(week.monday, MIDNIGHT, tz)
+
+
+def week_finalize_instant(week: WeekId, tz: ZoneInfo) -> datetime:
+    """A member's week is finalized Monday noon local after the week (= Sunday's check-in deadline)."""
+    return checkin_deadline(week.sunday, tz)
+
+
+def format_local(instant: datetime, tz: ZoneInfo, with_date: bool = True) -> str:
+    """Human-friendly local time, e.g. 'Mon, Jan 4 · 11:59 AM'."""
+    lt = instant.astimezone(tz)
+    hour = lt.strftime("%I:%M %p").lstrip("0")
+    if not with_date:
+        return hour
+    return f"{lt.strftime('%a')}, {lt.strftime('%b')} {lt.day} · {hour}"
+
+
+def format_deadline(d: date, tz: ZoneInfo) -> str:
+    """Display the last allowed minute (11:59 AM) of the check-in for date D."""
+    last_minute = checkin_deadline(d, tz) - timedelta(minutes=1)
+    return format_local(last_minute, tz)
+
+
+def format_date(d: date) -> str:
+    return f"{d.strftime('%a')}, {d.strftime('%b')} {d.day}"

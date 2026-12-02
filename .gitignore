@@ -1,0 +1,27 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Local runtime data (database, backups, logs)
+*.sqlite3
+*.sqlite3-*
+*.db
+data/
+backups/
+logs/
+*.log
+
+# Local config with real IDs (commit config.example.toml instead)
+config.toml
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/

@@ -1,0 +1,41 @@
+[project]
+name = "momentum-fleet"
+version = "0.1.0"
+description = "Momentum Fleet accountability Discord bot"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "discord.py==2.7.1",
+    "aiosqlite==0.22.1",
+    "tzdata==2026.6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest==9.2.0",
+    "pytest-asyncio==1.5.0",
+    "ruff==0.17.6",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+momentum_fleet = ["db/migrations/*.sql", "copy/*.md"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 125
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

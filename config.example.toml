@@ -1,0 +1,35 @@
+# Momentum Fleet configuration.
+# Copy to config.toml and replace the zeros with real numeric IDs.
+# Get IDs in Discord: User Settings > Advanced > Developer Mode ON, then right-click a channel/role > Copy ID.
+# Channel names, emojis and separators do not matter: the bot only uses these numeric IDs.
+# After the first start, these values are stored in the database and can be changed with /admin configure.
+
+[guild]
+id = 0                       # Server (guild) ID. Use the TEST guild ID during testing.
+admin_role_ids = [0]         # Roles allowed to use /admin commands.
+admin_user_ids = []          # Optional extra user IDs with admin access (e.g. the owner).
+alert_channel_id = 0         # Private admin channel for operational alerts (DM failures, outages). 0 = log only.
+
+[channels]
+main_board = 0               # 🔔 main-board
+read_rules = 0               # 📜 read-rules
+pause_vacation = 0           # ⏸️ pause-vacation-button
+daily_status = 0             # Accountability / daily-check-in-status
+new_week_goals = 0           # Accountability / new-week-goals
+weekly_leaderboard = 0       # Accountability / weekly-leaderboard
+mindset_reset = 0            # Lounge / mindset-reset
+my_goals_category = 0        # "My Goals" category (personal channels live here)
+
+[schedule]
+announcement_weekday = "sunday"         # Shared weekly announcement in new-week-goals
+announcement_time = "08:00"
+announcement_timezone = "America/Chicago"
+board_timezone = "America/Chicago"      # Reference calendar for the shared daily status board
+leaderboard_delay_minutes = 5           # Publish after the LATEST enrolled member's local cutoff
+
+[limits]
+max_goals = 50
+late_correction_weeks = 0               # 0 = no limit (any enrolled week); otherwise number of past weeks
+
+[features]
+reflection_prompts = false              # Optional Mon/Wed/Sun theme prompts (off until core is stable)
