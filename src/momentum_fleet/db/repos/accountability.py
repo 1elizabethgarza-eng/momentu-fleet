@@ -95,6 +95,16 @@ class ExemptRepo:
         rows = await self.db.fetchall("SELECT local_date FROM exempt_date WHERE enrollment_id = ?", (enrollment_id,))
         return {parse_day(r["local_date"]) for r in rows}
 
+    async def dates_many(self, enrollment_ids: list[int]) -> dict[int, set[date]]:
+        out: dict[int, set[date]] = {i: set() for i in enrollment_ids}
+        if enrollment_ids:
+            rows = await self.db.fetchall(
+                f"SELECT enrollment_id, local_date FROM exempt_date WHERE enrollment_id IN "
+                f"({', '.join('?' for _ in enrollment_ids)})", tuple(enrollment_ids))
+            for r in rows:
+                out[r["enrollment_id"]].add(parse_day(r["local_date"]))
+        return out
+
 
 @dataclass(frozen=True)
 class Outage:
@@ -149,6 +159,14 @@ class SnapshotRepo:
                       if overwrite else "ON CONFLICT DO NOTHING"))
             return await self.db.execute_rowcount(sql, (enrollment_id, kind, json.dumps(payload, sort_keys=True),
                                                         ts(now))) == 1
+
+    async def having(self, enrollment_ids: list[int], kind: str) -> set[int]:
+        if not enrollment_ids:
+            return set()
+        rows = await self.db.fetchall(
+            f"SELECT enrollment_id FROM weekly_score_snapshot WHERE kind = ? AND enrollment_id IN "
+            f"({', '.join('?' for _ in enrollment_ids)})", (kind, *enrollment_ids))
+        return {r["enrollment_id"] for r in rows}
 
     async def get(self, enrollment_id: int, kind: str) -> dict[str, Any] | None:
         row = await self.db.fetchone(

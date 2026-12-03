@@ -12,7 +12,7 @@ timeout/unknown result -> needs_review (never blindly resent).
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -39,6 +39,7 @@ TICK_SECONDS = 60
 EDIT_DEBOUNCE = timedelta(seconds=30)
 BOARD_DAYS_KEPT_LIVE = 2      # yesterday's and the day before's boards keep updating for late check-ins
 LEADERBOARD_WEEKS_LIVE = 2
+BOARD_REFRESH = timedelta(minutes=5)  # boards also depend on the clock (pending -> overdue at each member's noon)
 
 
 class Worker:
@@ -46,6 +47,7 @@ class Worker:
         self.bot = bot
         self._inflight: set[str] = set()
         self._last_backup: date | None = None
+        self._seen: dict[tuple[str, str], tuple[tuple, datetime]] = {}  # (kind, scope) -> (data signature, when)
         self.loop = tasks.loop(seconds=TICK_SECONDS)(self.tick)
         self.loop.error(self._on_error)
         self.loop.before_loop(self._before)
@@ -258,37 +260,46 @@ class Worker:
 
     # ------------------------------------------------------------------ debounced edits
 
-    async def _due_for_edit(self, kind: str, scope: str, new_hash: str) -> bool:
-        state = await self.bot.repos.renders.get(self.bot.cfg.guild.guild_id, kind, scope)
-        if state is None:
+    async def _changed(self, kind: str, scope: str, week: WeekId, max_age: timedelta | None) -> bool:
+        """Skip the (expensive) recompute unless the message was posted and its data changed (or aged out)."""
+        if await self.bot.repos.renders.get(self.bot.cfg.guild.guild_id, kind, scope) is None:
             return False  # never posted (or posted before render tracking): nothing to edit
-        old_hash, at = state
-        return old_hash != new_hash and self.bot.clock.now() - at >= EDIT_DEBOUNCE
+        now = self.bot.clock.now()
+        sig = await self.bot.repos.checkins.week_signature(self.bot.cfg.guild.guild_id, str(week))
+        seen = self._seen.get((kind, scope))
+        if seen and seen[0] == sig and (max_age is None or now - seen[1] < max_age):
+            return False
+        self._seen[(kind, scope)] = (sig, now)
+        return True
+
+    async def _apply_edit(self, kind: str, scope: str, channel_key: str, parts: list[str], h: str) -> None:
+        """Edit in place when the content changed, at most once per debounce window. Never pings."""
+        bot, gid = self.bot, self.bot.cfg.guild.guild_id
+        state = await bot.repos.renders.get(gid, kind, scope)
+        if state is None or state[0] == h:
+            return
+        if bot.clock.now() - state[1] < EDIT_DEBOUNCE:
+            self._seen.pop((kind, scope), None)  # changed but debounced: recompute next tick
+            return
+        try:
+            await notify.edit_parts(bot, channel_key, kind, scope, parts)
+            await bot.repos.renders.put(gid, kind, scope, h, bot.clock.now())
+        except (discord.HTTPException, NoChannelError) as exc:
+            log.warning("%s %s edit failed: %s", kind, scope, exc)
 
     async def sync_boards(self, board_tz: str) -> None:
         bot = self.bot
         today = local_date(bot.clock.now(), get_zone(board_tz))
         for back in range(1, BOARD_DAYS_KEPT_LIVE + 1):
             d = today - timedelta(days=back)
-            rows = await bot.accountability.board_rows(d, bot.clock.now())
-            parts = render_board(d, rows, board_tz_label=board_tz)
-            h = notify.content_hash(parts)
-            if await self._due_for_edit("board", str(d), h):
-                try:
-                    await notify.edit_parts(bot, "daily_status", "board", str(d), parts)
-                    await bot.repos.renders.put(bot.cfg.guild.guild_id, "board", str(d), h, bot.clock.now())
-                except (discord.HTTPException, NoChannelError) as exc:
-                    log.warning("Board %s edit failed: %s", d, exc)
+            if await self._changed("board", str(d), WeekId.of(d), BOARD_REFRESH):
+                parts = render_board(d, await bot.accountability.board_rows(d, bot.clock.now()), board_tz_label=board_tz)
+                await self._apply_edit("board", str(d), "daily_status", parts, notify.content_hash(parts))
 
     async def sync_leaderboards(self, board_tz: str) -> None:
-        bot = self.bot
-        week = WeekId.of(bot.clock.now().date()).prev()
+        week = WeekId.of(self.bot.clock.now().date()).prev()
         for _ in range(LEADERBOARD_WEEKS_LIVE):
-            parts, h = await self.leaderboard_parts(week, board_tz)
-            if await self._due_for_edit("leaderboard", str(week), h):
-                try:
-                    await notify.edit_parts(bot, "weekly_leaderboard", "leaderboard", str(week), parts)
-                    await bot.repos.renders.put(bot.cfg.guild.guild_id, "leaderboard", str(week), h, bot.clock.now())
-                except (discord.HTTPException, NoChannelError) as exc:
-                    log.warning("Leaderboard %s edit failed: %s", week, exc)
+            if await self._changed("leaderboard", str(week), week, None):
+                parts, h = await self.leaderboard_parts(week, board_tz)
+                await self._apply_edit("leaderboard", str(week), "weekly_leaderboard", parts, h)
             week = week.prev()

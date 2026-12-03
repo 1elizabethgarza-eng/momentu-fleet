@@ -86,6 +86,32 @@ class CheckinRepo:
         )
         return [_report(r) for r in rows]
 
+    async def reports_many(self, enrollment_ids: list[int]) -> dict[int, list[DailyReport]]:
+        out: dict[int, list[DailyReport]] = {i: [] for i in enrollment_ids}
+        if enrollment_ids:
+            rows = await self.db.fetchall(
+                f"SELECT * FROM daily_report WHERE enrollment_id IN ({', '.join('?' for _ in enrollment_ids)}) "
+                "ORDER BY local_date", tuple(enrollment_ids))
+            for r in rows:
+                out[r["enrollment_id"]].append(_report(r))
+        return out
+
+    async def week_signature(self, guild_id: int, week: str) -> tuple:
+        """Cheap fingerprint of everything a week's board/leaderboard is computed from (one query)."""
+        e = "SELECT id FROM enrollment WHERE guild_id = ? AND iso_week = ?"
+        row = await self.db.fetchone(
+            "SELECT "
+            "(SELECT COUNT(*) || ':' || IFNULL(MAX(updated_at), '') || ':' || IFNULL(SUM(user_id), 0) "
+            " FROM enrollment WHERE guild_id = ? AND iso_week = ?) AS en, "
+            f"(SELECT COUNT(*) || ':' || IFNULL(MAX(updated_at), '') FROM daily_report WHERE enrollment_id IN ({e})) AS dr, "
+            "(SELECT COUNT(*) || ':' || IFNULL(MAX(ge.updated_at), '') FROM goal_entry ge JOIN goal_snapshot gs "
+            f" ON gs.id = ge.goal_id WHERE gs.enrollment_id IN ({e})) AS ge, "
+            f"(SELECT COUNT(*) FROM exempt_date WHERE enrollment_id IN ({e})) AS ex, "
+            f"(SELECT COUNT(*) || ':' || IFNULL(SUM(dry_run), 0) FROM strike_event WHERE enrollment_id IN ({e})) AS st, "
+            "(SELECT COUNT(*) FROM outage WHERE reviewed = 0) AS ou",
+            (guild_id, week) * 5)
+        return tuple(row)
+
     async def entries(self, enrollment_id: int) -> list[Entry]:
         rows = await self.db.fetchall(
             "SELECT gs.lineage_key, ge.local_date, ge.status, ge.amount FROM goal_entry ge "

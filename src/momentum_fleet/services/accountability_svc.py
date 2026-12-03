@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from fractions import Fraction
 
 from ..db.repos import Repos
@@ -85,24 +85,35 @@ class AccountabilityService:
         return out
 
     async def member_week(self, e: Enrollment) -> MemberWeek:
-        exempt = await self.r.exempt.dates(e.id)
-        required = [d for d in enr.required_days(e.week, e.active_days, e.first_allowed_date) if d not in exempt]
-        reports = {r.local_date: r.on_time for r in await self.r.checkins.reports(e.id)}
-        tz = get_zone(e.timezone)
-        held: set[date] = set()
-        for o in await self.r.outages.unreviewed():
-            held |= {d for d in required if d not in reports and o.covers(checkin_deadline(d, tz))}
-        return MemberWeek(e, required, reports, exempt, held)
+        return (await self.member_weeks([e]))[e.id]
+
+    async def member_weeks(self, es: list[Enrollment]) -> dict[int, MemberWeek]:
+        """Batch form: three queries for any number of enrollments (each query costs ~1 ms on Windows)."""
+        ids = [e.id for e in es]
+        exempt_by = await self.r.exempt.dates_many(ids)
+        reports_by = await self.r.checkins.reports_many(ids)
+        outages = await self.r.outages.unreviewed()
+        out: dict[int, MemberWeek] = {}
+        for e in es:
+            exempt = exempt_by[e.id]
+            required = [d for d in enr.required_days(e.week, e.active_days, e.first_allowed_date) if d not in exempt]
+            reports = {r.local_date: r.on_time for r in reports_by[e.id]}
+            tz = get_zone(e.timezone)
+            held: set[date] = set()
+            for o in outages:
+                held |= {d for d in required if d not in reports and o.covers(checkin_deadline(d, tz))}
+            out[e.id] = MemberWeek(e, required, reports, exempt, held)
+        return out
 
     # ------------------------------------------------------------------ reminders
 
     async def queue_daily_reminders(self, now: datetime) -> int:
         """09:00 local on D+1 for an unreported required date D, only before D's deadline."""
         n = 0
-        for e in await self.live_enrollments(now):
-            if e.status != EnrollmentStatus.ENROLLED:
-                continue  # no automated reminders after a challenge is lost
-            mw = await self.member_week(e)
+        live = [e for e in await self.live_enrollments(now) if e.status == EnrollmentStatus.ENROLLED]
+        weeks = await self.member_weeks(live)  # no automated reminders after a challenge is lost
+        for e in live:
+            mw = weeks[e.id]
             for d in mw.required:
                 at, deadline = reminder_instant(d, mw.tz), checkin_deadline(d, mw.tz)
                 if d in mw.reports or not at <= now < deadline:
@@ -119,6 +130,8 @@ class AccountabilityService:
 
     async def queue_registration_reminders(self, now: datetime) -> int:
         """Sunday 09:00 local: one private reminder if the member hasn't joined the upcoming week (and isn't paused)."""
+        if now.astimezone(UTC).weekday() in (1, 2, 3, 4):
+            return 0  # it is Sunday somewhere only between Saturday 10:00 and Monday 12:00 UTC
         n = 0
         for m in await self.r.members.list_bound(self.guild_id):
             prefs = await self.r.members.prefs_for(self.guild_id, m.user_id, WeekId(9999, 1))
@@ -169,8 +182,9 @@ class AccountabilityService:
         live = await self.live_enrollments(now)
         # In DRY_RUN nobody is really marked lost; a recorded dry-run loss still ends escalation for that week.
         dry_lost = await self.r.strikes.dry_run_lost([e.id for e in live]) if self.dry_run else set()
+        weeks = await self.member_weeks(live)
         for e in live:
-            mw = await self.member_week(e)
+            mw = weeks[e.id]
             state = strikes.evaluate(mw.required, mw.reports.keys(), lambda d, tz=mw.tz: checkin_deadline(d, tz), now,
                                      held_days=mw.held)
             lost = e.status == EnrollmentStatus.LOST or e.id in dry_lost
@@ -219,8 +233,10 @@ class AccountabilityService:
     async def finalize_due(self, now: datetime) -> int:
         """Freeze each member's cutoff snapshot at Monday noon local after their week."""
         n = 0
-        for e in await self.live_enrollments(now):
-            if now >= week_finalize_instant(e.week, get_zone(e.timezone)):
+        due = [e for e in await self.live_enrollments(now) if now >= week_finalize_instant(e.week, get_zone(e.timezone))]
+        done = await self.r.snapshots.having([e.id for e in due], "cutoff")
+        for e in due:
+            if e.id not in done:
                 row = await self.leader_row(e)
                 n += await self.r.snapshots.put(e.id, "cutoff", {
                     "progress": fraction_text(row.progress), "completed": row.completed, "total": row.total,
@@ -279,8 +295,9 @@ class AccountabilityService:
         rows: list[BoardRow] = []
         es = [e for e in await self.r.enrollments.for_week(self.guild_id, WeekId.of(d)) if e.status in STATUS_LIVE]
         dry_lost = await self.r.strikes.dry_run_lost([e.id for e in es]) if (preview or self.dry_run) else set()
+        weeks = await self.member_weeks(es)
         for e in es:
-            mw = await self.member_week(e)
+            mw = weeks[e.id]
             tz = mw.tz
             if e.status == EnrollmentStatus.LOST or e.id in dry_lost:
                 rows.append(BoardRow(e.user_id, BoardStatus.LOST))
