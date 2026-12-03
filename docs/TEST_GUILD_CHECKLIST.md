@@ -50,3 +50,13 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] Stop the bot for 15+ minutes across a noon deadline, restart, and check `/admin reconcile` lists the outage; try both decisions.
 - [ ] `/admin backup-status` lists a daily and a weekly backup after the first minute.
 - [ ] Only after the owner approves: set DRY_RUN=0 and confirm the stage-2 warning pings only the named member.
+
+## Community and mindset (Phase 4)
+- [ ] Sunday 08:00 Chicago: the theme post appears once in main-board with the colour square, quote, theme line and principle.
+- [ ] `/admin post-rules`: rules are posted and pinned in read-rules; posting again pins the new one and unpins the old one.
+- [ ] **Get Started** as a new member: time zone (try a typo first), then Proof/Honor, then **Set Up My Week**.
+- [ ] `/admin post-mindset-panel`: four buttons; each exercise is private, readable on a phone in 3–5 minutes, and **Choose One Small Action** works.
+- [ ] Receipts show the reactions hint under the approved Daily Reflection footer; try the 🎉 💪 ❤️ reactions.
+- [ ] Reflection prompts stay off until `/admin setting reflection_prompts on`; then Monday, Wednesday and Sunday 09:00 posts appear.
+- [ ] `/admin theme` changes a future week; a started week is refused.
+- [ ] `/mydata` → Export gives a private JSON file. Request deletion, then try Anonymize/Delete/Deny on a **test account only** in `/admin data-requests`.

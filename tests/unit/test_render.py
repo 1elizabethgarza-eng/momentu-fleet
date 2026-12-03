@@ -114,7 +114,8 @@ def test_receipt_states_date_timing_and_links():
     assert "Wed, Dec 9" in text and "🕒 Late report" in text
     assert "📖 Book pages: ✅ +100 pages · 200/300" in text
     assert text.count("[Photo post]") == 1  # one link per post, not per goal
-    assert text.endswith(REFLECTION_FOOTER)
+    assert REFLECTION_FOOTER in text  # approved footer verbatim, followed by the small reactions hint
+    assert text.endswith("🎉 Celebrate · 💪 Keep Going · ❤️ I Relate · 💬 reply to talk")
     rest = render_receipt(member_mention="<@1>", week=W, day=D[5], required=False, on_time=True, theme=THEME,
                           goals=goals, all_entries=[], proofs=[])
     assert "Voluntary" in rest

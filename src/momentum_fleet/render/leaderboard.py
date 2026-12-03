@@ -12,7 +12,7 @@ from ..domain.calendar import WeekId, format_local
 from ..domain.scoring import format_percent
 from ..domain.themes import Theme
 from ..texts.approved import CHALLENGE_NOT_COMPLETED
-from .layout import CONTENT_MAX, split_text
+from .layout import CONTENT_MAX, mention, split_text
 
 
 @dataclass(frozen=True)
@@ -57,7 +57,7 @@ def render_leaderboard(
     medals = {1: "🥇", 2: "🥈", 3: "🥉"}
     for r in ranked:
         row = r.row
-        lines.append(f"{medals.get(r.rank, f'#{r.rank}')} <@{row.user_id}> · **{format_percent(row.progress, 1)}** · "
+        lines.append(f"{medals.get(r.rank, f'#{r.rank}')} {mention(row.user_id)} · **{format_percent(row.progress, 1)}** · "
                      f"goals {row.completed}/{row.total} · check-ins {_pct(row.constancy)} · "
                      f"on time {_pct(row.punctuality)}")
     if not ranked:
@@ -66,17 +66,17 @@ def render_leaderboard(
         avg = sum((r.progress for r in eligible), Fraction(0)) / len(eligible)
         lines += ["", f"**Group average:** {format_percent(avg, 1)} across {len(eligible)} eligible member(s)"]
         top = max(r.progress for r in eligible)
-        lines.append("⭐ Top progress: " + " ".join(f"<@{r.user_id}>" for r in eligible if r.progress == top))
+        lines.append("⭐ Top progress: " + " ".join(mention(r.user_id) for r in eligible if r.progress == top))
         full = [r for r in eligible if r.constancy == 100]
         if full:
-            lines.append("📅 Checked in every required day: " + " ".join(f"<@{r.user_id}>" for r in full))
+            lines.append("📅 Checked in every required day: " + " ".join(mention(r.user_id) for r in full))
         punctual = [r for r in eligible if r.punctuality == 100]
         if punctual:
-            lines.append("⏰ Always on time: " + " ".join(f"<@{r.user_id}>" for r in punctual))
+            lines.append("⏰ Always on time: " + " ".join(mention(r.user_id) for r in punctual))
     if withdrawn:
         lines.append(f"_{withdrawn} member(s) withdrew this week with an approved pause (not ranked)._")
     if lost_ids:
-        members = "\n".join(f"<@{u}>" for u in sorted(lost_ids))
+        members = "\n".join(mention(u) for u in sorted(lost_ids))
         lines += ["", CHALLENGE_NOT_COMPLETED.format(members=members)]
     lines += ["", "_Weekly Progress = average of each goal's completion (each goal counts equally). "
                   "70% is a goal to aim for, not a rule._"]

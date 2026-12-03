@@ -74,6 +74,7 @@ def register(bot: MomentumBot) -> None:
             "• Proof photos: post them in your channel, then long-press the post → Apps → **Use as Proof**.\n"
             "• Join each week from Sunday 12:00 AM until Monday 11:59 AM, your local time.\n"
             "• Check in for each active day before 12:00 PM the next day.\n"
+            "• `/pause` and `/resume`: plan a break. `/mydata`: export your data or ask for deletion.\n"
             "Full rules are in the read-rules channel.",
             ephemeral=True,
         )

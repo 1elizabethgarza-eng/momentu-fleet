@@ -8,7 +8,7 @@ from datetime import date
 from enum import StrEnum
 
 from ..domain.calendar import format_date
-from .layout import CONTENT_MAX, split_text
+from .layout import CONTENT_MAX, mention, split_text
 
 
 class BoardStatus(StrEnum):
@@ -48,7 +48,7 @@ def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limi
         members = sorted(by[status], key=lambda r: r.user_id)
         if not members:
             continue
-        lines.append(f"{label} ({len(members)}): " + " ".join(f"<@{r.user_id}>" for r in members))
+        lines.append(f"{label} ({len(members)}): " + " ".join(mention(r.user_id) for r in members))
         if status == BoardStatus.CHECKED_IN:
             late = sum(1 for r in members if not r.on_time)
             lines.append(f"   ↳ On time {len(members) - late} · Late {late}")

@@ -20,6 +20,7 @@ class Theme:
     accent: str     # "#RRGGBB"
     quote: str
     line: str
+    question: str = ""  # optional mid-week reflection question (reflection prompts are off by default)
 
     @property
     def accent_int(self) -> int:
@@ -30,7 +31,8 @@ class Theme:
 
     @classmethod
     def from_dict(cls, data: dict[str, str]) -> Theme:
-        return cls(**{k: data[k] for k in ("name", "color", "square", "accent", "quote", "line")})
+        return cls(**{k: data[k] for k in ("name", "color", "square", "accent", "quote", "line")},
+                   question=data.get("question", ""))
 
 
 @dataclass(frozen=True)

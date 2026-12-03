@@ -1,0 +1,157 @@
+"""Community, mindset and privacy text written for the bot (addendum §9–§10). NOT approved copy: owner may revise.
+
+Mindset Reset exercises are original, short (3–5 minutes), optional and private. They make no medical or
+therapeutic claims and never require any belief. Nothing a member does with them is stored or logged.
+"""
+
+from .approved import PRINCIPLE
+
+# ------------------------------------------------------------------ read-rules
+
+RULES = (
+    "📜 **MOMENTUM FLEET — HOW IT WORKS**\n\n"
+    f"*{PRINCIPLE}*\n\n"
+    "**1. Join each week (your choice).** Registration is open from **Sunday 12:00 AM to Monday 11:59 AM**, "
+    "your local time. Set your goals in **new-week-goals**.\n"
+    "**2. Check in every required day.** Each day's check-in is due **before 12:00 noon the next day**, your "
+    "local time. A zero-progress check-in is valid and welcome.\n"
+    "**3. Proof or Honor.** Proof members attach a photo for each completed goal; Honor members don't.\n"
+    "**4. Three missed check-ins in a row** end your challenge for that week. A late report still counts as "
+    "showing up. Rest days never count against you.\n"
+    "**5. Be a teammate.** Cheer people on with reactions and replies. Encouragement, never ridicule.\n"
+    "**6. Need a break?** Use **pause-vacation-button**. Feeling stuck? Try **mindset-reset**.\n\n"
+    "Tap **Get Started** to set your time zone and mode privately."
+)
+
+GET_STARTED_DONE = (
+    "✅ **You're set up.** Time zone: **{timezone}** · Mode: **{mode}**.\n"
+    "Next: join this week's challenge with **Set Up My Week**. You can change these any time with **/setup**."
+)
+GET_STARTED_UNKNOWN_ZONE = (
+    "I couldn't find the time zone **{text}**. Use a city-based name like `America/Chicago`, `Europe/London` "
+    "or `Asia/Kolkata`.{suggestions}"
+)
+GET_STARTED_PICK_MODE = (
+    "Time zone: **{timezone}**. Now choose how you'll check in:\n"
+    "• **Proof** — attach a photo for each completed goal.\n"
+    "• **Honor** — your word is enough; no photos.\n"
+    "You can change this later; changes apply from your next week."
+)
+
+# ------------------------------------------------------------------ receipts (native reactions, addendum §9)
+
+REACTIONS_HINT = "React to cheer them on: 🎉 Celebrate · 💪 Keep Going · ❤️ I Relate · 💬 reply to talk"
+
+# ------------------------------------------------------------------ main-board theme post and reflection prompts
+
+THEME_POST_TITLE = "{square} **THIS WEEK'S MINDSET: {name}** · {week}"
+REFLECTION_MONDAY = "🧭 **New week, new mindset: {name}.** {square}\n*{quote}*\n{line}"
+REFLECTION_WEDNESDAY = "💭 **Midweek reflection (optional)**\n{question}\nShare in the chat if you like — no pressure."
+REFLECTION_SUNDAY = (
+    "🌅 **Sunday reflection (optional)**\n"
+    "Looking back on this {name} week: what are you proud of, and what will you carry into next week?\n"
+    "Share in the chat if you like — no pressure."
+)
+
+# ------------------------------------------------------------------ mindset-reset
+
+MINDSET_PANEL = (
+    "🧘 **MINDSET RESET**\n"
+    "A private, optional 3–5 minute exercise for a hard moment. Only you see it; nothing is saved or scored.\n"
+    "Choose what fits right now:"
+)
+
+SUPPORT_NOTE = (
+    "_If you feel distressed or this exercise makes things harder, stop. It's okay. Reach out to someone you "
+    "trust or a qualified professional. If you are in danger, contact your local emergency number._"
+)
+
+MINDSET = {
+    "overwhelmed": (
+        "I'm overwhelmed",
+        "🌊 **When everything feels like too much** (about 4 minutes)\n\n"
+        "**1. Pause and notice.** Name what you feel in one or two words: *tense, rushed, scattered*. "
+        "Just noticing it is a step.\n"
+        "**2. Allow it.** You don't have to fix this feeling right now. It's a normal response to a full plate.\n"
+        "**3. Breathe slowly.** For about a minute, breathe in gently, and let each out-breath be a little "
+        "longer than the in-breath. Keep it comfortable.\n"
+        "**4. Shrink the view.** You don't need to handle everything. What is the *one* thing that matters most "
+        "in the next hour?\n"
+        "**5. Picture the first move.** Imagine yourself doing just the first two minutes of it.\n"
+        "**6. Take one small step**, even if the feeling is still there. The feeling can come along.",
+    ),
+    "stuck": (
+        "I'm feeling stuck",
+        "🧩 **When you can't get moving** (about 4 minutes)\n\n"
+        "**1. Notice.** Where do you feel stuck: starting, deciding, or continuing?\n"
+        "**2. Accept it without judgment.** Being stuck doesn't mean you're failing. It means something "
+        "feels unclear or too big.\n"
+        "**3. Breathe.** Take five slow, comfortable breaths. Let your shoulders drop.\n"
+        "**4. Change the question.** Instead of *\"How do I finish this?\"*, ask *\"What's the smallest next "
+        "step I could do in five minutes?\"*\n"
+        "**5. See it done.** Picture yourself completing that tiny step and how it feels afterward.\n"
+        "**6. Take one small step: start for five minutes**, even if you still feel stuck. You're "
+        "allowed to stop after that. Often, you won't want to.",
+    ),
+    "discouraged": (
+        "I'm discouraged",
+        "🌱 **When progress feels invisible** (about 4 minutes)\n\n"
+        "**1. Name the feeling.** *Disappointed, tired, frustrated.* Notice it without arguing with it.\n"
+        "**2. Be kind to yourself.** Talk to yourself the way you'd talk to a teammate who's having a rough "
+        "week.\n"
+        "**3. Breathe slowly** for a minute, letting each breath out be unhurried.\n"
+        "**4. Look for evidence.** Write down or think of three things you did show up for recently, however "
+        "small. Progress, not perfection.\n"
+        "**5. Picture next week's you** looking back at today. What would they thank you for doing now?\n"
+        "**6. Take one small step**, even while discouraged. Showing up on a hard day counts double.",
+    ),
+    "fresh": (
+        "I need a fresh start",
+        "🌅 **Starting again** (about 3 minutes)\n\n"
+        "**1. Acknowledge what happened.** Missed days, a lost week, a long break: name it plainly, without "
+        "blame.\n"
+        "**2. Let it be in the past.** Yesterday doesn't decide today. A setback is a chance to choose your "
+        "next step.\n"
+        "**3. Breathe** three slow, comfortable breaths, as a small reset.\n"
+        "**4. Choose a realistic restart.** Fewer, smaller goals are better than an ambitious plan you can't "
+        "keep.\n"
+        "**5. Picture the first day back** going simply and well.\n"
+        "**6. Take one small step today.** Coming back is a victory on its own.",
+    ),
+}
+
+SMALL_ACTIONS = (
+    "Drink a glass of water",
+    "Stand up and stretch for one minute",
+    "Write down one next step",
+    "Do two minutes of a task I've been avoiding",
+    "Tidy one small spot near me",
+    "Send an encouraging message to a teammate",
+)
+SMALL_ACTION_CHOSEN = "👍 **{action}.** If you can, do it now. No timer, no pressure. Let me know if you did it."
+SMALL_ACTION_DONE = "🎉 **You took a step.** That's what showing up looks like. Well done."
+SMALL_ACTION_LATER = "That's okay. The step will still be there when you're ready. Be kind to yourself."
+
+# ------------------------------------------------------------------ /mydata
+
+MYDATA_INTRO = (
+    "🔒 **Your Momentum Fleet data**\n"
+    "• **Export** sends you a private file with your settings, weekly goals, check-ins, scores and pause "
+    "history. Photos stay in Discord; only links to your proof posts are included.\n"
+    "• **Request deletion** asks an admin to remove your data. The admin chooses between *anonymizing* "
+    "(your past results stay in group history without your name) and *deleting* (your records are removed "
+    "and past leaderboards no longer include you). Backups roll over within about 4 weeks.\n"
+    "Your messages and photos in Discord are never deleted by the bot."
+)
+DELETION_CONFIRM = (
+    "Are you sure you want to ask for your Momentum Fleet data to be removed? You'll stop receiving "
+    "reminders once an admin completes it. You can join again later as a new member."
+)
+DELETION_REQUESTED = "Your request was sent to the admins. You'll get a private message when it's handled."
+DELETION_ALREADY = "You already have a deletion request waiting for an admin."
+DELETION_DONE = {
+    "anonymize": "Your Momentum Fleet data was anonymized. Your past results remain in group history without "
+                 "your name. Thank you for sailing with us. ⚓",
+    "delete": "Your Momentum Fleet data was deleted. Thank you for sailing with us. ⚓",
+    "deny": "An admin reviewed your data request and did not complete it. Please contact an admin for details.",
+}

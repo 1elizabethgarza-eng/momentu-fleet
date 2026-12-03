@@ -2,7 +2,7 @@
 
 Order each tick (master spec §2.2 / addendum §11): heartbeat → pauses ending → reminders → strikes →
 member finalization → leaderboard/board/announcement queueing → deliver due outbox items →
-debounced edits of status boards and leaderboards → daily backup.
+debounced edits of status boards and leaderboards → daily draft purge and backup.
 
 Delivery outcomes: success -> sent; unnecessary -> cancelled; missing channel/permission/closed DMs -> failed
 (visible in /admin status, never turned into a public message); Discord 5xx/429 -> retry with backoff;
@@ -25,10 +25,11 @@ from ..domain import pause as pause_rules
 from ..domain.calendar import WeekId, format_local, get_zone, local_date, registration_closes
 from ..render.leaderboard import render_leaderboard
 from ..render.status_board import render_board
+from ..render.theme_post import render_reflection, render_theme_post
 from ..texts import messages
 from ..ui import notify
 from ..ui.publisher import NoChannelError
-from .jobs import ANNOUNCEMENT_GRACE, announcement_due
+from .jobs import ANNOUNCEMENT_GRACE, announcement_due, reflection_due
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
@@ -89,16 +90,37 @@ class Worker:
         if s is None:
             return
         due = announcement_due(s.announcement_weekday, s.announcement_time, s.announcement_timezone, now)
+        outbox = self.bot.repos.outbox
         if due:
             week, at = due
-            await self.bot.repos.outbox.enqueue(
+            await outbox.enqueue(
                 dedupe_key=f"announce:{s.guild_id}:{week}", kind="setup_panel", guild_id=s.guild_id,
                 payload={"week": str(week)}, due=at, now=now, not_after=at + ANNOUNCEMENT_GRACE)
+            theme = await self.bot.setup_svc.theme_for(s.guild_id, week, now, freeze=True)
+            await outbox.enqueue(
+                dedupe_key=f"theme:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
+                payload={"channel_key": "main_board", "content": render_theme_post(week, theme)},
+                not_after=at + ANNOUNCEMENT_GRACE)
+        if s.reflection_prompts:  # off by default (master spec §4)
+            slot_due = reflection_due(s.announcement_timezone, now)
+            if slot_due:
+                slot, week, at = slot_due
+                theme = await self.bot.setup_svc.theme_for(s.guild_id, week, now, freeze=True)
+                text = render_reflection(slot, theme)
+                if text:
+                    await outbox.enqueue(
+                        dedupe_key=f"reflect:{s.guild_id}:{week}:{slot}", kind="post", guild_id=s.guild_id,
+                        due=at, now=now, payload={"channel_key": "main_board", "content": text},
+                        not_after=at + ANNOUNCEMENT_GRACE)
 
     async def maybe_backup(self) -> None:
+        """Once a day: purge abandoned drafts (30 days) and write the rotating backups."""
         today = self.bot.clock.now().date()
         if self._last_backup == today or self.bot.cfg.db_path.name == ":memory:":
             return
+        purged = await self.bot.repos.drafts.purge_older_than(self.bot.clock.now())
+        if purged:
+            log.info("Purged %d abandoned draft(s) older than 30 days", purged)
         try:
             created = await run_backup_async(self.bot.cfg.db_path, today)
             if created:

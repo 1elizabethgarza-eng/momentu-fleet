@@ -12,6 +12,7 @@ from ..domain.goals import GoalDef, format_amount
 from ..domain.scoring import format_percent, score_week
 from ..domain.themes import Theme
 from ..texts.approved import REFLECTION_FOOTER
+from ..texts.community import REACTIONS_HINT
 from .layout import CONTENT_MAX, truncate
 
 
@@ -69,5 +70,5 @@ def render_receipt(
     if by_url:
         links = [("Proof unavailable" if url == "unavailable" else f"[Photo post]({url})") for url in by_url]
         lines.append("📷 " + " · ".join(links))
-    lines += ["", REFLECTION_FOOTER]
+    lines += ["", REFLECTION_FOOTER, f"-# {REACTIONS_HINT}"]
     return truncate("\n".join(lines), CONTENT_MAX)

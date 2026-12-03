@@ -71,12 +71,13 @@ def test_no_privileged_intents():
 async def test_commands_registered_to_guild_only(bot):
     names = {c.name for c in bot.tree.get_commands(guild=bot.guild_obj)}
     assert names == {"setup", "timezone", "help", "admin", "weekly-setup", "checkin", "tracker", "history",
-                     "pause", "resume", "Use as Proof"}
+                     "pause", "resume", "mydata", "Use as Proof"}
     assert bot.tree.get_commands() == []  # nothing global
     admin = bot.tree.get_command("admin", guild=bot.guild_obj)
     assert {c.name for c in admin.commands} == {"configure", "setting", "bind-member", "status", "post-setup-panel",
                                                 "rebuild-tracker", "post-pause-panel", "pause-review", "reconcile",
-                                                "preview-board", "preview-weekly", "dry-run", "backup-status"}
+                                                "preview-board", "preview-weekly", "dry-run", "backup-status",
+                                                "post-rules", "post-mindset-panel", "theme", "data-requests"}
 
 
 async def test_setup_command_saves_prefs(bot):

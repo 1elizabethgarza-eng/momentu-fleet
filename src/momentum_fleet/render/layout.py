@@ -59,3 +59,8 @@ def split_text(lines: Sequence[str], limit: int = CONTENT_MAX) -> list[str]:
     if current or not chunks:
         chunks.append(current)
     return chunks
+
+
+def mention(user_id: int) -> str:
+    """A member mention; anonymized members (negative placeholder ids) show as a neutral label."""
+    return f"<@{user_id}>" if user_id > 0 else "_former member_"

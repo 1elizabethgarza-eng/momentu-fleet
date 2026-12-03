@@ -23,3 +23,20 @@ def announcement_due(weekday: str, hhmm: str, tz_name: str, now: datetime) -> tu
         return None
     upcoming_monday = today + timedelta(days=7 - today.weekday())
     return WeekId.of(upcoming_monday), at
+
+
+REFLECTION_SLOTS = {0: "mon", 2: "wed", 6: "sun"}
+REFLECTION_TIME = time(9, 0)
+
+
+def reflection_due(tz_name: str, now: datetime) -> tuple[str, WeekId, datetime] | None:
+    """(slot, current week, instant) for an optional reflection prompt due now (09:00, same 6-hour grace)."""
+    tz = get_zone(tz_name)
+    today = now.astimezone(tz).date()
+    slot = REFLECTION_SLOTS.get(today.weekday())
+    if slot is None:
+        return None
+    at = local_instant(today, REFLECTION_TIME, tz)
+    if not at <= now < at + ANNOUNCEMENT_GRACE:
+        return None
+    return slot, WeekId.of(today), at

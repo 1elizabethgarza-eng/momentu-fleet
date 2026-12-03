@@ -44,10 +44,11 @@ class FakeUser:
         return msg
 
 
-async def make_bot(tmp_path, dry_run: bool) -> MomentumBot:
-    cfg = AppConfig("unused", "test", tmp_path / "p3.sqlite3", dry_run,
-                    GuildSettings(GUILD, channels={"new_week_goals": SETUP_CH, "daily_status": STATUS_CH,
-                                                   "weekly_leaderboard": BOARD_CH}), themes_path=ROOT / "themes.toml")
+async def make_bot(tmp_path, dry_run: bool, extra_channels: dict[str, int] | None = None) -> MomentumBot:
+    channels = {"new_week_goals": SETUP_CH, "daily_status": STATUS_CH, "weekly_leaderboard": BOARD_CH,
+                **(extra_channels or {})}
+    cfg = AppConfig("unused", "test", tmp_path / "p3.sqlite3", dry_run, GuildSettings(GUILD, channels=channels),
+                    themes_path=ROOT / "themes.toml")
     b = MomentumBot(cfg, FakeClock(SUN_9AM))
     b.db = await Database.open(cfg.db_path)
     b.repos = Repos.of(b.db)
@@ -57,7 +58,8 @@ async def make_bot(tmp_path, dry_run: bool) -> MomentumBot:
     b.wire_services()
     b.register_ui()
     b.channels = {PERSONAL: FakeChannel(PERSONAL, "ana-goals"), SETUP_CH: FakeChannel(SETUP_CH, "new-week-goals"),
-                  STATUS_CH: MentionChannel(STATUS_CH, "daily-status"), BOARD_CH: FakeChannel(BOARD_CH, "leaderboard")}
+                  STATUS_CH: MentionChannel(STATUS_CH, "daily-status"), BOARD_CH: FakeChannel(BOARD_CH, "leaderboard"),
+                  **{cid: FakeChannel(cid, key) for key, cid in (extra_channels or {}).items()}}
     b.get_channel = b.channels.get
     b.fake_users = {USER: FakeUser(USER)}
     b.get_user = b.fake_users.get

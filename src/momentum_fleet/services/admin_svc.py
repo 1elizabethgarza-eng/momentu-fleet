@@ -9,6 +9,19 @@ from ..db.repos import Repos
 from ..db.repos.guilds import CHANNEL_KEYS, GuildSettings
 from ..domain.calendar import is_valid_timezone
 
+
+def on_off(raw: str) -> bool:
+    """Parse on/off style switches (true/false, on/off, yes/no, 1/0)."""
+    v = raw.strip().casefold()
+    if v in ("true", "on", "yes", "1"):
+        return True
+    if v in ("false", "off", "no", "0"):
+        return False
+    raise ValueError(raw)
+
+
+on_off.__name__ = "on/off"
+
 EDITABLE_SETTINGS = {
     "announcement_time": str,
     "announcement_timezone": str,
@@ -17,6 +30,7 @@ EDITABLE_SETTINGS = {
     "max_goals": int,
     "late_correction_weeks": int,
     "alert_channel_id": int,
+    "reflection_prompts": on_off,
 }
 
 

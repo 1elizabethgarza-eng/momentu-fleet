@@ -181,6 +181,7 @@ def register(bot: MomentumBot) -> None:
                                         allowed_mentions=discord.AllowedMentions.none())
 
     register_accountability(bot, group, admin_check)
+    register_community(bot, group, admin_check)
     bot.tree.add_command(group, guild=bot.guild_obj)
 
 
@@ -321,3 +322,82 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         await interaction.response.send_message("**Backups** (7 daily + 4 weekly kept):\n" + "\n".join(lines),
                                                 ephemeral=True)
 
+
+
+def register_community(bot: MomentumBot, group: app_commands.Group, admin_check) -> None:
+    from ..domain.calendar import WeekId, get_zone, local_date
+    from . import components as c
+    from .community_ui import post_mindset_panel, post_rules_panel
+    from .publisher import NO_MENTIONS, NoChannelError
+
+    async def theme_autocomplete(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+        names = [t.name for t in bot.setup_svc.themes.themes]
+        return [app_commands.Choice(name=n, value=n) for n in names if current.casefold() in n.casefold()][:25]
+
+    @group.command(name="post-rules", description="Post (and pin) the rules with a Get Started button in read-rules")
+    @app_commands.check(admin_check)
+    async def post_rules(interaction: discord.Interaction) -> None:
+        try:
+            await post_rules_panel(bot)
+        except NoChannelError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
+                                     action="post-rules", now=bot.clock.now())
+        await interaction.response.send_message("Rules posted and pinned in read-rules.", ephemeral=True)
+
+    @group.command(name="post-mindset-panel", description="Post (and pin) the Mindset Reset panel")
+    @app_commands.check(admin_check)
+    async def post_mindset(interaction: discord.Interaction) -> None:
+        try:
+            await post_mindset_panel(bot)
+        except NoChannelError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
+                                     action="post-mindset-panel", now=bot.clock.now())
+        await interaction.response.send_message("Mindset Reset panel posted and pinned.", ephemeral=True)
+
+    @group.command(name="theme", description="Choose the mindset theme for a week that hasn't started yet")
+    @app_commands.describe(week="ISO week, e.g. 2027-W05", name="Theme from themes.toml")
+    @app_commands.autocomplete(name=theme_autocomplete)
+    @app_commands.check(admin_check)
+    async def theme(interaction: discord.Interaction, week: str, name: str, reason: str = "") -> None:
+        now = bot.clock.now()
+        try:
+            w = WeekId.parse(week.strip())
+            chosen = bot.setup_svc.themes.by_name(name)
+        except (ValueError, KeyError) as exc:
+            await interaction.response.send_message(str(exc).strip("'\""), ephemeral=True)
+            return
+        s = await bot.repos.guilds.get(interaction.guild_id)
+        today = local_date(now, get_zone(s.announcement_timezone))
+        before = await bot.repos.themes.get(interaction.guild_id, w)
+        if w.monday <= today:
+            await interaction.response.send_message(
+                f"{w} has already started, so its theme is kept for trackers and history.", ephemeral=True)
+            return
+        await bot.repos.themes.override(interaction.guild_id, w, chosen, now)
+        await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id, action="theme",
+                                     target=str(w), reason=reason, before=before.name if before else None,
+                                     after=chosen.name, now=now)
+        posted = await bot.repos.messages.get(interaction.guild_id, "setup_panel", str(w))
+        note = " The setup announcement for that week was already posted and still shows the old theme." if posted else ""
+        await interaction.response.send_message(f"{w} theme: {chosen.square} **{chosen.name}**.{note}",
+                                                ephemeral=True)
+
+    @group.command(name="data-requests", description="Review member data deletion requests")
+    @app_commands.check(admin_check)
+    async def data_requests(interaction: discord.Interaction) -> None:
+        pending = await bot.privacy_svc.pending()
+        if not pending:
+            await interaction.response.send_message("No data requests are waiting.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        for r in pending[:10]:
+            v = c.view()
+            c.button(v, "Anonymize", c.cid("dr", "dec", r.id, "anonymize"), style=discord.ButtonStyle.primary)
+            c.button(v, "Delete", c.cid("dr", "dec", r.id, "delete"), style=discord.ButtonStyle.danger)
+            c.button(v, "Deny", c.cid("dr", "dec", r.id, "deny"))
+            await interaction.followup.send(f"Request #{r.id} from <@{r.user_id}> · {r.created_at[:10]}", view=v,
+                                            ephemeral=True, allowed_mentions=NO_MENTIONS)
