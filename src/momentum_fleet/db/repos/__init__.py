@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from ..connection import Database
+from .accountability import ExceptionRepo, ExemptRepo, OutageRepo, RenderStateRepo, SnapshotRepo, StrikeRepo
 from .checkins import CheckinRepo
 from .enrollments import EnrollmentRepo
 from .evidence import EvidenceRepo, WeekThemeRepo
@@ -29,9 +30,16 @@ class Repos:
     heartbeat: HeartbeatRepo
     evidence: EvidenceRepo
     themes: WeekThemeRepo
+    strikes: StrikeRepo
+    exempt: ExemptRepo
+    outages: OutageRepo
+    snapshots: SnapshotRepo
+    exceptions: ExceptionRepo
+    renders: RenderStateRepo
 
     @classmethod
     def of(cls, db: Database) -> Repos:
         return cls(db, GuildRepo(db), MemberRepo(db), EnrollmentRepo(db), CheckinRepo(db), OutboxRepo(db),
                    DraftRepo(db), PauseRepo(db), MessageRefRepo(db), AuditRepo(db), HeartbeatRepo(db),
-                   EvidenceRepo(db), WeekThemeRepo(db))
+                   EvidenceRepo(db), WeekThemeRepo(db), StrikeRepo(db), ExemptRepo(db), OutageRepo(db),
+                   SnapshotRepo(db), ExceptionRepo(db), RenderStateRepo(db))

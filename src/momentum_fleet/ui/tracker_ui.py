@@ -101,7 +101,7 @@ async def show_history(bot: MomentumBot, interaction: discord.Interaction, guild
 async def history_week(bot: MomentumBot, interaction: discord.Interaction, args: list[str]) -> None:
     user_id = int(args[0])
     week = WeekId.parse(c.select_values(interaction)[0])
-    wd = await bot.tracker_svc.week_of(interaction.guild_id, user_id, week, bot.clock.now())
+    wd = await bot.tracker_svc.week_of(interaction.guild_id or bot.cfg.guild.guild_id, user_id, week, bot.clock.now())
     if wd is None:
         raise UserFacingError("That week has no data.")
     e = wd.enrollment

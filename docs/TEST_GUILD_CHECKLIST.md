@@ -38,3 +38,15 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 ## Resilience
 - [ ] Restart the bot during a draft, during proof mapping, and before Monday 00:00: nothing is lost or duplicated.
 - [ ] Buttons on old messages still work after a restart.
+
+## Accountability (Phase 3) — keep DRY_RUN=1 for all of these first
+- [ ] `/admin status` shows **DRY_RUN: ON**.
+- [ ] Sunday 09:00 local: a member not yet registered gets one private registration reminder; a registered or paused member gets none.
+- [ ] D+1 09:00 local: one private "clock is ticking" reminder for an unreported day; none if already reported.
+- [ ] Miss three days in a row: `/admin dry-run` lists stages 1, 2, 3 marked 🧪, and nothing appears in daily-status or by DM.
+- [ ] `/admin preview-board` and `/admin preview-weekly` show the board and leaderboard privately, including the Challenge Not Completed section.
+- [ ] `/pause` (or the pause panel): plan, preview, confirm, Change dates, I'm back. On the return date at 09:00, exactly one welcome-back DM arrives with **Open Weekly Setup**.
+- [ ] A pause that overlaps a joined week appears in `/admin pause-review`; Approve / Withdraw week / Deny each DM the member.
+- [ ] Stop the bot for 15+ minutes across a noon deadline, restart, and check `/admin reconcile` lists the outage; try both decisions.
+- [ ] `/admin backup-status` lists a daily and a weekly backup after the first minute.
+- [ ] Only after the owner approves: set DRY_RUN=0 and confirm the stage-2 warning pings only the named member.

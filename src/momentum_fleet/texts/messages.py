@@ -23,3 +23,12 @@ PAUSE_WINDOW_CLOSED = (
 
 NOT_YOUR_TRACKER = "This tracker belongs to another member — only they can update it. Cheer them on in the chat! 💬"
 NOT_ADMIN = "This command is for Momentum Fleet admins."
+
+REGISTRATION_REMINDER = (
+    "⚓ **A new challenge week is starting, {member}!**\n"
+    "Registration for **{week}** is open until **{closes}** (your local time).\n"
+    "Set your goals and join whenever you're ready. Joining is your choice each week."
+)
+REMINDER_DATE_LINE = "Check-in date: **{date}**"
+STRIKE_1_DETAILS = "Missed check-in: **{date}** (deadline was {deadline}, your local time)."
+STRIKE_2_NEXT_DEADLINE = "Next required check-in: **{date}**, due by **{deadline}** (their local time)."

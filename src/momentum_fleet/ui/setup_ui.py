@@ -27,7 +27,7 @@ D = discord.ButtonStyle.danger
 
 
 async def _ctx(bot: MomentumBot, interaction: discord.Interaction) -> SetupContext:
-    return await bot.setup_svc.context(interaction.guild_id, interaction.user.id, bot.clock.now())
+    return await bot.setup_svc.context(interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id, bot.clock.now())
 
 
 async def _draft(bot: MomentumBot, ctx: SetupContext) -> SetupDraft:

@@ -13,10 +13,12 @@ from .config import AppConfig
 from .db.connection import Database
 from .db.repos import Repos
 from .domain.themes import load_library
+from .services.accountability_svc import AccountabilityService
 from .services.admin_svc import AdminService
 from .services.checkin_svc import CheckinService
 from .services.enrollment_svc import EnrollmentService
 from .services.member_svc import MemberService
+from .services.pause_svc import PauseService
 from .services.tracker_svc import TrackerService
 from .startup import permission_report
 
@@ -70,8 +72,9 @@ class MomentumBot(commands.Bot):
             log.info("Seeded guild configuration from config.toml")
         self.previous_tick = await self.repos.heartbeat.start(now)
         if self.previous_tick and now - self.previous_tick > OUTAGE_THRESHOLD:
-            log.warning("Bot was offline for %s (since %s); deadlines in that gap need /admin reconcile.",
-                        now - self.previous_tick, self.previous_tick.isoformat())
+            oid = await self.repos.outages.record(self.previous_tick, now)
+            log.warning("Bot was offline for %s (since %s); recorded outage #%d — deadlines in that gap are held "
+                        "until /admin reconcile.", now - self.previous_tick, self.previous_tick.isoformat(), oid)
 
         self.register_ui()
         self.worker.start()
@@ -87,12 +90,15 @@ class MomentumBot(commands.Bot):
         self.setup_svc = EnrollmentService(self.repos, load_library(self.cfg.themes_path), settings_max)
         self.checkin_svc = CheckinService(self.repos)
         self.tracker_svc = TrackerService(self.repos, self.setup_svc)
+        self.accountability = AccountabilityService(self.repos, self.setup_svc, self.cfg.guild.guild_id, self.dry_run)
+        self.pause_svc = PauseService(self.repos, self.cfg.guild.guild_id)
         self.publisher = Publisher(self)
         self.worker = Worker(self)
 
     def register_ui(self) -> None:
-        from .ui import admin_cmds, checkin_ui, member_cmds, panels, setup_ui, tracker_ui  # noqa: F401  (routes)
+        from .ui import admin_cmds, checkin_ui, member_cmds, panels, pause_ui, setup_ui, tracker_ui  # noqa: F401  (routes)
         member_cmds.register(self)
+        pause_ui.register(self)
         admin_cmds.register(self)
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:

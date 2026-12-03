@@ -107,6 +107,12 @@ class OutboxRepo:
             )
         return status
 
+    async def mark_cancelled(self, item_id: int, now: datetime, why: str) -> None:
+        """Delivery became unnecessary (e.g. the member checked in before the reminder went out)."""
+        async with self.db.transaction():
+            await self.db.execute("UPDATE outbox SET status = 'cancelled', last_error = ?, updated_at = ? WHERE id = ?",
+                                  (why[:500], ts(now), item_id))
+
     async def mark_failed(self, item_id: int, now: datetime, error: str) -> None:
         await self._set(item_id, "failed", now, error)
 

@@ -1,4 +1,4 @@
-"""Admin slash commands (role-gated and audited): /admin configure | setting | bind-member | status."""
+"""Admin slash commands (role-gated and audited). Phase 3 adds accountability review and previews."""
 
 from __future__ import annotations
 
@@ -25,14 +25,18 @@ def actor_of(interaction: discord.Interaction) -> perms.Actor:
     return perms.Actor(user.id, roles, owner)
 
 
+async def is_admin_interaction(bot: MomentumBot, interaction: discord.Interaction) -> bool:
+    if interaction.guild_id != bot.cfg.guild.guild_id:
+        return False
+    settings = await bot.repos.guilds.get(interaction.guild_id)
+    if settings is None:
+        return actor_of(interaction).is_guild_owner
+    return perms.is_admin(actor_of(interaction), settings.admin_role_ids, settings.admin_user_ids)
+
+
 def register(bot: MomentumBot) -> None:
     async def admin_check(interaction: discord.Interaction) -> bool:
-        if interaction.guild_id != bot.cfg.guild.guild_id:
-            return False
-        settings = await bot.repos.guilds.get(interaction.guild_id)
-        if settings is None:
-            return actor_of(interaction).is_guild_owner
-        return perms.is_admin(actor_of(interaction), settings.admin_role_ids, settings.admin_user_ids)
+        return await is_admin_interaction(bot, interaction)
 
     group = app_commands.Group(
         name="admin", description="Momentum Fleet administration", guild_only=True,
@@ -176,4 +180,144 @@ def register(bot: MomentumBot) -> None:
         await interaction.followup.send(f"Tracker for {member.mention} {week} is up to date.", ephemeral=True,
                                         allowed_mentions=discord.AllowedMentions.none())
 
+    register_accountability(bot, group, admin_check)
     bot.tree.add_command(group, guild=bot.guild_obj)
+
+
+def _parse_week(text: str | None, default):
+    from ..domain.calendar import WeekId
+    return WeekId.parse(text.strip()) if text else default
+
+
+def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_check) -> None:
+    from datetime import date, timedelta
+
+    from ..db.backup import list_backups
+    from ..domain.calendar import WeekId, format_date, get_zone, local_date
+    from ..render.status_board import render_board
+    from . import components as c
+    from .pause_ui import PAUSE_PANEL_TEXT, pause_panel_view
+    from .publisher import NO_MENTIONS
+
+    async def send_parts(interaction: discord.Interaction, header: str, parts: list[str]) -> None:
+        await interaction.followup.send(header, ephemeral=True, allowed_mentions=NO_MENTIONS)
+        for part in parts[:8]:
+            await interaction.followup.send(part, ephemeral=True, allowed_mentions=NO_MENTIONS)
+
+    @group.command(name="post-pause-panel", description="Post the Pause / Vacation panel in this channel")
+    @app_commands.check(admin_check)
+    async def post_pause_panel(interaction: discord.Interaction) -> None:
+        msg = await interaction.channel.send(PAUSE_PANEL_TEXT, view=pause_panel_view(), allowed_mentions=NO_MENTIONS)
+        await bot.repos.messages.put(interaction.guild_id, "pause_panel", "main", msg.channel.id, msg.id,
+                                     bot.clock.now())
+        await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
+                                     action="post-pause-panel", target=str(msg.channel.id), now=bot.clock.now())
+        await interaction.response.send_message("Pause panel posted.", ephemeral=True)
+
+    @group.command(name="pause-review", description="Review pause requests for weeks members already joined")
+    @app_commands.check(admin_check)
+    async def pause_review(interaction: discord.Interaction) -> None:
+        pending = await bot.repos.exceptions.pending(interaction.guild_id)
+        if not pending:
+            await interaction.response.send_message("No pause requests are waiting.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        for x in pending[:10]:
+            p = await bot.repos.pauses.get(x.pause_id)
+            e = await bot.repos.enrollments.get(x.enrollment_id)
+            if p is None or e is None:
+                continue
+            v = c.view()
+            c.button(v, "Approve days", c.cid("pr", "dec", x.id, "approve"), style=discord.ButtonStyle.success)
+            c.button(v, "Withdraw week", c.cid("pr", "dec", x.id, "withdraw"))
+            c.button(v, "Deny", c.cid("pr", "dec", x.id, "deny"), style=discord.ButtonStyle.danger)
+            await interaction.followup.send(
+                f"<@{e.user_id}> · **{e.week}** · pause {format_date(p.plan.start)} → back "
+                f"{format_date(p.plan.return_date)}. Approval only covers days from today on.",
+                view=v, ephemeral=True, allowed_mentions=NO_MENTIONS)
+
+    @group.command(name="reconcile", description="Decide how deadlines during a bot outage count")
+    @app_commands.describe(outage="Outage number (leave empty to list)", decision="normal rules or grace")
+    @app_commands.choices(decision=[app_commands.Choice(name="Apply normal rules", value="normal"),
+                                    app_commands.Choice(name="Grant grace (days don't count)", value="grace")])
+    @app_commands.check(admin_check)
+    async def reconcile(interaction: discord.Interaction, outage: int | None = None,
+                        decision: app_commands.Choice[str] | None = None) -> None:
+        if outage is None or decision is None:
+            rows = await bot.repos.outages.unreviewed()
+            if not rows:
+                await interaction.response.send_message("No outages need review.", ephemeral=True)
+                return
+            lines = []
+            for o in rows[:15]:
+                n = sum(len(v) for v in (await bot.accountability.outage_dates(o.id)).values())
+                lines.append(f"#{o.id}: {o.started_at:%Y-%m-%d %H:%M} → {o.ended_at:%Y-%m-%d %H:%M} UTC · "
+                             f"{n} missed deadline(s) held")
+            await interaction.response.send_message(
+                "**Outages waiting for review** (held deadlines don't escalate until decided):\n" + "\n".join(lines)
+                + "\nRun `/admin reconcile outage:<#> decision:<…>`.", ephemeral=True)
+            return
+        try:
+            n = await bot.accountability.reconcile(outage, decision.value, interaction.user.id, bot.clock.now())
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        tail = f" {n} date(s) exempted." if decision.value == "grace" else " Held deadlines resume normal rules."
+        await interaction.response.send_message(f"Outage #{outage} reviewed.{tail}", ephemeral=True)
+
+    @group.command(name="preview-board", description="Preview a daily status board privately")
+    @app_commands.describe(day="Check-in date YYYY-MM-DD (default: yesterday in the board time zone)")
+    @app_commands.check(admin_check)
+    async def preview_board(interaction: discord.Interaction, day: str | None = None) -> None:
+        s = await bot.repos.guilds.get(interaction.guild_id)
+        try:
+            d = date.fromisoformat(day.strip()) if day else (
+                local_date(bot.clock.now(), get_zone(s.board_timezone)) - timedelta(days=1))
+        except ValueError:
+            await interaction.response.send_message("Use a date like 2027-01-18.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        rows = await bot.accountability.board_rows(d, bot.clock.now(), preview=True)
+        await send_parts(interaction, f"**Preview** (not posted{'; DRY_RUN is on' if bot.dry_run else ''}):",
+                         render_board(d, rows, board_tz_label=s.board_timezone))
+
+    @group.command(name="preview-weekly", description="Preview a weekly leaderboard privately")
+    @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: last week)")
+    @app_commands.check(admin_check)
+    async def preview_weekly(interaction: discord.Interaction, week: str | None = None) -> None:
+        try:
+            w = _parse_week(week, WeekId.of(bot.clock.now().date()).prev())
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        parts, _ = await bot.worker.leaderboard_parts(w, None, preview=True)
+        await send_parts(interaction, f"**Preview of {w}** (not posted):", parts)
+
+    @group.command(name="dry-run", description="Recent strike decisions (what would have been sent)")
+    @app_commands.check(admin_check)
+    async def dry_run_log(interaction: discord.Interaction) -> None:
+        rows = await bot.repos.strikes.recent(interaction.guild_id, limit=25)
+        head = f"**DRY_RUN is {'ON' if bot.dry_run else 'OFF'}.** Recent strike events:"
+        if not rows:
+            await interaction.response.send_message(head + "\nNone yet.", ephemeral=True)
+            return
+        lines = [f"{'🧪' if r['dry_run'] else '📣'} stage {r['stage']} · <@{r['user_id']}> · {r['iso_week']} · "
+                 f"{r['local_date']}" for r in rows]
+        await interaction.response.send_message(head + "\n" + "\n".join(lines) +
+                                                "\n🧪 = recorded only (not sent) · 📣 = sent", ephemeral=True,
+                                                allowed_mentions=NO_MENTIONS)
+
+    @group.command(name="backup-status", description="List database backups")
+    @app_commands.check(admin_check)
+    async def backup_status(interaction: discord.Interaction) -> None:
+        items = list_backups(bot.cfg.db_path)
+        if not items:
+            await interaction.response.send_message("No backups yet (the first runs within a minute of startup).",
+                                                    ephemeral=True)
+            return
+        lines = [f"{b.path.parent.name}/{b.path.name} · {b.size // 1024} KB · {b.modified:%Y-%m-%d %H:%M}"
+                 for b in items]
+        await interaction.response.send_message("**Backups** (7 daily + 4 weekly kept):\n" + "\n".join(lines),
+                                                ephemeral=True)
+

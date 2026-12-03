@@ -1,19 +1,32 @@
-"""Outbox worker. Each tick: heartbeat, queue scheduled posts, deliver due items exactly once.
+"""The single 60-second scheduler loop.
 
-Delivery outcome rules: success -> sent; missing channel/permission -> failed (admin sees it in /admin status);
-Discord 5xx -> retry with backoff; timeout/unknown result -> needs_review (never blindly resent).
+Order each tick (master spec §2.2 / addendum §11): heartbeat → pauses ending → reminders → strikes →
+member finalization → leaderboard/board/announcement queueing → deliver due outbox items →
+debounced edits of status boards and leaderboards → daily backup.
+
+Delivery outcomes: success -> sent; unnecessary -> cancelled; missing channel/permission/closed DMs -> failed
+(visible in /admin status, never turned into a public message); Discord 5xx/429 -> retry with backoff;
+timeout/unknown result -> needs_review (never blindly resent).
 """
 
 from __future__ import annotations
 
 import logging
+from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 import aiohttp
 import discord
 from discord.ext import tasks
 
+from ..db.backup import run_backup_async
 from ..db.repos.outbox import OutboxItem
+from ..domain import pause as pause_rules
+from ..domain.calendar import WeekId, format_local, get_zone, local_date, registration_closes
+from ..render.leaderboard import render_leaderboard
+from ..render.status_board import render_board
+from ..texts import messages
+from ..ui import notify
 from ..ui.publisher import NoChannelError
 from .jobs import ANNOUNCEMENT_GRACE, announcement_due
 
@@ -22,12 +35,16 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 TICK_SECONDS = 60
+EDIT_DEBOUNCE = timedelta(seconds=30)
+BOARD_DAYS_KEPT_LIVE = 2      # yesterday's and the day before's boards keep updating for late check-ins
+LEADERBOARD_WEEKS_LIVE = 2
 
 
 class Worker:
     def __init__(self, bot: MomentumBot) -> None:
         self.bot = bot
         self._inflight: set[str] = set()
+        self._last_backup: date | None = None
         self.loop = tasks.loop(seconds=TICK_SECONDS)(self.tick)
         self.loop.error(self._on_error)
         self.loop.before_loop(self._before)
@@ -42,12 +59,29 @@ class Worker:
     async def _on_error(self, exc: BaseException) -> None:
         log.exception("Scheduler tick failed", exc_info=exc)
 
+    # ------------------------------------------------------------------ tick
+
     async def tick(self) -> None:
-        now = self.bot.clock.now()
-        await self.bot.repos.heartbeat.tick(now)
-        await self.queue_scheduled()
-        for item in await self.bot.repos.outbox.claim_due(now):
+        bot = self.bot
+        now = bot.clock.now()
+        acc = bot.accountability
+        s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
+        await bot.repos.heartbeat.tick(now)
+        await acc.end_pauses(now)
+        await acc.queue_registration_reminders(now)
+        await acc.queue_daily_reminders(now)
+        await acc.evaluate_strikes(now)
+        await acc.finalize_due(now)
+        if s is not None:
+            await acc.queue_leaderboard(now, s.leaderboard_delay_min)
+            await acc.queue_board(now, s.board_timezone)
+            await self.queue_scheduled()
+        for item in await bot.repos.outbox.claim_due(now):
             await self._deliver(item)
+        if s is not None and not bot.dry_run:
+            await self.sync_boards(s.board_timezone)
+            await self.sync_leaderboards(s.board_timezone)
+        await self.maybe_backup()
 
     async def queue_scheduled(self) -> None:
         now = self.bot.clock.now()
@@ -61,8 +95,21 @@ class Worker:
                 dedupe_key=f"announce:{s.guild_id}:{week}", kind="setup_panel", guild_id=s.guild_id,
                 payload={"week": str(week)}, due=at, now=now, not_after=at + ANNOUNCEMENT_GRACE)
 
+    async def maybe_backup(self) -> None:
+        today = self.bot.clock.now().date()
+        if self._last_backup == today or self.bot.cfg.db_path.name == ":memory:":
+            return
+        try:
+            created = await run_backup_async(self.bot.cfg.db_path, today)
+            if created:
+                log.info("Backups written: %s", ", ".join(p.name for p in created))
+            self._last_backup = today
+        except Exception:
+            log.exception("Daily backup failed")
+
+    # ------------------------------------------------------------------ delivery
+
     async def deliver(self, dedupe_key: str) -> None:
-        """Deliver one item right away (e.g. a tracker confirmed after Monday 00:00)."""
         item = await self.bot.repos.outbox.get(dedupe_key)
         if item and item.status == "pending":
             await self._deliver(item)
@@ -73,13 +120,20 @@ class Worker:
         self._inflight.add(item.dedupe_key)
         now = self.bot.clock.now()
         outbox = self.bot.repos.outbox
+        handlers = {
+            "tracker_publish": self._tracker, "setup_panel": self._setup_panel, "dm": self._dm, "post": self._post,
+            "pause_return": self._pause_return, "board_create": self._board_create,
+            "leaderboard_post": self._leaderboard_post,
+        }
         try:
-            handler = {"tracker_publish": self._tracker, "setup_panel": self._setup_panel}.get(item.kind)
+            handler = handlers.get(item.kind)
             if handler is None:
                 await outbox.mark_failed(item.id, now, f"unknown kind {item.kind}")
                 return
             message_id = await handler(item)
             await outbox.mark_sent(item.id, self.bot.clock.now(), message_id)
+        except notify.SkipDelivery as exc:
+            await outbox.mark_cancelled(item.id, now, str(exc))
         except (NoChannelError, discord.Forbidden, discord.NotFound) as exc:
             log.warning("Delivery %s failed permanently: %s", item.dedupe_key, exc)
             await outbox.mark_failed(item.id, now, str(exc))
@@ -94,17 +148,125 @@ class Worker:
         finally:
             self._inflight.discard(item.dedupe_key)
 
-    # ------------------------------------------------------------------ handlers
+    async def _check_conditions(self, payload: dict) -> None:
+        repos = self.bot.repos
+        if "unless_reported" in payload:
+            eid, d = payload["unless_reported"]
+            if any(r.local_date.isoformat() == d for r in await repos.checkins.reports(int(eid))):
+                raise notify.SkipDelivery("already reported")
+            e = await repos.enrollments.get(int(eid))
+            if e is None or e.status.value != "enrolled":
+                raise notify.SkipDelivery("enrollment no longer active")
+        if "unless_enrolled" in payload:
+            uid, week = payload["unless_enrolled"]
+            if await repos.enrollments.for_member_week(self.bot.cfg.guild.guild_id, int(uid), WeekId.parse(week)):
+                raise notify.SkipDelivery("already enrolled")
+
+    async def _dm(self, item: OutboxItem) -> int:
+        await self._check_conditions(item.payload)
+        return await notify.send_dm(self.bot, int(item.payload["user_id"]), item.payload["content"],
+                                    item.payload.get("buttons", []))
+
+    async def _post(self, item: OutboxItem) -> int:
+        await self._check_conditions(item.payload)
+        return await notify.post(self.bot, item.payload["channel_key"], item.payload["content"],
+                                 item.payload.get("mention_user_id"))
 
     async def _tracker(self, item: OutboxItem) -> int:
         eid = int(item.payload["enrollment_id"])
-        e = await self.bot.repos.enrollments.get(eid)
-        if e is None:
+        if await self.bot.repos.enrollments.get(eid) is None:
             raise NoChannelError(f"enrollment {eid} no longer exists")
         return await self.bot.publisher.publish_tracker(eid)
 
     async def _setup_panel(self, item: OutboxItem) -> int:
-        from ..domain.calendar import WeekId
         from ..ui.panels import post_setup_panel
         return await post_setup_panel(self.bot, WeekId.parse(item.payload["week"]))
 
+    async def _pause_return(self, item: OutboxItem) -> int:
+        bot = self.bot
+        p = await bot.repos.pauses.get(int(item.payload["pause_id"]))
+        if p is None or p.status == pause_rules.PauseStatus.CANCELLED:
+            raise notify.SkipDelivery("pause cancelled")
+        prefs = await bot.repos.members.prefs_for(p.guild_id, p.user_id, WeekId(9999, 1))
+        if prefs is None:
+            raise notify.SkipDelivery("no profile")
+        tz = get_zone(prefs.timezone)
+        now = bot.clock.now()
+        ctx = pause_rules.return_context(tz, now)
+        lines = [messages.PAUSE_WELCOME_BACK.format(name=f"<@{p.user_id}>")]
+        if ctx.window_open and ctx.week is not None:
+            if await bot.repos.enrollments.for_member_week(p.guild_id, p.user_id, ctx.week) is None:
+                lines.append(messages.PAUSE_WINDOW_OPEN.format(
+                    week=ctx.week, closes=format_local(registration_closes(ctx.week, tz), tz)))
+        else:
+            lines.append(messages.PAUSE_WINDOW_CLOSED.format(opens=format_local(ctx.next_opening, tz)))
+        return await notify.send_dm(bot, p.user_id, "\n\n".join(lines), [["Open Weekly Setup", "mf:su:open"]])
+
+    async def _board_create(self, item: OutboxItem) -> int:
+        bot = self.bot
+        d = date.fromisoformat(item.payload["date"])
+        s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
+        parts = render_board(d, await bot.accountability.board_rows(d, bot.clock.now()), board_tz_label=s.board_timezone)
+        mid = await notify.post_parts(bot, "daily_status", "board", str(d), parts)
+        await bot.repos.renders.put(s.guild_id, "board", str(d), notify.content_hash(parts), bot.clock.now())
+        return mid
+
+    async def _leaderboard_post(self, item: OutboxItem) -> int:
+        bot = self.bot
+        week = WeekId.parse(item.payload["week"])
+        parts, h = await self.leaderboard_parts(week, None)
+        mid = await notify.post_parts(bot, "weekly_leaderboard", "leaderboard", str(week), parts)
+        await bot.repos.renders.put(bot.cfg.guild.guild_id, "leaderboard", str(week), h, bot.clock.now())
+        return mid
+
+    async def leaderboard_parts(self, week: WeekId, updated_tz: str | None, preview: bool = False):
+        """Rendered parts, plus a hash of the content that ignores the 'Updated …' timestamp."""
+        bot = self.bot
+        acc = bot.accountability
+        theme = await bot.setup_svc.theme_for(bot.cfg.guild.guild_id, week, bot.clock.now(), freeze=True)
+        eligible, lost, withdrawn, late = await acc.leaderboard_data(week, preview)
+        s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
+        tz = get_zone(s.board_timezone if s else "UTC")
+        common = dict(week=week, theme=theme, eligible=eligible, lost_ids=lost, withdrawn=withdrawn, tz=tz,
+                      late_changes=late, preview=preview)
+        stable = render_leaderboard(updated_at=None, **common)
+        if updated_tz is None:
+            return stable, notify.content_hash(stable)
+        return render_leaderboard(updated_at=bot.clock.now(), **common), notify.content_hash(stable)
+
+    # ------------------------------------------------------------------ debounced edits
+
+    async def _due_for_edit(self, kind: str, scope: str, new_hash: str) -> bool:
+        state = await self.bot.repos.renders.get(self.bot.cfg.guild.guild_id, kind, scope)
+        if state is None:
+            return False  # never posted (or posted before render tracking): nothing to edit
+        old_hash, at = state
+        return old_hash != new_hash and self.bot.clock.now() - at >= EDIT_DEBOUNCE
+
+    async def sync_boards(self, board_tz: str) -> None:
+        bot = self.bot
+        today = local_date(bot.clock.now(), get_zone(board_tz))
+        for back in range(1, BOARD_DAYS_KEPT_LIVE + 1):
+            d = today - timedelta(days=back)
+            rows = await bot.accountability.board_rows(d, bot.clock.now())
+            parts = render_board(d, rows, board_tz_label=board_tz)
+            h = notify.content_hash(parts)
+            if await self._due_for_edit("board", str(d), h):
+                try:
+                    await notify.edit_parts(bot, "daily_status", "board", str(d), parts)
+                    await bot.repos.renders.put(bot.cfg.guild.guild_id, "board", str(d), h, bot.clock.now())
+                except (discord.HTTPException, NoChannelError) as exc:
+                    log.warning("Board %s edit failed: %s", d, exc)
+
+    async def sync_leaderboards(self, board_tz: str) -> None:
+        bot = self.bot
+        week = WeekId.of(bot.clock.now().date()).prev()
+        for _ in range(LEADERBOARD_WEEKS_LIVE):
+            parts, h = await self.leaderboard_parts(week, board_tz)
+            if await self._due_for_edit("leaderboard", str(week), h):
+                try:
+                    await notify.edit_parts(bot, "weekly_leaderboard", "leaderboard", str(week), parts)
+                    await bot.repos.renders.put(bot.cfg.guild.guild_id, "leaderboard", str(week), h, bot.clock.now())
+                except (discord.HTTPException, NoChannelError) as exc:
+                    log.warning("Leaderboard %s edit failed: %s", week, exc)
+            week = week.prev()
