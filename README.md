@@ -5,7 +5,7 @@ check-ins with optional proof, reminders and warnings, a daily status board, the
 Mindset Reset and member data tools. Python 3.13, discord.py, SQLite. No web server, no AI calls, no image
 processing.
 
-Specs: [`docs/spec/`](docs/spec/). Privacy defaults: [`docs/PRIVACY.md`](docs/PRIVACY.md). Pilot plan:
+Specs: [`docs/spec/`](docs/spec/). Privacy defaults: [`docs/PRIVACY.md`](docs/PRIVACY.md). Test server setup: [`docs/TEST_SERVER_SETUP.md`](docs/TEST_SERVER_SETUP.md). Pilot plan:
 [`docs/PILOT_PLAN.md`](docs/PILOT_PLAN.md). Known limitations: [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md).
 
 > **Safety switches.** `DRY_RUN=true` (the default) computes warnings and removals but posts nothing punitive

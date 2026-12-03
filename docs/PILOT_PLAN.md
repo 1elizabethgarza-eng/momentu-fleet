@@ -6,7 +6,7 @@ touches the real Momentum Fleet server until step 5.
 | # | Step | Who | Gate |
 |---|---|---|---|
 | 1 | Multi-week fake-clock simulation (30 members, 10 time zones, 3 weeks) | Claude | done — `docs/SIMULATION_RESULTS.md` |
-| 2 | Create a **test server** and a **test bot application**; put the test token in `.env` yourself | Owner | 🔒 |
+| 2 | Create a **test server** and a **test bot application**; put the test token in `.env` yourself (step-by-step: [`TEST_SERVER_SETUP.md`](TEST_SERVER_SETUP.md)) | Owner | 🔒 |
 | 3 | Run the bot on the owner's PC against the test server with `DRY_RUN=true`; walk through `docs/TEST_GUILD_CHECKLIST.md` on Android, iOS and desktop; pick the proof option (`docs/PROOF_FLOW.md`) | Owner + Claude | 🔒 starting the bot with a real token |
 | 4 | Small volunteer group (3–6 people) in the **test** server for 1–2 real weeks, `DRY_RUN=true`, then a few days with `DRY_RUN=false` in the test server only | Owner | 🔒 inviting people, 🔒 DRY_RUN off in test |
 | 5 | Choose hosting, deploy, connect to the **real** server with a production bot application, `DRY_RUN=true` for the first week | Owner + Claude | 🔒 cost, 🔒 deploy, 🔒 live server |
