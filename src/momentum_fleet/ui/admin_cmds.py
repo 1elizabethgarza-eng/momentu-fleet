@@ -182,6 +182,7 @@ def register(bot: MomentumBot) -> None:
 
     register_accountability(bot, group, admin_check)
     register_community(bot, group, admin_check)
+    register_correction(bot, group, admin_check)
     bot.tree.add_command(group, guild=bot.guild_obj)
 
 
@@ -401,3 +402,52 @@ def register_community(bot: MomentumBot, group: app_commands.Group, admin_check)
             c.button(v, "Deny", c.cid("dr", "dec", r.id, "deny"))
             await interaction.followup.send(f"Request #{r.id} from <@{r.user_id}> · {r.created_at[:10]}", view=v,
                                             ephemeral=True, allowed_mentions=NO_MENTIONS)
+
+
+def register_correction(bot: MomentumBot, group: app_commands.Group, admin_check) -> None:
+    from datetime import date
+
+    from ..services.correction_svc import ACTIONS
+    from .correction_ui import preview_text, preview_view
+    from .publisher import NO_MENTIONS
+
+    async def goal_autocomplete(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
+        ns = interaction.namespace
+        try:
+            member, day = ns.member, date.fromisoformat(str(ns.date).strip())
+        except (AttributeError, ValueError, TypeError):
+            return []
+        if member is None:
+            return []
+        goals = await bot.correction_svc.goals_for(member.id, day)
+        return [app_commands.Choice(name=g.title[:100], value=g.lineage_key) for g in goals
+                if current.casefold() in g.title.casefold()][:25]
+
+    @group.command(name="correct-report", description="Audited correction of a member's check-in (with preview)")
+    @app_commands.describe(date="Check-in date YYYY-MM-DD", action="What to correct",
+                           reason="Shown to the member and kept in the audit log",
+                           goal="Goal (for set/remove)", result="Done / Missed / Skip (for set)",
+                           amount="Amount for counted goals (for set Done)")
+    @app_commands.choices(action=[app_commands.Choice(name=v, value=k) for k, v in ACTIONS.items()],
+                          result=[app_commands.Choice(name=n, value=v) for n, v in
+                                  (("Done", "done"), ("Missed", "missed"), ("Skip / do later", "skip"))])
+    @app_commands.autocomplete(goal=goal_autocomplete)
+    @app_commands.check(admin_check)
+    async def correct_report(interaction: discord.Interaction, member: discord.Member, date: str,
+                             action: app_commands.Choice[str], reason: str, goal: str = "",
+                             result: app_commands.Choice[str] | None = None, amount: str = "") -> None:
+        from datetime import date as _date
+        try:
+            day = _date.fromisoformat(date.strip())
+        except ValueError:
+            await interaction.response.send_message("Use a date like 2027-01-18.", ephemeral=True)
+            return
+        try:
+            plan = await bot.correction_svc.plan(interaction.user.id, member.id, day, action.value, reason,
+                                                 bot.clock.now(), goal_key=goal, status=result.value if result else "",
+                                                 amount=amount)
+        except ValueError as exc:  # CorrectionError and amount parsing errors are written for admins
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        await interaction.response.send_message(preview_text(plan), view=preview_view(plan), ephemeral=True,
+                                                allowed_mentions=NO_MENTIONS)

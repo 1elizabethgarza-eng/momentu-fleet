@@ -16,6 +16,7 @@ from .domain.themes import load_library
 from .services.accountability_svc import AccountabilityService
 from .services.admin_svc import AdminService
 from .services.checkin_svc import CheckinService
+from .services.correction_svc import CorrectionService
 from .services.enrollment_svc import EnrollmentService
 from .services.member_svc import MemberService
 from .services.pause_svc import PauseService
@@ -94,11 +95,22 @@ class MomentumBot(commands.Bot):
         self.accountability = AccountabilityService(self.repos, self.setup_svc, self.cfg.guild.guild_id, self.dry_run)
         self.pause_svc = PauseService(self.repos, self.cfg.guild.guild_id)
         self.privacy_svc = PrivacyService(self.repos, self.cfg.guild.guild_id)
+        self.correction_svc = CorrectionService(self.repos, self.cfg.guild.guild_id)
         self.publisher = Publisher(self)
         self.worker = Worker(self)
 
     def register_ui(self) -> None:
-        from .ui import admin_cmds, checkin_ui, community_ui, member_cmds, panels, pause_ui, setup_ui, tracker_ui  # noqa: F401  (routes)
+        from .ui import (  # noqa: F401  (routes)
+            admin_cmds,
+            checkin_ui,
+            community_ui,
+            correction_ui,
+            member_cmds,
+            panels,
+            pause_ui,
+            setup_ui,
+            tracker_ui,
+        )
         member_cmds.register(self)
         pause_ui.register(self)
         community_ui.register(self)

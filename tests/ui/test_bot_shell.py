@@ -77,7 +77,8 @@ async def test_commands_registered_to_guild_only(bot):
     assert {c.name for c in admin.commands} == {"configure", "setting", "bind-member", "status", "post-setup-panel",
                                                 "rebuild-tracker", "post-pause-panel", "pause-review", "reconcile",
                                                 "preview-board", "preview-weekly", "dry-run", "backup-status",
-                                                "post-rules", "post-mindset-panel", "theme", "data-requests"}
+                                                "post-rules", "post-mindset-panel", "theme", "data-requests",
+                                                "correct-report"}
 
 
 async def test_setup_command_saves_prefs(bot):

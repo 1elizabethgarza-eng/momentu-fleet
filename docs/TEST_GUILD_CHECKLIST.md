@@ -60,3 +60,7 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] Reflection prompts stay off until `/admin setting reflection_prompts on`; then Monday, Wednesday and Sunday 09:00 posts appear.
 - [ ] `/admin theme` changes a future week; a started week is refused.
 - [ ] `/mydata` → Export gives a private JSON file. Request deletion, then try Anonymize/Delete/Deny on a **test account only** in `/admin data-requests`.
+
+## Admin corrections
+- [ ] `/admin correct-report` on a **test account**: set a goal result, remove it, mark a late report on time, and excuse a date. Each shows a before/after preview, needs Confirm, refreshes the tracker and receipt, and DMs the member with the reason.
+- [ ] Excusing a date inside a lost run reinstates the week; excusing an unrelated date does not. The old CHALLENGE LOST post must be removed by hand if wanted.

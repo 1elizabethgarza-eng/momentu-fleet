@@ -95,6 +95,27 @@ class CheckinRepo:
         return [Entry(r["lineage_key"], parse_day(r["local_date"]), EntryStatus(r["status"]), Decimal(r["amount"]))
                 for r in rows]
 
+    async def report_for(self, enrollment_id: int, local_date: date) -> DailyReport | None:
+        row = await self.db.fetchone("SELECT * FROM daily_report WHERE enrollment_id = ? AND local_date = ?",
+                                     (enrollment_id, day(local_date)))
+        return _report(row) if row else None
+
+    async def delete_entry(self, goal_id: int, local_date: date, now: datetime) -> int:
+        """Admin correction only: remove one goal result. The day's report (presence) stays."""
+        async with self.db.transaction():
+            n = await self.db.execute_rowcount("DELETE FROM goal_entry WHERE goal_id = ? AND local_date = ?",
+                                               (goal_id, day(local_date)))
+            await self.db.execute("UPDATE daily_report SET version = version + 1, updated_at = ? WHERE local_date = ? "
+                                  "AND enrollment_id = (SELECT enrollment_id FROM goal_snapshot WHERE id = ?)",
+                                  (ts(now), day(local_date), goal_id))
+        return n
+
+    async def mark_on_time(self, report_id: int, now: datetime) -> None:
+        """Admin correction only (documented technical error): the original classification is otherwise fixed."""
+        async with self.db.transaction():
+            await self.db.execute("UPDATE daily_report SET on_time = 1, version = version + 1, updated_at = ? "
+                                  "WHERE id = ?", (ts(now), report_id))
+
     async def has_entries(self, enrollment_id: int) -> bool:
         row = await self.db.fetchone(
             "SELECT 1 FROM goal_entry ge JOIN goal_snapshot gs ON gs.id = ge.goal_id WHERE gs.enrollment_id = ? LIMIT 1",

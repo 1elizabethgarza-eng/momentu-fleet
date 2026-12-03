@@ -32,3 +32,10 @@ REGISTRATION_REMINDER = (
 REMINDER_DATE_LINE = "Check-in date: **{date}**"
 STRIKE_1_DETAILS = "Missed check-in: **{date}** (deadline was {deadline}, your local time)."
 STRIKE_2_NEXT_DEADLINE = "Next required check-in: **{date}**, due by **{deadline}** (their local time)."
+
+ADMIN_CORRECTION_DM = (
+    "✏️ **An admin corrected your check-in for {date}.**\n"
+    "{summary}\n"
+    "Reason: {reason}\n"
+    "Questions? Reply to an admin in the server."
+)

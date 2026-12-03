@@ -176,6 +176,12 @@ class EnrollmentRepo:
         )
         return [_goal(r) for r in rows]
 
+    async def reinstate(self, enrollment_id: int, now: datetime) -> None:
+        """Admin correction for a genuine technical error only: lost -> enrolled (never automatic)."""
+        async with self.db.transaction():
+            await self.db.execute("UPDATE enrollment SET status = 'enrolled', lost_at = NULL, version = version + 1, "
+                                  "updated_at = ? WHERE id = ? AND status = 'lost'", (ts(now), enrollment_id))
+
     async def set_status(self, enrollment_id: int, status: EnrollmentStatus, expected_version: int,
                          now: datetime) -> None:
         """Lost is irrevocable for that week; a lost enrollment is never moved back."""

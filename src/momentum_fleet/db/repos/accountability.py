@@ -56,6 +56,12 @@ class StrikeRepo:
             "WHERE e.guild_id = ? ORDER BY se.created_at DESC, se.stage DESC LIMIT ?", (guild_id, limit))
         return [dict(r) for r in rows]
 
+    async def clear_stage(self, enrollment_id: int, stage: int) -> int:
+        """Admin reinstatement: forget recorded stage events so a later genuine run can be recorded again."""
+        async with self.db.transaction():
+            return await self.db.execute_rowcount("DELETE FROM strike_event WHERE enrollment_id = ? AND stage = ?",
+                                                  (enrollment_id, stage))
+
     async def dry_run_lost(self, enrollment_ids: list[int]) -> set[int]:
         if not enrollment_ids:
             return set()
