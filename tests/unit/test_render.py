@@ -1,0 +1,148 @@
+from datetime import UTC, datetime
+from decimal import Decimal
+from pathlib import Path
+
+import pytest
+
+from momentum_fleet.domain.calendar import WeekId, get_zone
+from momentum_fleet.domain.checkin import Entry, EntryStatus
+from momentum_fleet.domain.goals import ALL_DAYS, WEEKDAYS, flexible, habit, numeric, one_time, parse_days
+from momentum_fleet.domain.themes import load_library
+from momentum_fleet.render import layout, tracker
+from momentum_fleet.render.details import render_details
+from momentum_fleet.render.receipt import ProofLink, render_receipt
+from momentum_fleet.render.setup_summary import render_setup
+from momentum_fleet.texts.approved import REFLECTION_FOOTER
+
+ROOT = Path(__file__).resolve().parents[2]
+W = WeekId(2026, 50)  # Mon 2026-12-07
+D = W.days()
+CHI = get_zone("America/Chicago")
+WED_EVENING = datetime(2026, 12, 10, 3, 0, tzinfo=UTC)  # Wed 21:00 Chicago
+THEME = load_library(ROOT / "themes.toml").by_name("Courage")
+
+
+def mockup():
+    goals = [
+        flexible("gym", "Gym", 4, emoji="🏋", group="Morning Routine", sort=0),
+        habit("read", "Reading", WEEKDAYS, emoji="📚", group="Morning Routine", sort=1),
+        habit("water", "Water", WEEKDAYS, emoji="💧", group="Morning Routine", sort=2),
+        habit("med", "Meditation", WEEKDAYS, emoji="🧘", group="Night Routine", sort=3),
+        numeric("pages", "Book pages", 300, "pages", emoji="📖", group="Night Routine", sort=4),
+    ]
+    E = EntryStatus
+    entries = [
+        Entry("gym", D[0], E.DONE, Decimal(1)), Entry("gym", D[1], E.SKIP), Entry("gym", D[2], E.DONE, Decimal(1)),
+        Entry("read", D[0], E.DONE, Decimal(1)), Entry("read", D[1], E.MISSED), Entry("read", D[2], E.DONE, Decimal(1)),
+        *[Entry("water", D[i], E.DONE, Decimal(1)) for i in range(3)],
+        *[Entry("med", D[i], E.DONE, Decimal(1)) for i in range(3)],
+        Entry("pages", D[0], E.DONE, Decimal(100)), Entry("pages", D[1], E.SKIP), Entry("pages", D[2], E.DONE, Decimal(100)),
+    ]
+    return goals, entries
+
+
+def ctx(goals, entries, now=WED_EVENING, required=None):
+    req = frozenset(required if required is not None else D[:5])
+    return tracker.TrackerContext(W, THEME, goals, entries, CHI, now, req, tracker.reported(entries))
+
+
+def test_mockup_tracker_rows_and_totals():
+    goals, entries = mockup()
+    r = tracker.render(ctx(goals, entries))
+    lines = r.description.split("\n")
+    assert r.title == "⚓ MOMENTUM FLEET · W50" and r.color == THEME.accent_int
+    assert lines[0] == "🟧 **COURAGE WEEK**"
+    assert "🟧⏩🟧⬜⬜⬜⬜  2/4 · 🏋 Gym" in lines
+    assert "🟧❌🟧⬜⬜➖➖  2/5 · 📚 Reading" in lines
+    assert "🟧⏩🟧⬜⬜⬜⬜  200/300 · 📖 Book pages" in lines
+    assert "**Morning Routine**" in lines and "**Night Routine**" in lines
+    # (2/4 + 2/5 + 3/5 + 3/5 + 200/300) / 5 = 55.33% -> 55% (not the mockup's illustrative 56%)
+    assert "**Weekly Progress**  🟧🟧🟧⬜⬜  55%" in lines
+    assert "**Goals Completed**  0/5" in lines
+    assert r.description.endswith(REFLECTION_FOOTER)
+
+
+def test_unreported_after_deadline_and_never_future():
+    goals = [habit("g", "Gym", WEEKDAYS)]
+    fri_evening = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)  # Fri 21:00: Mon-Wed past deadline, Thu due Fri noon
+    r = tracker.render(ctx(goals, [Entry("g", D[0], EntryStatus.DONE, Decimal(1))], now=fri_evening))
+    assert "🟧❔❔❔⬜➖➖  1/5 · Gym" in r.description
+
+
+def test_weekday_header_never_forms_flags():
+    header = tracker.weekday_header()
+    assert "\U0001F1F9\U0001F1FC" not in header  # T+W would render as the Taiwan flag
+    assert header.count(tracker.INVISIBLE_SEPARATOR) == 6
+    assert tracker.weekday_header(tracker.HEADER_PLAIN) == "M T W T F S S"
+
+
+def profile(n):
+    kinds = [
+        lambda i: habit(f"k{i}", f"Habit goal number {i} 💪", WEEKDAYS, emoji="🏋️‍♀️", group=f"Group {i // 5}"),
+        lambda i: flexible(f"k{i}", f"Flexible {i} with a long title here", 3, emoji="📚", group=f"Group {i // 5}"),
+        lambda i: numeric(f"k{i}", f"Pages {i}", 1250, "pages", emoji="📖", group=f"Group {i // 5}"),
+        lambda i: one_time(f"k{i}", f"Task {i}", due_day=4, emoji="✅"),
+    ]
+    goals = [kinds[i % 4](i).with_sort(i) for i in range(n)]
+    entries = [Entry(g.lineage_key, d, EntryStatus.DONE, Decimal(1)) for g in goals for d in D[:3] if g.eligible_on(d)]
+    return goals, entries
+
+
+@pytest.mark.parametrize("n", [4, 10, 15, 25, 50])
+def test_goal_profiles_fit_discord_limits(n):
+    goals, entries = profile(n)
+    c = ctx(goals, entries)
+    first = tracker.render(c)
+    assert first.page_count == -(-n // tracker.TRACKER_PAGE_SIZE)
+    for p in range(first.page_count):
+        r = tracker.render(c, page=p)
+        assert layout.discord_len(r.description) <= layout.EMBED_DESCRIPTION_MAX
+        assert layout.discord_len(r.description) + layout.discord_len(r.title) <= layout.EMBED_TOTAL_MAX
+        assert r.description.endswith(REFLECTION_FOOTER)
+    for page in render_details(goals, entries, W):
+        assert layout.discord_len(page) <= layout.EMBED_DESCRIPTION_MAX
+    text, pages = render_setup(week=W, theme=THEME, tz=CHI, goals=goals, groups=[], active_days=WEEKDAYS)
+    assert layout.discord_len(text) <= layout.EMBED_DESCRIPTION_MAX and pages >= 1
+
+
+def test_receipt_states_date_timing_and_links():
+    goals, entries = mockup()
+    text = render_receipt(member_mention="<@1>", week=W, day=D[2], required=True, on_time=False, theme=THEME,
+                          goals=goals, all_entries=entries,
+                          proofs=[ProofLink("gym", "https://discord.com/channels/1/2/3"),
+                                  ProofLink("pages", "https://discord.com/channels/1/2/3")])
+    assert "Wed, Dec 9" in text and "🕒 Late report" in text
+    assert "📖 Book pages: ✅ +100 pages · 200/300" in text
+    assert text.count("[Photo post]") == 1  # one link per post, not per goal
+    assert text.endswith(REFLECTION_FOOTER)
+    rest = render_receipt(member_mention="<@1>", week=W, day=D[5], required=False, on_time=True, theme=THEME,
+                          goals=goals, all_entries=[], proofs=[])
+    assert "Voluntary" in rest
+
+
+def test_details_show_full_title_and_daily_amounts():
+    goals, entries = mockup()
+    long = flexible("x", "A very long goal title that is truncated in the tracker", 2, description="Why it matters")
+    text = "\n".join(render_details([*goals, long], entries, W))
+    assert "A very long goal title that is truncated in the tracker" in text and "> Why it matters" in text
+    assert "Daily: Mon 100, Wed 100" in text
+
+
+def test_split_text_respects_limit():
+    chunks = layout.split_text(["x" * 1500, "y" * 1500, "z" * 10], 2000)
+    assert len(chunks) == 2 and all(len(c) <= 2000 for c in chunks)
+
+
+@pytest.mark.parametrize("text, days", [
+    ("Mon-Fri", WEEKDAYS), ("every day", ALL_DAYS), ("weekends", frozenset({5, 6})),
+    ("Mon, Wed, Fri", frozenset({0, 2, 4})), ("tue thu", frozenset({1, 3})), ("Sat–Sun", frozenset({5, 6})),
+])
+def test_parse_days(text, days):
+    assert parse_days(text) == days
+
+
+@pytest.mark.parametrize("bad", ["Funday", "Fri-Mon", ","])
+def test_parse_days_rejects(bad):
+    with pytest.raises(ValueError):
+        parse_days(bad)
+

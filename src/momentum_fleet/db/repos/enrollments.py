@@ -107,7 +107,8 @@ class EnrollmentRepo:
                  days_to_text(g.eligible_days), g.due_day, int(g.strict_due), int(g.allow_multi), g.sort),
             )
 
-    async def replace_goals(self, enrollment_id: int, goals: list[GoalDef], expected_version: int, now: datetime) -> None:
+    async def replace_goals(self, enrollment_id: int, goals: list[GoalDef], expected_version: int, now: datetime,
+                            active_days: frozenset[int] | None = None) -> None:
         """Edit goal definitions (only allowed before anything is logged; the service checks the window)."""
         async with self.db.transaction():
             logged = await self.db.fetchone(
@@ -120,6 +121,9 @@ class EnrollmentRepo:
             await self.db.execute("DELETE FROM goal_snapshot WHERE enrollment_id = ?", (enrollment_id,))
             await self.db.execute("DELETE FROM goal_group WHERE enrollment_id = ?", (enrollment_id,))
             await self._insert_goals(enrollment_id, goals)
+            if active_days is not None:
+                await self.db.execute("UPDATE enrollment SET active_days = ? WHERE id = ?",
+                                      (days_to_text(active_days), enrollment_id))
 
     async def _bump(self, enrollment_id: int, expected_version: int, now: datetime) -> None:
         n = await self.db.execute_rowcount(

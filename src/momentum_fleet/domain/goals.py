@@ -293,3 +293,76 @@ def validate_goal_set(
 def habit_rest_conflicts(goals: list[GoalDef], active_days: frozenset[int]) -> list[GoalDef]:
     """Scheduled habits with a goal-day on a check-in rest day (needs explicit member choice)."""
     return [g for g in goals if g.type == GoalType.HABIT and (g.eligible_days - active_days)]
+
+
+# --------------------------------------------------------------------------- serialization & schedule text
+
+_DAY_ALIASES = {
+    "mon": 0, "monday": 0, "m": 0, "tue": 1, "tues": 1, "tuesday": 1, "wed": 2, "wednesday": 2, "w": 2,
+    "thu": 3, "thur": 3, "thurs": 3, "thursday": 3, "fri": 4, "friday": 4, "f": 4,
+    "sat": 5, "saturday": 5, "sun": 6, "sunday": 6,
+}
+
+
+def parse_days(text: str) -> frozenset[int]:
+    """Parse 'Mon-Fri', 'every day', 'weekdays', 'weekends', 'Mon, Wed, Fri', 'Sat-Sun'. Raises ValueError."""
+    t = text.strip().lower().replace("–", "-").replace("—", "-")
+    if t in ("", "every day", "everyday", "daily", "all", "mon-sun", "all week"):
+        return ALL_DAYS
+    if t in ("weekdays", "mon-fri"):
+        return WEEKDAYS
+    if t in ("weekends", "weekend", "sat-sun"):
+        return frozenset({5, 6})
+    days: set[int] = set()
+    for part in t.replace(";", ",").replace("/", ",").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            a, b = (p.strip() for p in part.split("-", 1))
+            if a not in _DAY_ALIASES or b not in _DAY_ALIASES:
+                raise ValueError(f"I didn't recognise the days {part!r}. Try 'Mon-Fri' or 'Mon, Wed, Fri'.")
+            start, end = _DAY_ALIASES[a], _DAY_ALIASES[b]
+            if end < start:
+                raise ValueError(f"{part!r}: write ranges from Monday towards Sunday, e.g. 'Sat-Sun'.")
+            days.update(range(start, end + 1))
+        else:
+            for word in part.split():
+                if word not in _DAY_ALIASES:
+                    raise ValueError(f"I didn't recognise the day {word!r}. Try 'Mon-Fri' or 'Mon, Wed, Fri'.")
+                days.add(_DAY_ALIASES[word])
+    if not days:
+        raise ValueError("Choose at least one day.")
+    return frozenset(days)
+
+
+def format_days(days: frozenset[int]) -> str:
+    if days == ALL_DAYS:
+        return "Every day"
+    if days == WEEKDAYS:
+        return "Mon–Fri"
+    if days == frozenset({5, 6}):
+        return "Sat–Sun"
+    return ", ".join(WEEKDAY_NAMES[d] for d in sorted(days))
+
+
+def goal_to_dict(g: GoalDef) -> dict:
+    return {
+        "lineage_key": g.lineage_key, "title": g.title, "type": str(g.type), "target": format(g.target, "f"),
+        "eligible_days": sorted(g.eligible_days), "emoji": g.emoji, "description": g.description, "group": g.group,
+        "unit": g.unit, "due_day": g.due_day, "strict_due": g.strict_due, "allow_multi": g.allow_multi, "sort": g.sort,
+    }
+
+
+def goal_from_dict(d: dict) -> GoalDef:
+    return GoalDef(
+        lineage_key=d["lineage_key"], title=d["title"], type=GoalType(d["type"]), target=Decimal(d["target"]),
+        eligible_days=frozenset(d["eligible_days"]), emoji=d.get("emoji", ""), description=d.get("description", ""),
+        group=d.get("group", ""), unit=d.get("unit", ""), due_day=d.get("due_day"),
+        strict_due=bool(d.get("strict_due", False)), allow_multi=bool(d.get("allow_multi", False)), sort=d.get("sort", 0),
+    )
+
+
+def new_lineage_key() -> str:
+    import uuid
+    return uuid.uuid4().hex[:12]

@@ -1,0 +1,270 @@
+"""Weekly Setup: drafts (Repeat Last Week / Start Fresh), goal builder operations, review and confirmation.
+
+Drafts live in the database so the wizard survives expired ephemeral messages and restarts.
+Confirming is the only way to enroll; copying goals never enrolls anyone.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field, replace
+from datetime import datetime
+from typing import Any
+
+from ..db.repos import Repos
+from ..db.repos.enrollments import Enrollment
+from ..domain import enrollment as enr
+from ..domain.calendar import WeekId, enrollable_week, get_zone, local_date, registration_open
+from ..domain.goals import (
+    GROUP_MAX,
+    WEEKDAYS,
+    GoalDef,
+    ValidationResult,
+    goal_from_dict,
+    goal_to_dict,
+    habit_rest_conflicts,
+    new_lineage_key,
+    validate_goal,
+    validate_goal_set,
+)
+from ..domain.themes import Theme, ThemeLibrary
+
+DRAFT_KIND = "weekly_setup"
+
+
+class SetupError(ValueError):
+    """A user-facing reason the requested setup action is not possible."""
+
+
+@dataclass
+class SetupDraft:
+    goals: list[GoalDef] = field(default_factory=list)
+    groups: list[str] = field(default_factory=list)
+    active_days: frozenset[int] = WEEKDAYS
+    keep_rest_conflicts: bool = False
+    started: bool = False
+
+    def to_payload(self) -> dict[str, Any]:
+        return {"goals": [goal_to_dict(g) for g in self.goals], "groups": self.groups,
+                "active_days": sorted(self.active_days), "keep_rest_conflicts": self.keep_rest_conflicts,
+                "started": self.started}
+
+    @classmethod
+    def from_payload(cls, p: dict[str, Any]) -> SetupDraft:
+        return cls([goal_from_dict(g) for g in p.get("goals", [])], list(p.get("groups", [])),
+                   frozenset(p.get("active_days", sorted(WEEKDAYS))), bool(p.get("keep_rest_conflicts", False)),
+                   bool(p.get("started", False)))
+
+    def normalize(self) -> None:
+        """Keep goals grouped (in group order, ungrouped last) and re-number sort orders."""
+        for g in self.goals:
+            if g.group and g.group not in self.groups:
+                self.groups.append(g.group)
+        order = {name: i for i, name in enumerate(self.groups)}
+        indexed = list(enumerate(self.goals))
+        indexed.sort(key=lambda p: (order.get(p[1].group, len(order)), p[0]))
+        self.goals = [g.with_sort(i) for i, (_, g) in enumerate(indexed)]
+
+    def find(self, key: str) -> int:
+        for i, g in enumerate(self.goals):
+            if g.lineage_key == key:
+                return i
+        raise SetupError("That goal no longer exists. Reopen the setup.")
+
+
+@dataclass(frozen=True)
+class SetupContext:
+    guild_id: int
+    user_id: int
+    week: WeekId
+    window_open: bool
+    timezone: str
+    mode: str
+    enrollment: Enrollment | None
+    can_edit: bool
+    has_previous: bool
+    theme: Theme
+
+
+class EnrollmentService:
+    def __init__(self, repos: Repos, themes: ThemeLibrary, max_goals: int = 50) -> None:
+        self.r = repos
+        self.themes = themes
+        self.max_goals = max_goals
+
+    # ------------------------------------------------------------------ context
+
+    async def theme_for(self, guild_id: int, week: WeekId, now: datetime, freeze: bool = False) -> Theme:
+        frozen = await self.r.themes.get(guild_id, week)
+        if frozen:
+            return frozen
+        theme = self.themes.for_week(week)
+        return await self.r.themes.snapshot(guild_id, week, theme, now) if freeze else theme
+
+    async def context(self, guild_id: int, user_id: int, now: datetime) -> SetupContext:
+        probe = await self.r.members.prefs_for(guild_id, user_id, WeekId(9999, 1))
+        if probe is None:
+            raise SetupError("First run **/setup** to choose your time zone and Proof/Honor mode.")
+        tz = get_zone(probe.timezone)
+        week = enrollable_week(tz, now)
+        if week is None:
+            week = WeekId.of(local_date(now, tz)).next()
+        prefs = await self.r.members.prefs_for(guild_id, user_id, week) or probe
+        tz = get_zone(prefs.timezone)
+        is_open = registration_open(week, tz, now)
+        enrollment = await self.r.enrollments.for_member_week(guild_id, user_id, week)
+        can_edit = False
+        if enrollment is not None:
+            has_entries = await self.r.checkins.has_entries(enrollment.id)
+            can_edit = enr.can_edit_definitions(week, get_zone(enrollment.timezone), now, has_entries)
+        previous = await self.r.enrollments.latest_before(guild_id, user_id, week)
+        theme = await self.theme_for(guild_id, week, now)
+        return SetupContext(guild_id, user_id, week, is_open, prefs.timezone, str(prefs.mode), enrollment, can_edit,
+                            previous is not None, theme)
+
+    # ------------------------------------------------------------------ drafts
+
+    async def load(self, ctx: SetupContext) -> SetupDraft | None:
+        p = await self.r.drafts.load(ctx.guild_id, ctx.user_id, DRAFT_KIND, str(ctx.week))
+        return SetupDraft.from_payload(p) if p else None
+
+    async def save(self, ctx: SetupContext, draft: SetupDraft, now: datetime) -> SetupDraft:
+        draft.normalize()
+        draft.started = True
+        await self.r.drafts.save(ctx.guild_id, ctx.user_id, DRAFT_KIND, str(ctx.week), draft.to_payload(), now)
+        return draft
+
+    async def discard(self, ctx: SetupContext) -> None:
+        await self.r.drafts.delete(ctx.guild_id, ctx.user_id, DRAFT_KIND, str(ctx.week))
+
+    async def start_fresh(self, ctx: SetupContext, now: datetime) -> SetupDraft:
+        return await self.save(ctx, SetupDraft(), now)
+
+    async def repeat_last_week(self, ctx: SetupContext, now: datetime) -> SetupDraft:
+        """Copy definitions, groups, schedule and emojis — never progress, photos or strikes."""
+        prev = await self.r.enrollments.latest_before(ctx.guild_id, ctx.user_id, ctx.week)
+        if prev is None:
+            raise SetupError("There is no earlier week to repeat yet. Use **Start Fresh**.")
+        goals = [replace(g, goal_id=None) for g in await self.r.enrollments.goals(prev.id)]
+        groups: list[str] = []
+        for g in goals:
+            if g.group and g.group not in groups:
+                groups.append(g.group)
+        return await self.save(ctx, SetupDraft(goals, groups, prev.active_days), now)
+
+    async def edit_existing(self, ctx: SetupContext, now: datetime) -> SetupDraft:
+        """Start a draft from the confirmed enrollment (only while edits are allowed)."""
+        if ctx.enrollment is None or not ctx.can_edit:
+            raise SetupError("Your goals for this week are locked (registration closed or progress already logged).")
+        goals = await self.r.enrollments.goals(ctx.enrollment.id)
+        draft = SetupDraft([replace(g, goal_id=None) for g in goals], [], ctx.enrollment.active_days)
+        return await self.save(ctx, draft, now)
+
+    # ------------------------------------------------------------------ goal builder
+
+    async def add_goal(self, ctx: SetupContext, draft: SetupDraft, goal: GoalDef, now: datetime) -> SetupDraft:
+        if len(draft.goals) >= self.max_goals:
+            raise SetupError(f"You can register up to {self.max_goals} goals per week.")
+        goal = replace(goal, lineage_key=goal.lineage_key or new_lineage_key(), sort=len(draft.goals))
+        self._check(goal, draft, ignore_key=None)
+        draft.goals.append(goal)
+        return await self.save(ctx, draft, now)
+
+    async def update_goal(self, ctx: SetupContext, draft: SetupDraft, goal: GoalDef, now: datetime) -> SetupDraft:
+        i = draft.find(goal.lineage_key)
+        goal = replace(goal, sort=draft.goals[i].sort)
+        self._check(goal, draft, ignore_key=goal.lineage_key)
+        draft.goals[i] = goal
+        return await self.save(ctx, draft, now)
+
+    async def remove_goal(self, ctx: SetupContext, draft: SetupDraft, key: str, now: datetime) -> SetupDraft:
+        draft.goals.pop(draft.find(key))
+        return await self.save(ctx, draft, now)
+
+    async def move_goal(self, ctx: SetupContext, draft: SetupDraft, key: str, delta: int, now: datetime) -> SetupDraft:
+        """Move a goal up/down within its group."""
+        i = draft.find(key)
+        group = draft.goals[i].group
+        same = [j for j, g in enumerate(draft.goals) if g.group == group]
+        pos = same.index(i)
+        target = pos + delta
+        if 0 <= target < len(same):
+            j = same[target]
+            draft.goals[i], draft.goals[j] = draft.goals[j], draft.goals[i]
+        return await self.save(ctx, draft, now)
+
+    async def add_group(self, ctx: SetupContext, draft: SetupDraft, name: str, now: datetime) -> SetupDraft:
+        name = " ".join(name.split())
+        if not name:
+            raise SetupError("Give the group a name.")
+        if len(name) > GROUP_MAX:
+            raise SetupError(f"Group names are limited to {GROUP_MAX} characters.")
+        if name.casefold() in (g.casefold() for g in draft.groups):
+            raise SetupError("You already have a group with that name.")
+        draft.groups.append(name)
+        return await self.save(ctx, draft, now)
+
+    async def set_active_days(self, ctx: SetupContext, draft: SetupDraft, days: frozenset[int], now: datetime) -> SetupDraft:
+        if not days:
+            raise SetupError("Choose at least one active check-in day, or use Pause instead.")
+        draft.active_days = days
+        draft.keep_rest_conflicts = False
+        return await self.save(ctx, draft, now)
+
+    async def keep_rest_conflicts(self, ctx: SetupContext, draft: SetupDraft, now: datetime) -> SetupDraft:
+        draft.keep_rest_conflicts = True
+        return await self.save(ctx, draft, now)
+
+    def _check(self, goal: GoalDef, draft: SetupDraft, ignore_key: str | None) -> None:
+        res = validate_goal(goal)
+        if not res.ok:
+            raise SetupError("\n".join(res.errors))
+        for g in draft.goals:
+            if g.lineage_key != ignore_key and (g.group.casefold(), g.title.strip().casefold()) == (
+                    goal.group.casefold(), goal.title.strip().casefold()):
+                raise SetupError(f"You already have {goal.title!r} in that group.")
+
+    # ------------------------------------------------------------------ review & confirm
+
+    def review(self, draft: SetupDraft) -> tuple[ValidationResult, list[GoalDef]]:
+        """Validation plus the scheduled habits that fall on check-in rest days (need an explicit choice)."""
+        res = validate_goal_set(draft.goals, draft.active_days, self.max_goals)
+        conflicts = [] if draft.keep_rest_conflicts else habit_rest_conflicts(draft.goals, draft.active_days)
+        return res, conflicts
+
+    async def confirm(self, ctx: SetupContext, draft: SetupDraft, now: datetime) -> Enrollment:
+        res, conflicts = self.review(draft)
+        if not res.ok:
+            raise SetupError("\n".join(res.errors[:10]))
+        if conflicts:
+            raise SetupError("Choose what to do with goals scheduled on your rest days first.")
+        tz = get_zone(ctx.timezone)
+        errors = enr.can_confirm(ctx.week, tz, now, len(draft.goals), draft.active_days)
+        if errors:
+            raise SetupError("\n".join(errors))
+        if ctx.enrollment is not None:
+            if not ctx.can_edit:
+                raise SetupError("Your goals for this week are locked.")
+            await self.r.enrollments.replace_goals(ctx.enrollment.id, draft.goals, ctx.enrollment.version, now,
+                                                   active_days=draft.active_days)
+            await self.discard(ctx)
+            updated = await self.r.enrollments.get(ctx.enrollment.id)
+            assert updated is not None
+            return updated
+        prefs = await self.r.members.prefs_for(ctx.guild_id, ctx.user_id, ctx.week)
+        assert prefs is not None
+        enrollment = await self.r.enrollments.create(
+            guild_id=ctx.guild_id, user_id=ctx.user_id, week=ctx.week, timezone=prefs.timezone, mode=prefs.mode,
+            active_days=draft.active_days, goals=draft.goals, confirmed_at=now,
+            first_allowed=enr.first_reportable_date(ctx.week, tz, now),
+        )
+        await self.theme_for(ctx.guild_id, ctx.week, now, freeze=True)
+        await self.r.outbox.enqueue(
+            dedupe_key=tracker_key(ctx.guild_id, ctx.user_id, ctx.week), kind="tracker_publish", guild_id=ctx.guild_id,
+            payload={"enrollment_id": enrollment.id}, due=enr.tracker_due_at(ctx.week, tz, now), now=now,
+        )
+        await self.discard(ctx)
+        return enrollment
+
+
+def tracker_key(guild_id: int, user_id: int, week: WeekId) -> str:
+    return f"tracker:{guild_id}:{user_id}:{week}"

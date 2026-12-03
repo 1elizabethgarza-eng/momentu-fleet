@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from ..connection import Database
 from .checkins import CheckinRepo
 from .enrollments import EnrollmentRepo
+from .evidence import EvidenceRepo, WeekThemeRepo
 from .guilds import GuildRepo
 from .members import MemberRepo
 from .ops import AuditRepo, DraftRepo, HeartbeatRepo, MessageRefRepo, PauseRepo
@@ -26,8 +27,11 @@ class Repos:
     messages: MessageRefRepo
     audit: AuditRepo
     heartbeat: HeartbeatRepo
+    evidence: EvidenceRepo
+    themes: WeekThemeRepo
 
     @classmethod
     def of(cls, db: Database) -> Repos:
         return cls(db, GuildRepo(db), MemberRepo(db), EnrollmentRepo(db), CheckinRepo(db), OutboxRepo(db),
-                   DraftRepo(db), PauseRepo(db), MessageRefRepo(db), AuditRepo(db), HeartbeatRepo(db))
+                   DraftRepo(db), PauseRepo(db), MessageRefRepo(db), AuditRepo(db), HeartbeatRepo(db),
+                   EvidenceRepo(db), WeekThemeRepo(db))

@@ -1,0 +1,130 @@
+"""Compact weekly tracker (master spec §5). Squares first so columns align regardless of title length."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
+
+from ..domain.calendar import WEEKDAY_LETTERS, WeekId, checkin_deadline, local_date
+from ..domain.checkin import CellState, Entry, cell_state, goal_actual
+from ..domain.goals import GoalDef, format_amount
+from ..domain.scoring import format_percent, score_week
+from ..domain.themes import EMPTY_SQUARE, Theme, progress_bar
+from ..texts.approved import REFLECTION_FOOTER
+from .layout import pages
+
+TRACKER_PAGE_SIZE = 20
+
+GLYPHS = {
+    CellState.MISSED: "❌",
+    CellState.SKIP: "⏩",
+    CellState.PENDING: EMPTY_SQUARE,
+    CellState.REST: "➖",
+    CellState.UNREPORTED: "❔",
+}
+
+INVISIBLE_SEPARATOR = "⁣"   # keeps regional indicators from fusing into flags (T+W = 🇹🇼)
+_REGIONAL = {c: chr(0x1F1E6 + ord(c) - ord("A")) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
+
+HEADER_EMOJI = "emoji"
+HEADER_PLAIN = "plain"
+
+
+def weekday_header(style: str = HEADER_EMOJI) -> str:
+    if style == HEADER_PLAIN:
+        return " ".join(WEEKDAY_LETTERS)
+    return INVISIBLE_SEPARATOR.join(_REGIONAL[c] for c in WEEKDAY_LETTERS)
+
+
+def legend(theme: Theme) -> str:
+    return f"{theme.square} Done/progress · ❌ Missed · ⏩ Skip · ⬜ Pending · ➖ Rest/N/A · ❔ Unreported"
+
+
+@dataclass(frozen=True)
+class TrackerContext:
+    week: WeekId
+    theme: Theme
+    goals: Sequence[GoalDef]
+    entries: Sequence[Entry]
+    tz: ZoneInfo
+    now: datetime
+    required_days: frozenset[date]     # required active check-in dates (exempt dates removed)
+    reported_days: frozenset[date]     # dates with a published report
+    header_style: str = HEADER_EMOJI
+
+
+@dataclass(frozen=True)
+class TrackerRender:
+    title: str
+    description: str
+    color: int
+    page: int
+    page_count: int
+
+
+def cells(goal: GoalDef, ctx: TrackerContext) -> list[CellState]:
+    today = local_date(ctx.now, ctx.tz)
+    by_day = {e.day: e for e in ctx.entries if e.goal_key == goal.lineage_key}
+    out = []
+    for d in ctx.week.days():
+        out.append(cell_state(
+            goal, d, by_day.get(d), week=ctx.week, all_entries=ctx.entries, today_local=today,
+            checkin_required=d in ctx.required_days and d not in ctx.reported_days,
+            deadline_passed=ctx.now >= checkin_deadline(d, ctx.tz),
+        ))
+    return out
+
+
+def row(goal: GoalDef, ctx: TrackerContext) -> str:
+    squares = "".join(ctx.theme.square if c == CellState.DONE else GLYPHS[c] for c in cells(goal, ctx))
+    actual = goal_actual(goal, ctx.entries, ctx.week)
+    count = f"{format_amount(actual)}/{format_amount(goal.target)}"
+    label = f"{goal.emoji} {goal.display_title()}" if goal.emoji else goal.display_title()
+    return f"{squares}  {count} · {label}"
+
+
+def goal_lines(goals: Sequence[GoalDef], ctx: TrackerContext) -> list[str]:
+    lines: list[str] = []
+    current_group: str | None = None
+    for g in goals:
+        group = g.group.strip()
+        if group != current_group:
+            if group:
+                lines.append(f"**{group}**")
+            elif current_group:
+                lines.append("**Other**")
+            current_group = group
+        lines.append(row(g, ctx))
+    return lines
+
+
+def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZE) -> TrackerRender:
+    goal_pages = pages(list(ctx.goals), page_size)
+    page = max(0, min(page, len(goal_pages) - 1))
+    score = score_week(list(ctx.goals), ctx.entries, ctx.week)
+    progress = float(score.progress) if score.progress is not None else 0.0
+    lines = [f"{ctx.theme.square} **{ctx.theme.name.upper()} WEEK**", weekday_header(ctx.header_style)]
+    lines += goal_lines(goal_pages[page], ctx)
+    if len(goal_pages) > 1:
+        lines.append(f"*Goals page {page + 1}/{len(goal_pages)}*")
+    lines += [
+        "",
+        f"**Weekly Progress**  {progress_bar(progress, ctx.theme)}  {format_percent(score.progress, 0)}",
+        f"**Goals Completed**  {score.completed}/{score.total}",
+        legend(ctx.theme),
+        "",
+        REFLECTION_FOOTER,
+    ]
+    return TrackerRender(
+        title=f"⚓ MOMENTUM FLEET · {ctx.week.short}",
+        description="\n".join(lines),
+        color=ctx.theme.accent_int,
+        page=page,
+        page_count=len(goal_pages),
+    )
+
+
+def reported(entries: Iterable[Entry]) -> frozenset[date]:
+    return frozenset(e.day for e in entries)
