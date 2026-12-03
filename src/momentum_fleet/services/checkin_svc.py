@@ -43,6 +43,7 @@ class ProofItem:
     message_id: int
     channel_id: int
     goal_key: str
+    filename: str = ""
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,7 @@ class CheckinDraft:
     proof: list[ProofItem] = field(default_factory=list)
     pool: list[Attachment] = field(default_factory=list)    # photos offered but not yet mapped
     page: int = 0
+    selected: list[str] = field(default_factory=list)       # goals picked in the editor's select menu
 
     def to_payload(self) -> dict[str, Any]:
         return {
@@ -66,13 +68,14 @@ class CheckinDraft:
             "proof": [p.__dict__ for p in self.proof],
             "pool": [a.__dict__ for a in self.pool],
             "page": self.page,
+            "selected": self.selected,
         }
 
     @classmethod
     def from_payload(cls, p: dict[str, Any], day: date) -> CheckinDraft:
         entries = {k: Entry(k, day, EntryStatus(v["status"]), Decimal(v["amount"])) for k, v in p.get("entries", {}).items()}
         return cls(entries, [ProofItem(**x) for x in p.get("proof", [])], [Attachment(**x) for x in p.get("pool", [])],
-                   int(p.get("page", 0)))
+                   int(p.get("page", 0)), list(p.get("selected", [])))
 
 
 @dataclass
@@ -304,13 +307,14 @@ class CheckinService:
             if not ed.draft.pool:
                 break
             a = ed.draft.pool.pop(0)
-            ed.draft.proof.append(ProofItem(a.attachment_id, a.message_id, a.channel_id, g.lineage_key))
+            ed.draft.proof.append(ProofItem(a.attachment_id, a.message_id, a.channel_id, g.lineage_key, a.filename))
         await self.save(ed)
         return notes
 
     async def assign_photo(self, ed: Editor, goal_key: str, attachment_id: int) -> None:
         """Adjust: put a specific photo on a goal (swapping out whatever it had)."""
-        available = {p.attachment_id: Attachment(p.attachment_id, p.message_id, p.channel_id) for p in ed.draft.proof}
+        available = {p.attachment_id: Attachment(p.attachment_id, p.message_id, p.channel_id, p.filename)
+                     for p in ed.draft.proof}
         available.update({a.attachment_id: a for a in ed.draft.pool})
         if attachment_id not in available:
             raise CheckinError("That photo is no longer available. Use **Use as Proof** on your photo post again.")
@@ -319,7 +323,7 @@ class CheckinService:
         released = [p for p in ed.draft.proof if p.goal_key == goal_key or p.attachment_id == attachment_id]
         ed.draft.proof = [p for p in ed.draft.proof if p not in released]
         a = available[attachment_id]
-        ed.draft.proof.append(ProofItem(a.attachment_id, a.message_id, a.channel_id, goal_key))
+        ed.draft.proof.append(ProofItem(a.attachment_id, a.message_id, a.channel_id, goal_key, a.filename))
         pool_ids = {x.attachment_id for x in ed.draft.pool}
         ed.draft.pool = [x for x in ed.draft.pool if x.attachment_id != attachment_id]
         for p in released:

@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 import discord
 from discord import app_commands
 
-from ..domain.calendar import format_local, get_zone, registration_opens, search_timezones
+from ..domain.calendar import WeekId, format_local, get_zone, local_date, registration_opens, search_timezones
 from ..domain.enrollment import Mode
 
 if TYPE_CHECKING:
@@ -69,11 +70,94 @@ def register(bot: MomentumBot) -> None:
             "**Momentum Fleet**\n"
             "• `/setup`: set your time zone and Proof/Honor mode.\n"
             "• `/timezone`: change your time zone for future weeks.\n"
+            "• `/weekly-setup`: set your goals for the week. `/checkin`: report a day. `/tracker`, `/history`.\n"
+            "• Proof photos: post them in your channel, then long-press the post → Apps → **Use as Proof**.\n"
             "• Join each week from Sunday 12:00 AM until Monday 11:59 AM, your local time.\n"
             "• Check in for each active day before 12:00 PM the next day.\n"
-            "More commands arrive as the challenge features are switched on.",
+            "Full rules are in the read-rules channel.",
             ephemeral=True,
         )
 
-    for cmd in (setup_cmd, timezone_cmd, help_cmd):
+    @app_commands.command(name="weekly-setup", description="Set up or review your goals for the challenge week")
+    @app_commands.guild_only()
+    async def weekly_setup_cmd(interaction: discord.Interaction) -> None:
+        from .router import UserFacingError
+        from .setup_ui import open_setup
+        try:
+            await open_setup(bot, interaction, new=True)
+        except UserFacingError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+
+    async def current_enrollment(interaction: discord.Interaction, day: date | None = None):
+        now = bot.clock.now()
+        prefs = await bot.members_svc.current(interaction.guild_id, interaction.user.id, now)
+        if prefs is None:
+            return None, "First run **/setup** to choose your time zone."
+        today = local_date(now, get_zone(prefs.timezone))
+        target = day or today
+        e = await bot.repos.enrollments.for_member_week(interaction.guild_id, interaction.user.id, WeekId.of(target))
+        if e is None and day is None:  # Monday morning: last week's Sunday may still be outstanding
+            e = await bot.repos.enrollments.for_member_week(interaction.guild_id, interaction.user.id,
+                                                            WeekId.of(today - timedelta(days=1)))
+        if e is None:
+            return None, "You haven't joined the challenge for that week. Use **/weekly-setup**."
+        return e, ""
+
+    @app_commands.command(name="checkin", description="Open your private check-in editor")
+    @app_commands.describe(day="Date to report: today, yesterday, or YYYY-MM-DD (default: the right one for now)")
+    @app_commands.guild_only()
+    async def checkin_cmd(interaction: discord.Interaction, day: str | None = None) -> None:
+        from .checkin_ui import show_editor
+        from .router import UserFacingError
+        target: date | None = None
+        if day:
+            prefs = await bot.members_svc.current(interaction.guild_id, interaction.user.id, bot.clock.now())
+            today = local_date(bot.clock.now(), get_zone(prefs.timezone)) if prefs else None
+            word = day.strip().lower()
+            try:
+                target = today if word == "today" else (today - timedelta(days=1) if word == "yesterday" and today
+                                                         else date.fromisoformat(word))
+            except ValueError:
+                await interaction.response.send_message("Use today, yesterday or a date like 2027-01-04.",
+                                                        ephemeral=True)
+                return
+        e, why = await current_enrollment(interaction, target)
+        if e is None:
+            await interaction.response.send_message(why, ephemeral=True)
+            return
+        try:
+            await show_editor(bot, interaction, e.id, target, new_message=True)
+        except UserFacingError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+
+    @app_commands.command(name="tracker", description="Link to your current weekly tracker")
+    @app_commands.guild_only()
+    async def tracker_cmd(interaction: discord.Interaction) -> None:
+        e, why = await current_enrollment(interaction)
+        if e is None:
+            await interaction.response.send_message(why, ephemeral=True)
+            return
+        ref = await bot.repos.messages.get(e.guild_id, "tracker", str(e.id))
+        msg = (f"Your {e.week.short} tracker: https://discord.com/channels/{e.guild_id}/{ref[0]}/{ref[1]}" if ref
+               else f"Your {e.week.short} tracker hasn't been posted yet (it appears Monday 12:00 AM your time).")
+        await interaction.response.send_message(msg, ephemeral=True)
+
+    @app_commands.command(name="history", description="Your past challenge weeks")
+    @app_commands.guild_only()
+    async def history_cmd(interaction: discord.Interaction) -> None:
+        from .tracker_ui import show_history
+        await show_history(bot, interaction, interaction.guild_id, interaction.user.id)
+
+    @app_commands.context_menu(name="Use as Proof")
+    @app_commands.guild_only()
+    async def use_as_proof(interaction: discord.Interaction, message: discord.Message) -> None:
+        from .checkin_ui import offer
+        from .router import UserFacingError
+        try:
+            await offer(bot, interaction, message)
+        except (UserFacingError, ValueError) as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+
+    for cmd in (setup_cmd, timezone_cmd, help_cmd, weekly_setup_cmd, checkin_cmd, tracker_cmd, history_cmd,
+                use_as_proof):
         bot.tree.add_command(cmd, guild=guild)

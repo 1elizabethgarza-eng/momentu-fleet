@@ -1,0 +1,40 @@
+# Test-guild checklist (manual, before any real-server use)
+
+Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusing.
+
+## Setup (owner)
+- [ ] Create a test server and a separate test bot. Invite it with the `bot` and `applications.commands` scopes.
+- [ ] Bot permissions on the bot channels: View Channel, Send Messages, Embed Links, Read Message History.
+      In personal channels and read-rules, also Pin Messages and Attach Files. No Manage Channels or Manage Roles.
+- [ ] Put the token in `.env` yourself and fill in the IDs in `config.toml`. Keep `DRY_RUN=true`.
+- [ ] `/admin status` shows no problems. Use `/admin configure` and `/admin bind-member` for every test member.
+
+## Weekly setup
+- [ ] `/setup` with time zone autocomplete. Ambiguous names (CST, IST) are rejected.
+- [ ] `/admin post-setup-panel` posts one panel; **Set Up My Week** opens a private wizard.
+- [ ] Start Fresh, then add one goal of each type (habit, flexible, numeric, one-time), then a group, then edit,
+      move up/down and remove a goal.
+- [ ] Mon–Fri / Every Day / Custom days. A habit on a rest day asks for an explicit choice.
+- [ ] Close the wizard and reopen it: the draft is still there. Restart the bot and reopen: still there.
+- [ ] Confirm on Sunday: the tracker appears Monday 12:00 AM local. Confirm on Monday morning: it appears at once.
+- [ ] Next week: **Repeat Last Week** copies goals and schedule, with no progress.
+
+## Tracker layout (check on each phone)
+- [ ] Weekday header (🇲🇹🇼… letters) lines up with the squares. If not, note it; the fallback is plain `M T W T F S S`.
+- [ ] Profiles with **4, 10, 15 and 25 goals** (and 50 for paging): readable, ◀ ▶ pages work, the link stays the same.
+- [ ] Legend and the Daily Reflection text appear under every tracker.
+- [ ] Another member pressing **Update Today's Goals** gets the friendly "not yours" message.
+
+## Check-in and proof
+- [ ] Tuesday before noon, the editor defaults to Monday when Monday is outstanding.
+- [ ] Done / Missed / Skip, Enter Amount (50 → 70 gives 70, not 120), Undo, Zero-progress, Mark remaining.
+- [ ] Skip is rejected for a scheduled habit.
+- [ ] Proof option B: post 2 photos, long-press → Apps → **Use as Proof**, check auto-mapping, then Adjust.
+- [ ] Count taps and time for each proof option (see PROOF_FLOW.md).
+- [ ] Publish: one daily summary appears with the date and on-time/late. A correction edits the same summary.
+- [ ] A late report says "Late report" and keeps the original date.
+- [ ] View Goal Details and View History work for the owner and for other members.
+
+## Resilience
+- [ ] Restart the bot during a draft, during proof mapping, and before Monday 00:00: nothing is lost or duplicated.
+- [ ] Buttons on old messages still work after a restart.

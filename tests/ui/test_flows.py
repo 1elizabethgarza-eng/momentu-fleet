@@ -1,0 +1,294 @@
+"""End-to-end member flows through the router with a fake Discord transport (no network)."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+from types import SimpleNamespace
+
+import discord
+import pytest
+
+from momentum_fleet.bot import MomentumBot
+from momentum_fleet.clock import FakeClock
+from momentum_fleet.config import AppConfig
+from momentum_fleet.db.connection import Database
+from momentum_fleet.db.repos import Repos
+from momentum_fleet.db.repos.guilds import GuildSettings
+from momentum_fleet.domain.calendar import WeekId
+from momentum_fleet.domain.enrollment import Mode
+from momentum_fleet.services.admin_svc import AdminService
+from momentum_fleet.services.member_svc import MemberService
+from momentum_fleet.ui.checkin_ui import offer
+from momentum_fleet.ui.router import dispatch
+
+ROOT = Path(__file__).resolve().parents[2]
+GUILD, USER, OTHER, PERSONAL, SETUP_CH = 1000, 42, 43, 500, 600
+SUN_9AM = datetime(2027, 1, 3, 15, 0, tzinfo=UTC)     # Sunday 09:00 Chicago
+MON_0001 = datetime(2027, 1, 4, 6, 1, tzinfo=UTC)     # Monday 00:01 Chicago
+MON_9PM = datetime(2027, 1, 5, 3, 0, tzinfo=UTC)      # Monday 21:00 Chicago
+W1 = WeekId(2027, 1)
+
+
+# ------------------------------------------------------------------ fake transport
+
+
+class FakeMessage:
+    _next = 10_000
+
+    def __init__(self, channel, content=None, embed=None, view=None, attachments=(), author_id=0):
+        FakeMessage._next += 1
+        self.id = FakeMessage._next
+        self.channel, self.content, self.embed, self.view = channel, content, embed, view
+        self.attachments, self.author = list(attachments), SimpleNamespace(id=author_id)
+        self.guild = SimpleNamespace(id=GUILD)
+        self.pinned = False
+        self.edits: list[dict] = []
+        self.jump_url = f"https://discord.com/channels/{GUILD}/{channel.id}/{self.id}"
+
+    async def pin(self, reason=None):
+        self.pinned = True
+
+    async def unpin(self, reason=None):
+        self.pinned = False
+
+    async def edit(self, **kw):
+        self.edits.append(kw)
+        for k in ("content", "embed"):
+            if k in kw:
+                setattr(self, k, kw[k])
+
+
+class FakeChannel:
+    def __init__(self, cid, name):
+        self.id, self.name, self.messages = cid, name, {}
+
+    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None):
+        m = FakeMessage(self, content, embed, view)
+        self.messages[m.id] = m
+        return m
+
+    def get_partial_message(self, mid):
+        return self.messages[mid]
+
+
+class FakeResponse:
+    def __init__(self):
+        self.calls: list[tuple[str, dict]] = []
+
+    def is_done(self):
+        return bool(self.calls)
+
+    async def send_message(self, content=None, **kw):
+        self.calls.append(("send", {"content": content, **kw}))
+
+    async def edit_message(self, **kw):
+        self.calls.append(("edit", kw))
+
+    async def send_modal(self, modal):
+        self.calls.append(("modal", {"modal": modal}))
+
+    async def defer(self, **kw):
+        self.calls.append(("defer", kw))
+
+
+class FakeInteraction:
+    def __init__(self, custom_id="", *, user=USER, values=None, fields=None, ephemeral=True, modal=False):
+        self.type = discord.InteractionType.modal_submit if modal else discord.InteractionType.component
+        self.data = {"custom_id": custom_id}
+        if values is not None:
+            self.data["values"] = values
+        if fields is not None:
+            self.data["components"] = [{"type": 1, "components": [{"type": 4, "custom_id": k, "value": v}]}
+                                       for k, v in fields.items()]
+        self.guild_id = GUILD
+        self.user = SimpleNamespace(id=user, roles=[])
+        self.guild = SimpleNamespace(owner_id=1)
+        self.message = SimpleNamespace(flags=SimpleNamespace(ephemeral=ephemeral))
+        self.channel = None
+        self.response = FakeResponse()
+        self.edited: list[dict] = []
+        self.followups: list[dict] = []
+        self.followup = SimpleNamespace(send=self._followup)
+
+    async def _followup(self, content=None, **kw):
+        self.followups.append({"content": content, **kw})
+
+    async def edit_original_response(self, **kw):
+        self.edited.append(kw)
+
+    def last(self):
+        """Text of the newest visible response (embed description or content)."""
+        payloads = [kw for _, kw in self.response.calls] + self.edited + self.followups
+        for kw in reversed(payloads):
+            if kw.get("embed") is not None:
+                return kw["embed"].description
+            if kw.get("content"):
+                return kw["content"]
+        return ""
+
+    def view(self):
+        for _, kw in reversed(self.response.calls):
+            if kw.get("view") is not None:
+                return kw["view"]
+        return None
+
+
+def ids(view) -> list[str]:
+    return [getattr(i, "custom_id", None) for i in view.children]
+
+
+@pytest.fixture
+async def bot(tmp_path):
+    clock = FakeClock(SUN_9AM)
+    cfg = AppConfig("unused", "test", tmp_path / "flow.sqlite3", True,
+                    GuildSettings(GUILD, channels={"new_week_goals": SETUP_CH}), themes_path=ROOT / "themes.toml")
+    b = MomentumBot(cfg, clock)
+    b.db = await Database.open(cfg.db_path)
+    b.repos = Repos.of(b.db)
+    b.members_svc = MemberService(b.repos)
+    b.admin_svc = AdminService(b.repos)
+    await b.repos.guilds.ensure_seeded(cfg.guild, SUN_9AM)
+    b.wire_services()
+    b.register_ui()
+    b.channels = {PERSONAL: FakeChannel(PERSONAL, "ana-goals"), SETUP_CH: FakeChannel(SETUP_CH, "new-week-goals")}
+    b.get_channel = b.channels.get
+    b.wait_until_ready = lambda: None
+    await b.repos.members.set_prefs(GUILD, USER, "America/Chicago", Mode.PROOF, WeekId(2026, 53), SUN_9AM)
+    await b.repos.members.bind_channel(GUILD, USER, PERSONAL, SUN_9AM)
+    yield b
+    await b.db.close()
+
+
+async def press(bot, custom_id, **kw) -> FakeInteraction:
+    i = FakeInteraction(custom_id, **kw)
+    assert await dispatch(bot, i)
+    return i
+
+
+async def enroll_via_ui(bot) -> int:
+    i = await press(bot, "mf:su:open", ephemeral=False)
+    kind, kw = i.response.calls[0]
+    assert kind == "send" and kw["ephemeral"] and "SET YOUR WEEKLY GOALS" in kw["embed"].description
+    i = await press(bot, "mf:su:fresh")
+    assert "No goals yet" in i.last()
+    i = await press(bot, "mf:su:type", values=["habit"])
+    assert i.response.calls[0][0] == "modal"
+    assert i.response.calls[0][1]["modal"].custom_id == "mf:su:addm:habit"
+    i = await press(bot, "mf:su:addm:habit", modal=True,
+                    fields={"title": "Gym", "emoji": "🏋", "group": "Morning", "spec": "Mon-Fri", "description": ""})
+    assert "Added **Gym**" in i.last()
+    i = await press(bot, "mf:su:addm:numeric", modal=True,
+                    fields={"title": "Book pages", "emoji": "📖", "group": "", "spec": "300 pages", "description": ""})
+    assert "Book pages — 300 pages" in i.last()
+    i = await press(bot, "mf:su:review")
+    assert "mf:su:confirm" in ids(i.view())
+    i = await press(bot, "mf:su:confirm")
+    assert "You're in for 2027-W01" in i.last() and "12:00 AM" in i.last()
+    e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
+    return e.id
+
+
+async def test_setup_wizard_rejects_bad_goal_and_keeps_draft(bot):
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    i = await press(bot, "mf:su:addm:flexible", modal=True,
+                    fields={"title": "Run", "emoji": "", "group": "", "spec": "lots", "description": ""})
+    assert "whole number" in i.last()
+    i = await press(bot, "mf:su:open", ephemeral=False)  # reopening resumes the draft
+    assert "No goals yet" in i.last() and "mf:su:add" in ids(i.view())
+
+
+async def test_full_week_flow(bot):
+    eid = await enroll_via_ui(bot)
+    personal = bot.channels[PERSONAL]
+    assert not personal.messages  # tracker waits for Monday 00:00 local
+
+    bot.clock.set(MON_0001)
+    await bot.worker.tick()
+    tracker = next(iter(personal.messages.values()))
+    assert tracker.embed.title == "⚓ MOMENTUM FLEET · W01" and tracker.pinned
+    assert f"mf:trk:upd:{eid}" in ids(tracker.view)
+    await bot.worker.tick()
+    assert len(personal.messages) == 1  # exactly one tracker per member/week
+
+    bot.clock.set(MON_9PM)
+    i = await press(bot, f"mf:trk:upd:{eid}", user=OTHER, ephemeral=False)
+    assert "belongs to another member" in i.last()
+
+    i = await press(bot, f"mf:trk:upd:{eid}", ephemeral=False)
+    assert "Check-in · Mon, Jan 4" in i.response.calls[0][1]["embed"].title
+    ed = await bot.checkin_svc.open(eid, USER, MON_9PM)
+    keys = {g.title: g.lineage_key for g in ed.goals}
+
+    d = "2027-01-04"
+    await press(bot, f"mf:ci:sel:{eid}:{d}:0", values=[keys["Gym"], keys["Book pages"]])
+    i = await press(bot, f"mf:ci:st:{eid}:{d}:done")
+    assert i.response.calls[0][0] == "modal"  # numeric goal asks for its amount; Gym already marked
+    i = await press(bot, f"mf:ci:amtm:{eid}:{d}", modal=True, fields={keys["Book pages"]: "45"})
+    assert "✅ 45 pages" in i.last() and "📷 needed" in i.last()
+
+    i = await press(bot, f"mf:ci:pub:{eid}:{d}")
+    assert "Photo needed for: Gym, Book pages" in i.last()
+
+    photo_post = FakeMessage(personal, attachments=[
+        SimpleNamespace(id=7001, filename="gym.jpg", content_type="image/jpeg"),
+        SimpleNamespace(id=7002, filename="book.png", content_type="image/png"),
+    ], author_id=USER)
+    ctx_menu = FakeInteraction()
+    await offer(bot, ctx_menu, photo_post)
+    assert "all photos mapped" in ctx_menu.last()
+
+    stranger_post = FakeMessage(personal, attachments=photo_post.attachments, author_id=OTHER)
+    with pytest.raises(Exception, match="your own photo posts"):
+        await offer(bot, FakeInteraction(), stranger_post)
+
+    i = await press(bot, f"mf:ci:pub:{eid}:{d}")
+    assert "Check-in published" in i.last() and "on time" in i.last()
+    receipt = [m for m in personal.messages.values() if m.content and "Check-in · Mon, Jan 4" in m.content][0]
+    assert "✅ On time" in receipt.content and "[Photo post]" in receipt.content
+    assert tracker.edits and "🟧" in tracker.embed.description
+
+    # correction edits the same receipt instead of posting a new one
+    i = await press(bot, f"mf:ci:open:{eid}:{d}", ephemeral=False)
+    await press(bot, f"mf:ci:amtm:{eid}:{d}", modal=True, fields={keys["Book pages"]: "60"})
+    i = await press(bot, f"mf:ci:pub:{eid}:{d}")
+    assert "Correction saved" in i.last()
+    receipts = [m for m in personal.messages.values() if m.content and "Check-in ·" in m.content]
+    assert len(receipts) == 1 and "corrected" in receipts[0].content and "+60 pages" in receipts[0].content
+
+    i = await press(bot, f"mf:trk:det:{eid}:0", user=OTHER, ephemeral=False)
+    assert "Daily: Mon 60" in i.last()
+    i = await press(bot, f"mf:trk:his:{eid}", ephemeral=False)
+    assert "2027-W01" in i.last()
+
+
+async def test_zero_progress_and_mark_remaining(bot):
+    eid = await enroll_via_ui(bot)
+    bot.clock.set(MON_9PM)
+    d = "2027-01-04"
+    await press(bot, f"mf:ci:open:{eid}:{d}", ephemeral=False)
+    await press(bot, f"mf:ci:zeroc:{eid}:{d}")
+    i = await press(bot, f"mf:ci:pub:{eid}:{d}")
+    assert "Check-in published" in i.last()  # no photo needed for zero progress
+
+
+async def test_scheduled_announcement_posts_once(bot):
+    bot.clock.set(datetime(2027, 1, 3, 14, 0, tzinfo=UTC))  # Sunday 08:00 Chicago
+    await bot.worker.tick()
+    await bot.worker.tick()
+    posts = list(bot.channels[SETUP_CH].messages.values())
+    assert len(posts) == 1 and posts[0].embed.title == "⚓ MOMENTUM FLEET · W01"
+    assert ids(posts[0].view) == ["mf:su:open"]
+
+
+async def test_tracker_without_channel_fails_visibly(bot):
+    await bot.db.execute_rowcount("UPDATE members SET personal_channel_id = NULL")
+    await enroll_via_ui(bot)
+    bot.clock.set(MON_0001)
+    await bot.worker.tick()
+    failed = await bot.repos.outbox.by_status(GUILD, "failed")
+    assert failed and "bind-member" in failed[0].last_error
+
+
+async def test_unknown_button_is_handled(bot):
+    i = await press(bot, "mf:zz:nothing")
+    assert "no longer available" in i.last()

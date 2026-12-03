@@ -1,0 +1,126 @@
+"""Discord side effects for trackers and receipts: post, pin, edit in place. Idempotent by stored message IDs."""
+
+from __future__ import annotations
+
+import logging
+from datetime import date
+from typing import TYPE_CHECKING
+
+import discord
+
+from ..render import tracker as tracker_render
+from ..services.tracker_svc import WeekData
+from . import components as c
+
+if TYPE_CHECKING:
+    from ..bot import MomentumBot
+
+log = logging.getLogger(__name__)
+
+NO_MENTIONS = discord.AllowedMentions.none()
+
+
+class NoChannelError(RuntimeError):
+    pass
+
+
+def tracker_view(eid: int, page: int, page_count: int) -> discord.ui.View:
+    v = c.view(timeout=None)
+    c.button(v, "Update Today's Goals", c.cid("trk", "upd", eid), style=discord.ButtonStyle.primary, emoji="✏️", row=0)
+    c.button(v, "View Goal Details", c.cid("trk", "det", eid, 0), row=1, emoji="🔎")
+    c.button(v, "View History", c.cid("trk", "his", eid), row=1, emoji="🗓️")
+    if page_count > 1:
+        c.button(v, "◀ Prev", c.cid("trk", "pg", eid, max(0, page - 1)), row=2, disabled=page == 0)
+        c.button(v, f"Page {page + 1}/{page_count}", c.cid("trk", "noop", eid), row=2, disabled=True)
+        c.button(v, "Next ▶", c.cid("trk", "pg", eid, min(page_count - 1, page + 1)), row=2,
+                 disabled=page >= page_count - 1)
+    return v
+
+
+def tracker_embed(r: tracker_render.TrackerRender) -> discord.Embed:
+    return discord.Embed(title=r.title, description=r.description, color=r.color)
+
+
+class Publisher:
+    def __init__(self, bot: MomentumBot) -> None:
+        self.bot = bot
+
+    async def personal_channel(self, guild_id: int, user_id: int) -> discord.abc.Messageable:
+        member = await self.bot.repos.members.get(guild_id, user_id)
+        if member is None or not member.personal_channel_id:
+            raise NoChannelError(f"Member {user_id} has no personal channel; an admin must run /admin bind-member.")
+        ch = self.bot.get_channel(member.personal_channel_id)
+        if ch is None:
+            ch = await self.bot.fetch_channel(member.personal_channel_id)
+        return ch  # type: ignore[return-value]
+
+    def render(self, wd: WeekData, page: int = 0) -> tuple[discord.Embed, discord.ui.View, int]:
+        r = tracker_render.render(self.bot.tracker_svc.tracker_context(wd, self.bot.clock.now()), page)
+        return tracker_embed(r), tracker_view(wd.enrollment.id, r.page, r.page_count), r.page
+
+    async def publish_tracker(self, enrollment_id: int) -> int:
+        """Post (or re-render) the one tracker for this member/week, pin it and unpin last week's."""
+        now = self.bot.clock.now()
+        wd = await self.bot.tracker_svc.week_data(enrollment_id, now)
+        e = wd.enrollment
+        existing = await self.bot.repos.messages.get(e.guild_id, "tracker", str(e.id))
+        if existing:
+            await self.refresh_tracker(enrollment_id)
+            return existing[1]
+        channel = await self.personal_channel(e.guild_id, e.user_id)
+        embed, v, _ = self.render(wd)
+        msg = await channel.send(embed=embed, view=v, allowed_mentions=NO_MENTIONS)
+        await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now)
+        try:
+            await msg.pin(reason=f"Momentum Fleet tracker {e.week}")
+            await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now, pinned=True)
+        except discord.HTTPException as exc:
+            log.warning("Could not pin tracker %s: %s", e.id, exc)
+        await self._unpin_previous(e.guild_id, e.user_id, e.week)
+        return msg.id
+
+    async def _unpin_previous(self, guild_id: int, user_id: int, week) -> None:
+        prev = await self.bot.repos.enrollments.latest_before(guild_id, user_id, week)
+        if prev is None:
+            return
+        ref = await self.bot.repos.messages.get(guild_id, "tracker", str(prev.id))
+        if ref is None:
+            return
+        try:
+            channel = self.bot.get_channel(ref[0]) or await self.bot.fetch_channel(ref[0])
+            await channel.get_partial_message(ref[1]).unpin(reason="New week's tracker")  # type: ignore[union-attr]
+        except discord.HTTPException as exc:
+            log.info("Previous tracker %s not unpinned: %s", prev.id, exc)
+
+    async def refresh_tracker(self, enrollment_id: int, page: int = 0) -> bool:
+        wd = await self.bot.tracker_svc.week_data(enrollment_id, self.bot.clock.now())
+        ref = await self.bot.repos.messages.get(wd.enrollment.guild_id, "tracker", str(enrollment_id))
+        if ref is None:
+            return False
+        embed, v, _ = self.render(wd, page)
+        try:
+            channel = self.bot.get_channel(ref[0]) or await self.bot.fetch_channel(ref[0])
+            await channel.get_partial_message(ref[1]).edit(embed=embed, view=v)  # type: ignore[union-attr]
+            return True
+        except discord.NotFound:
+            log.warning("Tracker message for enrollment %s is gone; /admin rebuild-tracker can recreate it", enrollment_id)
+            return False
+
+    async def post_receipt(self, enrollment_id: int, day: date, corrected: bool) -> str | None:
+        """New daily summary on first publish; corrections edit the same message. Returns its jump URL."""
+        now = self.bot.clock.now()
+        wd = await self.bot.tracker_svc.week_data(enrollment_id, now)
+        e = wd.enrollment
+        report = next(r for r in wd.reports if r.local_date == day)
+        text = self.bot.tracker_svc.receipt_text(wd, day, f"<@{e.user_id}>", corrected)
+        channel = await self.personal_channel(e.guild_id, e.user_id)
+        if report.receipt_message_id:
+            try:
+                await channel.get_partial_message(report.receipt_message_id).edit(  # type: ignore[union-attr]
+                    content=text, allowed_mentions=NO_MENTIONS)
+                return c.jump(e.guild_id, channel.id, report.receipt_message_id)  # type: ignore[union-attr]
+            except discord.NotFound:
+                log.info("Receipt %s was deleted; posting a new one", report.receipt_message_id)
+        msg = await channel.send(text, allowed_mentions=NO_MENTIONS)
+        await self.bot.repos.checkins.set_receipt(report.id, msg.id)
+        return msg.jump_url

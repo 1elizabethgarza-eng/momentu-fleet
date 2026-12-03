@@ -12,8 +12,12 @@ from .clock import Clock, SystemClock
 from .config import AppConfig
 from .db.connection import Database
 from .db.repos import Repos
+from .domain.themes import load_library
 from .services.admin_svc import AdminService
+from .services.checkin_svc import CheckinService
+from .services.enrollment_svc import EnrollmentService
 from .services.member_svc import MemberService
+from .services.tracker_svc import TrackerService
 from .startup import permission_report
 
 log = logging.getLogger(__name__)
@@ -21,10 +25,13 @@ log = logging.getLogger(__name__)
 OUTAGE_THRESHOLD = timedelta(minutes=10)
 
 
-def make_intents() -> discord.Intents:
-    """Minimal intents. No privileged intents (Message Content, Members, Presence) are requested."""
+def make_intents(proof_latest_post: bool = False) -> discord.Intents:
+    """Minimal intents. No privileged intents unless the owner turned on proof option A (Message Content)."""
     intents = discord.Intents.none()
     intents.guilds = True
+    if proof_latest_post:
+        intents.guild_messages = True
+        intents.message_content = True
     return intents
 
 
@@ -32,7 +39,7 @@ class MomentumBot(commands.Bot):
     def __init__(self, cfg: AppConfig, clock: Clock | None = None) -> None:
         super().__init__(
             command_prefix=commands.when_mentioned,
-            intents=make_intents(),
+            intents=make_intents(cfg.proof_latest_post),
             allowed_mentions=discord.AllowedMentions.none(),
             help_command=None,
         )
@@ -58,6 +65,7 @@ class MomentumBot(commands.Bot):
         self.repos = Repos.of(self.db)
         self.members_svc = MemberService(self.repos)
         self.admin_svc = AdminService(self.repos)
+        self.wire_services()
         if await self.repos.guilds.ensure_seeded(self.cfg.guild, now):
             log.info("Seeded guild configuration from config.toml")
         self.previous_tick = await self.repos.heartbeat.start(now)
@@ -65,11 +73,31 @@ class MomentumBot(commands.Bot):
             log.warning("Bot was offline for %s (since %s); deadlines in that gap need /admin reconcile.",
                         now - self.previous_tick, self.previous_tick.isoformat())
 
-        from .ui import admin_cmds, member_cmds
-        member_cmds.register(self)
-        admin_cmds.register(self)
+        self.register_ui()
+        self.worker.start()
         synced = await self.tree.sync(guild=self.guild_obj)
         log.info("Synced %d slash commands to guild %s", len(synced), self.cfg.guild.guild_id)
+
+    def wire_services(self) -> None:
+        """Services that need the theme library and the Discord-side publisher/worker."""
+        from .scheduler.loop import Worker
+        from .ui.publisher import Publisher
+
+        settings_max = self.cfg.guild.max_goals
+        self.setup_svc = EnrollmentService(self.repos, load_library(self.cfg.themes_path), settings_max)
+        self.checkin_svc = CheckinService(self.repos)
+        self.tracker_svc = TrackerService(self.repos, self.setup_svc)
+        self.publisher = Publisher(self)
+        self.worker = Worker(self)
+
+    def register_ui(self) -> None:
+        from .ui import admin_cmds, checkin_ui, member_cmds, panels, setup_ui, tracker_ui  # noqa: F401  (routes)
+        member_cmds.register(self)
+        admin_cmds.register(self)
+
+    async def on_interaction(self, interaction: discord.Interaction) -> None:
+        from .ui.router import dispatch
+        await dispatch(self, interaction)
 
     async def on_ready(self) -> None:
         if self._ready_once:  # on_ready fires again after reconnects

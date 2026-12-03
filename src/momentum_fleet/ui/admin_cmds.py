@@ -119,4 +119,61 @@ def register(bot: MomentumBot) -> None:
         ]
         await interaction.followup.send("\n".join(lines), ephemeral=True)
 
+    @group.command(name="post-setup-panel", description="Post the weekly-setup announcement now")
+    @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: the upcoming week)")
+    @app_commands.check(admin_check)
+    async def post_setup_panel_cmd(interaction: discord.Interaction, week: str | None = None) -> None:
+        from datetime import timedelta
+
+        from ..domain.calendar import WeekId, get_zone, local_date
+        from .panels import post_setup_panel
+        from .publisher import NoChannelError
+        s = await bot.repos.guilds.get(interaction.guild_id)
+        try:
+            if week:
+                target = WeekId.parse(week)
+            else:
+                today = local_date(bot.clock.now(), get_zone(s.announcement_timezone))
+                target = WeekId.of(today + timedelta(days=7 - today.weekday()))
+            await post_setup_panel(bot, target)
+        except (ValueError, NoChannelError) as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
+                                     action="post-setup-panel", target=str(target), now=bot.clock.now())
+        await interaction.response.send_message(f"Posted the setup panel for {target}.", ephemeral=True)
+
+    @group.command(name="rebuild-tracker", description="Re-render (or re-post if deleted) a member's tracker")
+    @app_commands.describe(week="ISO week, e.g. 2027-W02")
+    @app_commands.check(admin_check)
+    async def rebuild_tracker(interaction: discord.Interaction, member: discord.Member, week: str,
+                              reason: str = "") -> None:
+        from ..domain.calendar import WeekId
+        from .publisher import NoChannelError
+        try:
+            e = await bot.repos.enrollments.for_member_week(interaction.guild_id, member.id, WeekId.parse(week))
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        if e is None:
+            await interaction.response.send_message("That member isn't enrolled for that week.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        ok = await bot.publisher.refresh_tracker(e.id)
+        if not ok:
+            ref = await bot.repos.messages.get(e.guild_id, "tracker", str(e.id))
+            if ref:  # stored message was deleted: forget it and post a fresh one
+                await bot.db.execute_rowcount("DELETE FROM message_ref WHERE guild_id = ? AND kind = 'tracker' "
+                                              "AND scope_key = ?", (e.guild_id, str(e.id)))
+            try:
+                await bot.publisher.publish_tracker(e.id)
+            except NoChannelError as exc:
+                await interaction.followup.send(str(exc), ephemeral=True)
+                return
+        await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
+                                     action="rebuild-tracker", target=f"{member.id}:{week}", reason=reason,
+                                     now=bot.clock.now())
+        await interaction.followup.send(f"Tracker for {member.mention} {week} is up to date.", ephemeral=True,
+                                        allowed_mentions=discord.AllowedMentions.none())
+
     bot.tree.add_command(group, guild=bot.guild_obj)

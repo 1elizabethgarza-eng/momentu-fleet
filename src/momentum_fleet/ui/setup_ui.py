@@ -1,0 +1,419 @@
+"""Weekly Setup wizard (master spec §3): private, draft-backed, restart-safe."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import discord
+
+from ..domain.calendar import WEEKDAY_NAMES, format_local, get_zone, registration_closes, registration_opens
+from ..domain.goals import ALL_DAYS, TYPE_LABELS, WEEKDAYS, GoalType, format_days
+from ..render.layout import clamp_page
+from ..render.setup_summary import SETUP_PAGE_SIZE, render_setup
+from ..services.enrollment_svc import SetupContext, SetupDraft, SetupError, tracker_key
+from ..services.goal_form import SPEC_LABELS, TYPE_HELP, GoalForm, form_of, parse_form
+from . import components as c
+from .router import UserFacingError, route
+
+if TYPE_CHECKING:
+    from ..bot import MomentumBot
+
+P = discord.ButtonStyle.primary
+S = discord.ButtonStyle.success
+D = discord.ButtonStyle.danger
+
+
+# ------------------------------------------------------------------ helpers
+
+
+async def _ctx(bot: MomentumBot, interaction: discord.Interaction) -> SetupContext:
+    return await bot.setup_svc.context(interaction.guild_id, interaction.user.id, bot.clock.now())
+
+
+async def _draft(bot: MomentumBot, ctx: SetupContext) -> SetupDraft:
+    d = await bot.setup_svc.load(ctx)
+    if d is None:
+        raise UserFacingError("Your setup draft wasn't found. Open **Set Up My Week** again.")
+    return d
+
+
+async def _show(interaction: discord.Interaction, embed: discord.Embed, v: discord.ui.View, new: bool) -> None:
+    if new:
+        await interaction.response.send_message(embed=embed, view=v, ephemeral=True)
+    else:
+        await interaction.response.edit_message(content=None, embed=embed, view=v)
+
+
+def _embed(ctx: SetupContext, description: str) -> discord.Embed:
+    return discord.Embed(title=f"⚓ MOMENTUM FLEET · {ctx.week.short}", description=description,
+                         color=ctx.theme.accent_int)
+
+
+def _window_line(ctx: SetupContext) -> str:
+    tz = get_zone(ctx.timezone)
+    if ctx.window_open:
+        return f"Registration is open until **{format_local(registration_closes(ctx.week, tz), tz)}** (your local time)."
+    return (f"Registration for {ctx.week.short} opens **{format_local(registration_opens(ctx.week, tz), tz)}** "
+            "(your local time). You can prepare your goals now and confirm then.")
+
+
+# ------------------------------------------------------------------ screens
+
+
+async def open_setup(bot: MomentumBot, interaction: discord.Interaction, new: bool = True) -> None:
+    try:
+        ctx = await _ctx(bot, interaction)
+    except SetupError as exc:
+        raise UserFacingError(str(exc)) from exc
+    draft = await bot.setup_svc.load(ctx)
+    if draft is not None:
+        await show_builder(bot, interaction, ctx, draft, new=new)
+        return
+    if ctx.enrollment is not None:
+        await show_enrolled(bot, interaction, ctx, new=new)
+        return
+    lines = [f"{ctx.theme.square} **{ctx.theme.name.upper()} WEEK**", f"*{ctx.theme.quote}*", ctx.theme.line, "",
+             "**SET YOUR WEEKLY GOALS**", _window_line(ctx)]
+    v = c.view()
+    c.button(v, "Repeat Last Week", c.cid("su", "repeat"), style=P, disabled=not ctx.has_previous, emoji="🔁")
+    c.button(v, "Start Fresh", c.cid("su", "fresh"), emoji="✨")
+    await _show(interaction, _embed(ctx, "\n".join(lines)), v, new)
+
+
+async def show_enrolled(bot: MomentumBot, interaction: discord.Interaction, ctx: SetupContext, new: bool) -> None:
+    e = ctx.enrollment
+    assert e is not None
+    goals = await bot.repos.enrollments.goals(e.id)
+    text, _ = render_setup(week=ctx.week, theme=ctx.theme, tz=get_zone(e.timezone), goals=goals, groups=[],
+                           active_days=e.active_days, enrolled=True)
+    v = c.view()
+    ref = await bot.repos.messages.get(e.guild_id, "tracker", str(e.id))
+    if ref:
+        c.link(v, "Open my tracker", c.jump(e.guild_id, ref[0], ref[1]))
+    if ctx.can_edit:
+        c.button(v, "Edit Goals", c.cid("su", "editex"), emoji="✏️")
+    await _show(interaction, _embed(ctx, text), v, new)
+
+
+async def show_builder(bot: MomentumBot, interaction: discord.Interaction, ctx: SetupContext, draft: SetupDraft,
+                       *, page: int = 0, notice: str = "", new: bool = False) -> None:
+    text, pages = render_setup(week=ctx.week, theme=ctx.theme, tz=get_zone(ctx.timezone), goals=draft.goals,
+                               groups=draft.groups, active_days=draft.active_days, page=page,
+                               notice=notice or _window_line(ctx))
+    page = clamp_page(page, pages)
+    v = c.view()
+    chunk = draft.goals[page * SETUP_PAGE_SIZE:(page + 1) * SETUP_PAGE_SIZE]
+    c.select(v, c.cid("su", "edsel", page), [
+        (f"{g.emoji} {g.title}".strip(), g.lineage_key, f"{TYPE_LABELS[g.type]}" + (f" · {g.group}" if g.group else ""))
+        for g in chunk], placeholder="Edit / remove / reorder a goal…", row=0)
+    c.button(v, "Add Goal", c.cid("su", "add"), style=P, emoji="➕", row=1,
+             disabled=len(draft.goals) >= ctx.max_goals)
+    c.button(v, "Add Goal Group", c.cid("su", "grp"), emoji="🗂️", row=1)
+    if pages > 1:
+        c.button(v, "◀", c.cid("su", "pg", max(0, page - 1)), row=1, disabled=page == 0)
+        c.button(v, "▶", c.cid("su", "pg", min(pages - 1, page + 1)), row=1, disabled=page >= pages - 1)
+    c.button(v, "Mon–Fri", c.cid("su", "days", "weekdays"), row=2,
+             style=S if draft.active_days == WEEKDAYS else discord.ButtonStyle.secondary)
+    c.button(v, "Every Day", c.cid("su", "days", "all"), row=2,
+             style=S if draft.active_days == ALL_DAYS else discord.ButtonStyle.secondary)
+    c.button(v, "Custom Schedule", c.cid("su", "cdays"), row=2,
+             style=S if draft.active_days not in (WEEKDAYS, ALL_DAYS) else discord.ButtonStyle.secondary)
+    c.button(v, "Review & Confirm", c.cid("su", "review"), style=S, emoji="✅", row=3, disabled=not draft.goals)
+    c.button(v, "Discard Draft", c.cid("su", "discard"), style=D, row=3)
+    await _show(interaction, _embed(ctx, text), v, new)
+
+
+async def _builder(bot, interaction, notice: str = "", page: int = 0) -> None:
+    ctx = await _ctx(bot, interaction)
+    await show_builder(bot, interaction, ctx, await _draft(bot, ctx), page=page, notice=notice)
+
+
+# ------------------------------------------------------------------ start
+
+
+@route("su", "open")
+async def open_route(bot, interaction, args) -> None:
+    from_ephemeral = interaction.message is not None and interaction.message.flags.ephemeral
+    await open_setup(bot, interaction, new=not from_ephemeral)
+
+
+@route("su", "repeat")
+async def repeat(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await bot.setup_svc.repeat_last_week(ctx, bot.clock.now())
+    await show_builder(bot, interaction, ctx, draft,
+                       notice="Copied last week's goals, groups and schedule (no progress). Review, then confirm.")
+
+
+@route("su", "fresh")
+async def fresh(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    await show_builder(bot, interaction, ctx, await bot.setup_svc.start_fresh(ctx, bot.clock.now()))
+
+
+@route("su", "editex")
+async def edit_existing(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await bot.setup_svc.edit_existing(ctx, bot.clock.now())
+    await show_builder(bot, interaction, ctx, draft, notice="Editing your confirmed goals. Confirm again to save.")
+
+
+@route("su", "pg")
+async def page(bot, interaction, args) -> None:
+    await _builder(bot, interaction, page=int(args[0]))
+
+
+@route("su", "back")
+async def back(bot, interaction, args) -> None:
+    await _builder(bot, interaction)
+
+
+# ------------------------------------------------------------------ add / edit goals
+
+
+@route("su", "add")
+async def add(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    v = c.view()
+    c.select(v, c.cid("su", "type"), [(TYPE_LABELS[t], str(t), TYPE_HELP[t]) for t in GoalType],
+             placeholder="What kind of goal?")
+    c.button(v, "Back", c.cid("su", "back"))
+    desc = "\n".join(f"**{TYPE_LABELS[t]}**: {TYPE_HELP[t]}" for t in GoalType)
+    await interaction.response.edit_message(embed=_embed(ctx, "**Add a goal**\n" + desc), view=v)
+
+
+def goal_modal(goal_type: GoalType, custom_id: str, form: GoalForm | None = None, title: str = "Add goal",
+               group_hint: str = "") -> discord.ui.Modal:
+    label, placeholder = SPEC_LABELS[goal_type]
+    f = form or GoalForm("", "", group_hint, placeholder if goal_type == GoalType.HABIT else "", "")
+    return c.modal(f"{title}: {TYPE_LABELS[goal_type]}", custom_id, [
+        c.text_input("Short title", "title", default=f.title, max_length=100, placeholder="e.g. Gym"),
+        c.text_input("Emoji (optional)", "emoji", default=f.emoji, required=False, max_length=10, placeholder="🏋"),
+        c.text_input("Group (optional)", "group", default=f.group, required=False, max_length=40,
+                     placeholder="e.g. Morning Routine"),
+        c.text_input(label, "spec", default=f.spec, required=goal_type in (GoalType.FLEXIBLE, GoalType.NUMERIC),
+                     max_length=60, placeholder=placeholder),
+        c.text_input("Description (optional)", "description", default=f.description, required=False, max_length=500,
+                     long=True),
+    ])
+
+
+def _form(interaction: discord.Interaction) -> GoalForm:
+    vals = c.modal_values(interaction)
+    return GoalForm(vals.get("title", ""), vals.get("emoji", ""), vals.get("group", ""), vals.get("spec", ""),
+                    vals.get("description", ""))
+
+
+@route("su", "type")
+async def pick_type(bot, interaction, args) -> None:
+    goal_type = GoalType(c.select_values(interaction)[0])
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    used = {g.group for g in draft.goals}
+    empty = [g for g in draft.groups if g not in used]
+    await interaction.response.send_modal(goal_modal(goal_type, c.cid("su", "addm", goal_type),
+                                                     group_hint=empty[-1] if empty else ""))
+
+
+@route("su", "addm")
+async def add_submit(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    goal = parse_form(GoalType(args[0]), _form(interaction))
+    draft = await bot.setup_svc.add_goal(ctx, draft, goal, bot.clock.now())
+    await show_builder(bot, interaction, ctx, draft, page=(len(draft.goals) - 1) // SETUP_PAGE_SIZE,
+                       notice=f"Added **{goal.title}**.")
+
+
+@route("su", "edsel")
+async def edit_select(bot, interaction, args) -> None:
+    await show_goal_menu(bot, interaction, c.select_values(interaction)[0])
+
+
+async def show_goal_menu(bot, interaction, key: str, notice: str = "") -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    g = draft.goals[draft.find(key)]
+    lines = [f"**{g.emoji} {g.title}**".replace("** ", "**"), f"{TYPE_LABELS[g.type]} · {form_of(g).spec or 'no due day'}"]
+    if g.group:
+        lines.append(f"Group: {g.group}")
+    if g.description:
+        lines.append(f"> {g.description}")
+    if notice:
+        lines += ["", notice]
+    v = c.view()
+    c.button(v, "Edit", c.cid("su", "edit", key), style=P, emoji="✏️")
+    c.button(v, "Move Up", c.cid("su", "mv", key, -1), emoji="⬆️")
+    c.button(v, "Move Down", c.cid("su", "mv", key, 1), emoji="⬇️")
+    c.button(v, "Remove", c.cid("su", "rm", key), style=D)
+    c.button(v, "Back", c.cid("su", "back"), row=1)
+    await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
+
+
+@route("su", "edit")
+async def edit(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    g = draft.goals[draft.find(args[0])]
+    await interaction.response.send_modal(goal_modal(g.type, c.cid("su", "editm", g.lineage_key), form_of(g), "Edit"))
+
+
+@route("su", "editm")
+async def edit_submit(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    old = draft.goals[draft.find(args[0])]
+    goal = parse_form(old.type, _form(interaction), lineage_key=old.lineage_key)
+    await bot.setup_svc.update_goal(ctx, draft, goal, bot.clock.now())
+    await show_goal_menu(bot, interaction, old.lineage_key, notice="Saved.")
+
+
+@route("su", "mv")
+async def move(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    await bot.setup_svc.move_goal(ctx, await _draft(bot, ctx), args[0], int(args[1]), bot.clock.now())
+    await show_goal_menu(bot, interaction, args[0], notice="Moved.")
+
+
+@route("su", "rm")
+async def remove(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    g = draft.goals[draft.find(args[0])]
+    v = c.view()
+    c.button(v, f"Remove {g.title}", c.cid("su", "rmc", g.lineage_key), style=D)
+    c.button(v, "Keep it", c.cid("su", "back"))
+    await interaction.response.edit_message(embed=_embed(ctx, f"Remove **{g.title}** from this week's goals?"), view=v)
+
+
+@route("su", "rmc")
+async def remove_confirm(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await bot.setup_svc.remove_goal(ctx, await _draft(bot, ctx), args[0], bot.clock.now())
+    await show_builder(bot, interaction, ctx, draft, notice="Goal removed.")
+
+
+# ------------------------------------------------------------------ groups and days
+
+
+@route("su", "grp")
+async def group(bot, interaction, args) -> None:
+    await interaction.response.send_modal(c.modal("Add goal group", c.cid("su", "grpm"), [
+        c.text_input("Group name", "name", max_length=40, placeholder="e.g. Morning Routine")]))
+
+
+@route("su", "grpm")
+async def group_submit(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    name = c.modal_values(interaction).get("name", "")
+    draft = await bot.setup_svc.add_group(ctx, await _draft(bot, ctx), name, bot.clock.now())
+    await show_builder(bot, interaction, ctx, draft,
+                       notice=f"Group **{name.strip()}** created. Add a goal and put “{name.strip()}” as its group.")
+
+
+@route("su", "days")
+async def days_preset(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    days = WEEKDAYS if args[0] == "weekdays" else ALL_DAYS
+    draft = await bot.setup_svc.set_active_days(ctx, await _draft(bot, ctx), days, bot.clock.now())
+    await show_builder(bot, interaction, ctx, draft, notice=f"Active check-in days: **{format_days(days)}**.")
+
+
+@route("su", "cdays")
+async def custom_days(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    v = c.view()
+    c.select(v, c.cid("su", "cdsel"), [(WEEKDAY_NAMES[d], str(d), "") for d in range(7)],
+             placeholder="Choose your check-in days", multi=True, defaults=[str(d) for d in draft.active_days])
+    c.button(v, "Back", c.cid("su", "back"))
+    await interaction.response.edit_message(embed=_embed(ctx, "Pick the days you will check in (1–7 days).\n"
+                                                         "No days at all? Use **Pause** instead."), view=v)
+
+
+@route("su", "cdsel")
+async def custom_days_select(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    days = frozenset(int(x) for x in c.select_values(interaction))
+    draft = await bot.setup_svc.set_active_days(ctx, await _draft(bot, ctx), days, bot.clock.now())
+    await show_builder(bot, interaction, ctx, draft, notice=f"Active check-in days: **{format_days(days)}**.")
+
+
+# ------------------------------------------------------------------ review and confirm
+
+
+@route("su", "review")
+async def review(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    res, conflicts = bot.setup_svc.review(draft, ctx.max_goals)
+    tz = get_zone(ctx.timezone)
+    lines = [f"**Review · {ctx.week}**", f"{len(draft.goals)} goals · check-in days: {format_days(draft.active_days)}",
+             f"Mode: {ctx.mode.title()} · time zone {ctx.timezone}", "",
+             "Each active day, check in before **12:00 PM the next day** (your local time).",
+             "Goal days and check-in days are separate: you can still work on flexible goals on rest days."]
+    v = c.view()
+    if res.errors:
+        lines += ["", "**Please fix:**", *[f"• {x}" for x in res.errors[:10]]]
+    elif conflicts:
+        lines += ["", "**Scheduled habits on your check-in rest days:**",
+                  *[f"• {g.title} ({format_days(g.eligible_days - draft.active_days)})" for g in conflicts],
+                  "Keep them and report those days later, or edit the goal's days."]
+        c.button(v, "Keep & report later", c.cid("su", "keep"), style=P)
+    else:
+        if res.warnings:
+            lines += ["", *[f"ℹ️ {w}" for w in res.warnings[:5]]]
+        if ctx.window_open:
+            c.button(v, "Confirm & Join Weekly Challenge", c.cid("su", "confirm"), style=S, emoji="⚓")
+        else:
+            lines += ["", f"Registration opens {format_local(registration_opens(ctx.week, tz), tz)}. "
+                          "Your draft is saved; come back then to confirm."]
+    c.button(v, "Back to goals", c.cid("su", "back"))
+    await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
+
+
+@route("su", "keep")
+async def keep(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    await bot.setup_svc.keep_rest_conflicts(ctx, await _draft(bot, ctx), bot.clock.now())
+    await review(bot, interaction, args)
+
+
+@route("su", "confirm")
+async def confirm(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    now = bot.clock.now()
+    editing = ctx.enrollment is not None
+    e = await bot.setup_svc.confirm(ctx, draft, now)
+    await interaction.response.edit_message(embed=_embed(ctx, "Saving…"), view=None)
+    tz = get_zone(e.timezone)
+    member = await bot.repos.members.get(e.guild_id, e.user_id)
+    where = f"<#{member.personal_channel_id}>" if member and member.personal_channel_id else "your goals channel"
+    if editing:
+        await bot.publisher.refresh_tracker(e.id)
+        text = f"✅ Saved your changes for **{e.week}**."
+    elif now >= (item := await bot.repos.outbox.get(tracker_key(e.guild_id, e.user_id, e.week))).next_attempt_utc:
+        await bot.worker.deliver(item.dedupe_key)
+        text = f"⚓ **You're in for {e.week}!** Your tracker is ready in {where}."
+    else:
+        text = (f"⚓ **You're in for {e.week}!** Your tracker will appear in {where} at "
+                f"**{format_local(item.next_attempt_utc, tz)}** (your local time).")
+    await interaction.edit_original_response(embed=_embed(ctx, text), view=None)
+
+
+@route("su", "discard")
+async def discard(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    v = c.view()
+    c.button(v, "Yes, discard draft", c.cid("su", "discc"), style=D)
+    c.button(v, "Keep editing", c.cid("su", "back"))
+    note = " Your confirmed goals stay as they are." if ctx.enrollment else ""
+    await interaction.response.edit_message(embed=_embed(ctx, f"Discard this draft?{note}"), view=v)
+
+
+@route("su", "discc")
+async def discard_confirm(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    await bot.setup_svc.discard(ctx)
+    await open_setup(bot, interaction, new=False)

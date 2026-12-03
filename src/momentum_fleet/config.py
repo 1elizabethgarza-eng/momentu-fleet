@@ -30,6 +30,8 @@ class AppConfig:
     dry_run: bool
     guild: GuildSettings
     warnings: tuple[str, ...] = ()
+    proof_latest_post: bool = False   # proof option A; needs the privileged Message Content intent (owner approval)
+    themes_path: Path = Path("themes.toml")
 
     @property
     def is_production(self) -> bool:
@@ -177,4 +179,11 @@ def load(base_dir: Path | None = None, environ: dict[str, str] | None = None) ->
     if not guild.admin_role_ids and not guild.admin_user_ids:
         warnings.append("No admin roles or users configured; /admin commands will only work for the server owner.")
 
-    return AppConfig(token, env, db_path, dry_run, guild, tuple(warnings))
+    features = data.get("features", {})
+    proof_latest_post = bool(features.get("proof_latest_post", False))
+    if proof_latest_post:
+        warnings.append("proof_latest_post is ON: enable the Message Content intent for this bot in the Developer Portal.")
+    themes_path = Path(get("THEMES_PATH", "themes.toml"))
+    if not themes_path.is_absolute():
+        themes_path = base / themes_path
+    return AppConfig(token, env, db_path, dry_run, guild, tuple(warnings), proof_latest_post, themes_path)

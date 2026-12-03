@@ -18,14 +18,18 @@ from momentum_fleet.domain.permissions import BASE, REQUIRED
 from momentum_fleet.services.admin_svc import AdminService
 from momentum_fleet.services.member_svc import MemberService
 from momentum_fleet.startup import permission_report
-from momentum_fleet.ui import admin_cmds, member_cmds
+from momentum_fleet.ui import member_cmds
 
 GUILD = 1000
 NOW = datetime(2027, 1, 3, 15, 0, tzinfo=UTC)
 
 
+ROOT = Path(__file__).resolve().parents[2]
+
+
 def make_cfg(tmp_path: Path) -> AppConfig:
-    return AppConfig("token-not-used", "test", tmp_path / "bot.sqlite3", True, GuildSettings(GUILD, admin_role_ids={77}))
+    return AppConfig("token-not-used", "test", tmp_path / "bot.sqlite3", True, GuildSettings(GUILD, admin_role_ids={77}),
+                     themes_path=ROOT / "themes.toml")
 
 
 @pytest.fixture
@@ -36,8 +40,8 @@ async def bot(tmp_path):
     b.members_svc = MemberService(b.repos)
     b.admin_svc = AdminService(b.repos)
     await b.repos.guilds.ensure_seeded(b.cfg.guild, NOW)
-    member_cmds.register(b)
-    admin_cmds.register(b)
+    b.wire_services()
+    b.register_ui()
     yield b
     await b.db.close()
 
@@ -66,10 +70,12 @@ def test_no_privileged_intents():
 
 async def test_commands_registered_to_guild_only(bot):
     names = {c.name for c in bot.tree.get_commands(guild=bot.guild_obj)}
-    assert names == {"setup", "timezone", "help", "admin"}
+    assert names == {"setup", "timezone", "help", "admin", "weekly-setup", "checkin", "tracker", "history",
+                     "Use as Proof"}
     assert bot.tree.get_commands() == []  # nothing global
     admin = bot.tree.get_command("admin", guild=bot.guild_obj)
-    assert {c.name for c in admin.commands} == {"configure", "setting", "bind-member", "status"}
+    assert {c.name for c in admin.commands} == {"configure", "setting", "bind-member", "status", "post-setup-panel",
+                                                "rebuild-tracker"}
 
 
 async def test_setup_command_saves_prefs(bot):

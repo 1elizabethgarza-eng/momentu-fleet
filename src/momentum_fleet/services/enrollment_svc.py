@@ -83,6 +83,7 @@ class SetupContext:
     can_edit: bool
     has_previous: bool
     theme: Theme
+    max_goals: int = 50
 
 
 class EnrollmentService:
@@ -118,8 +119,10 @@ class EnrollmentService:
             can_edit = enr.can_edit_definitions(week, get_zone(enrollment.timezone), now, has_entries)
         previous = await self.r.enrollments.latest_before(guild_id, user_id, week)
         theme = await self.theme_for(guild_id, week, now)
+        settings = await self.r.guilds.get(guild_id)
+        cap = settings.max_goals if settings else self.max_goals
         return SetupContext(guild_id, user_id, week, is_open, prefs.timezone, str(prefs.mode), enrollment, can_edit,
-                            previous is not None, theme)
+                            previous is not None, theme, cap)
 
     # ------------------------------------------------------------------ drafts
 
@@ -162,8 +165,8 @@ class EnrollmentService:
     # ------------------------------------------------------------------ goal builder
 
     async def add_goal(self, ctx: SetupContext, draft: SetupDraft, goal: GoalDef, now: datetime) -> SetupDraft:
-        if len(draft.goals) >= self.max_goals:
-            raise SetupError(f"You can register up to {self.max_goals} goals per week.")
+        if len(draft.goals) >= ctx.max_goals:
+            raise SetupError(f"You can register up to {ctx.max_goals} goals per week.")
         goal = replace(goal, lineage_key=goal.lineage_key or new_lineage_key(), sort=len(draft.goals))
         self._check(goal, draft, ignore_key=None)
         draft.goals.append(goal)
@@ -225,14 +228,14 @@ class EnrollmentService:
 
     # ------------------------------------------------------------------ review & confirm
 
-    def review(self, draft: SetupDraft) -> tuple[ValidationResult, list[GoalDef]]:
+    def review(self, draft: SetupDraft, max_goals: int | None = None) -> tuple[ValidationResult, list[GoalDef]]:
         """Validation plus the scheduled habits that fall on check-in rest days (need an explicit choice)."""
-        res = validate_goal_set(draft.goals, draft.active_days, self.max_goals)
+        res = validate_goal_set(draft.goals, draft.active_days, max_goals or self.max_goals)
         conflicts = [] if draft.keep_rest_conflicts else habit_rest_conflicts(draft.goals, draft.active_days)
         return res, conflicts
 
     async def confirm(self, ctx: SetupContext, draft: SetupDraft, now: datetime) -> Enrollment:
-        res, conflicts = self.review(draft)
+        res, conflicts = self.review(draft, ctx.max_goals)
         if not res.ok:
             raise SetupError("\n".join(res.errors[:10]))
         if conflicts:

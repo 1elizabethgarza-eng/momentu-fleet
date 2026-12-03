@@ -122,9 +122,11 @@ async def test_groups_order_and_moves(setup_svc):
         await setup_svc.add_goal(ctx, d, flexible("", "Run", 9, days=WEEKDAYS), SUN)  # unreachable
 
 
-async def test_goal_cap(setup_svc):
-    setup_svc.max_goals = 25
+async def test_goal_cap_follows_guild_setting(setup_svc, repos):
+    from momentum_fleet.db.repos.guilds import GuildSettings
+    await repos.guilds.save(GuildSettings(GUILD, max_goals=25), SUN)
     ctx = await setup_svc.context(GUILD, USER, SUN)
+    assert ctx.max_goals == 25
     d = await setup_svc.start_fresh(ctx, SUN)
     for i in range(25):
         d = await setup_svc.add_goal(ctx, d, habit("", f"Goal {i}", WEEKDAYS), SUN)

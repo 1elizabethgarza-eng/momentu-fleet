@@ -33,3 +33,7 @@ late_correction_weeks = 0               # 0 = no limit (any enrolled week); othe
 
 [features]
 reflection_prompts = false              # Optional Mon/Wed/Sun theme prompts (off until core is stable)
+
+# Proof option A ("Use My Photo Post" button). Needs the privileged Message Content intent, which the
+# owner must approve and enable in the Discord Developer Portal. Keep false unless that is done.
+proof_latest_post = false

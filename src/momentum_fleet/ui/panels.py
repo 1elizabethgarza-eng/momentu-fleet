@@ -1,0 +1,46 @@
+"""Shared panels: the weekly-setup announcement in new-week-goals (one post per week, persistent button)."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+import discord
+
+from ..domain.calendar import WeekId
+from . import components as c
+from .publisher import NO_MENTIONS, NoChannelError
+
+if TYPE_CHECKING:
+    from ..bot import MomentumBot
+
+
+def setup_panel_embed(week: WeekId, theme) -> discord.Embed:
+    text = "\n".join([
+        f"{theme.square} **{theme.name.upper()} WEEK**",
+        f"*{theme.quote}*",
+        theme.line,
+        "",
+        "**SET YOUR WEEKLY GOALS**",
+        "Registration is open from **Sunday 12:00 AM until Monday 11:59 AM, your local time**.",
+        "Tap the button to set up privately. Joining is your choice each week.",
+    ])
+    return discord.Embed(title=f"⚓ MOMENTUM FLEET · {week.short}", description=text, color=theme.accent_int)
+
+
+def setup_panel_view() -> discord.ui.View:
+    v = c.view(timeout=None)
+    c.button(v, "Set Up My Week", c.cid("su", "open"), style=discord.ButtonStyle.success, emoji="⚓")
+    return v
+
+
+async def post_setup_panel(bot: MomentumBot, week: WeekId) -> int:
+    s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
+    cid = s.channel("new_week_goals") if s else 0
+    if not cid:
+        raise NoChannelError("new_week_goals channel is not configured (/admin configure).")
+    channel = bot.get_channel(cid) or await bot.fetch_channel(cid)
+    theme = await bot.setup_svc.theme_for(s.guild_id, week, bot.clock.now(), freeze=True)
+    msg = await channel.send(embed=setup_panel_embed(week, theme), view=setup_panel_view(),  # type: ignore[union-attr]
+                             allowed_mentions=NO_MENTIONS)
+    await bot.repos.messages.put(s.guild_id, "setup_panel", str(week), msg.channel.id, msg.id, bot.clock.now())
+    return msg.id

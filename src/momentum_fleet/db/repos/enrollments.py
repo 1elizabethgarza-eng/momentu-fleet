@@ -151,6 +151,14 @@ class EnrollmentRepo:
         )
         return _enrollment(row) if row else None
 
+    async def for_member(self, guild_id: int, user_id: int, limit: int = 12) -> list[Enrollment]:
+        """Most recent weeks first."""
+        rows = await self.db.fetchall(
+            "SELECT * FROM enrollment WHERE guild_id = ? AND user_id = ? ORDER BY iso_week DESC LIMIT ?",
+            (guild_id, user_id, limit),
+        )
+        return [_enrollment(r) for r in rows]
+
     async def for_week(self, guild_id: int, week: WeekId, statuses: tuple[EnrollmentStatus, ...] = ()) -> list[Enrollment]:
         sql = "SELECT * FROM enrollment WHERE guild_id = ? AND iso_week = ?"
         params: list = [guild_id, str(week)]
