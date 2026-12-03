@@ -1,0 +1,110 @@
+"""Members, personal channel binding and time zone / mode history."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+
+from ...domain.calendar import WeekId, get_zone
+from ...domain.enrollment import Mode
+from ..connection import Database
+from .common import ts
+
+
+@dataclass(frozen=True)
+class Member:
+    guild_id: int
+    user_id: int
+    personal_channel_id: int | None
+
+
+@dataclass(frozen=True)
+class Prefs:
+    timezone: str
+    mode: Mode
+    effective_week: WeekId
+
+
+class MemberRepo:
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    async def get(self, guild_id: int, user_id: int) -> Member | None:
+        row = await self.db.fetchone("SELECT * FROM members WHERE guild_id = ? AND user_id = ?", (guild_id, user_id))
+        return Member(row["guild_id"], row["user_id"], row["personal_channel_id"]) if row else None
+
+    async def by_channel(self, guild_id: int, channel_id: int) -> Member | None:
+        row = await self.db.fetchone(
+            "SELECT * FROM members WHERE guild_id = ? AND personal_channel_id = ?", (guild_id, channel_id)
+        )
+        return Member(row["guild_id"], row["user_id"], row["personal_channel_id"]) if row else None
+
+    async def ensure(self, guild_id: int, user_id: int, now: datetime) -> Member:
+        async with self.db.transaction():
+            await self.db.execute(
+                "INSERT INTO members (guild_id, user_id, created_at, updated_at) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(guild_id, user_id) DO NOTHING",
+                (guild_id, user_id, ts(now), ts(now)),
+            )
+        member = await self.get(guild_id, user_id)
+        assert member is not None
+        return member
+
+    async def bind_channel(self, guild_id: int, user_id: int, channel_id: int, now: datetime) -> Member | None:
+        """Map a personal channel to a member. Returns the previous owner if the channel was moved."""
+        async with self.db.transaction():
+            previous = await self.by_channel(guild_id, channel_id)
+            if previous and previous.user_id != user_id:
+                await self.db.execute(
+                    "UPDATE members SET personal_channel_id = NULL, updated_at = ? WHERE guild_id = ? AND user_id = ?",
+                    (ts(now), guild_id, previous.user_id),
+                )
+            await self.db.execute(
+                "INSERT INTO members (guild_id, user_id, personal_channel_id, created_at, updated_at) VALUES "
+                "(?, ?, ?, ?, ?) "
+                "ON CONFLICT(guild_id, user_id) DO UPDATE SET personal_channel_id = excluded.personal_channel_id, "
+                "updated_at = excluded.updated_at",
+                (guild_id, user_id, channel_id, ts(now), ts(now)),
+            )
+        return previous if previous and previous.user_id != user_id else None
+
+    async def set_prefs(self, guild_id: int, user_id: int, timezone: str, mode: Mode,
+                        effective_week: WeekId, now: datetime) -> None:
+        """Record preferences effective from ``effective_week`` (replacing any change already queued for it)."""
+        get_zone(timezone)  # validates
+        await self.ensure(guild_id, user_id, now)
+        async with self.db.transaction():
+            await self.db.execute(
+                "INSERT INTO member_prefs_history (guild_id, user_id, effective_week, timezone, mode, created_at) "
+                "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(guild_id, user_id, effective_week) DO UPDATE SET "
+                "timezone = excluded.timezone, mode = excluded.mode, created_at = excluded.created_at",
+                (guild_id, user_id, str(effective_week), timezone, str(mode), ts(now)),
+            )
+
+    async def prefs_for(self, guild_id: int, user_id: int, week: WeekId) -> Prefs | None:
+        """Preferences in force for ``week``: the latest change effective on or before it.
+
+        ISO week strings ("2027-W01") sort correctly as text because both parts are zero-padded.
+        """
+        row = await self.db.fetchone(
+            "SELECT * FROM member_prefs_history WHERE guild_id = ? AND user_id = ? AND effective_week <= ? "
+            "ORDER BY effective_week DESC LIMIT 1",
+            (guild_id, user_id, str(week)),
+        )
+        if row is None:
+            return None
+        return Prefs(row["timezone"], Mode(row["mode"]), WeekId.parse(row["effective_week"]))
+
+    async def pending_prefs(self, guild_id: int, user_id: int, after: WeekId) -> list[Prefs]:
+        rows = await self.db.fetchall(
+            "SELECT * FROM member_prefs_history WHERE guild_id = ? AND user_id = ? AND effective_week > ? "
+            "ORDER BY effective_week",
+            (guild_id, user_id, str(after)),
+        )
+        return [Prefs(r["timezone"], Mode(r["mode"]), WeekId.parse(r["effective_week"])) for r in rows]
+
+    async def list_bound(self, guild_id: int) -> list[Member]:
+        rows = await self.db.fetchall(
+            "SELECT * FROM members WHERE guild_id = ? AND personal_channel_id IS NOT NULL ORDER BY user_id", (guild_id,)
+        )
+        return [Member(r["guild_id"], r["user_id"], r["personal_channel_id"]) for r in rows]
