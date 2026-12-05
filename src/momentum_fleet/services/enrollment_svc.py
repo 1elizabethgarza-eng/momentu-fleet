@@ -42,17 +42,18 @@ class SetupDraft:
     active_days: frozenset[int] = WEEKDAYS
     keep_rest_conflicts: bool = False
     started: bool = False
+    strict: bool = False      # opt-in per week; never copied by Repeat Last Week
 
     def to_payload(self) -> dict[str, Any]:
         return {"goals": [goal_to_dict(g) for g in self.goals], "groups": self.groups,
                 "active_days": sorted(self.active_days), "keep_rest_conflicts": self.keep_rest_conflicts,
-                "started": self.started}
+                "started": self.started, "strict": self.strict}
 
     @classmethod
     def from_payload(cls, p: dict[str, Any]) -> SetupDraft:
         return cls([goal_from_dict(g) for g in p.get("goals", [])], list(p.get("groups", [])),
                    frozenset(p.get("active_days", sorted(WEEKDAYS))), bool(p.get("keep_rest_conflicts", False)),
-                   bool(p.get("started", False)))
+                   bool(p.get("started", False)), bool(p.get("strict", False)))
 
     def normalize(self) -> None:
         """Keep goals grouped (in group order, ungrouped last) and re-number sort orders."""
@@ -159,7 +160,8 @@ class EnrollmentService:
         if ctx.enrollment is None or not ctx.can_edit:
             raise SetupError("Your goals for this week are locked (registration closed or progress already logged).")
         goals = await self.r.enrollments.goals(ctx.enrollment.id)
-        draft = SetupDraft([replace(g, goal_id=None) for g in goals], [], ctx.enrollment.active_days)
+        draft = SetupDraft([replace(g, goal_id=None) for g in goals], [], ctx.enrollment.active_days,
+                           strict=ctx.enrollment.strict)
         return await self.save(ctx, draft, now)
 
     # ------------------------------------------------------------------ goal builder
@@ -213,6 +215,10 @@ class EnrollmentService:
         draft.keep_rest_conflicts = False
         return await self.save(ctx, draft, now)
 
+    async def set_strict(self, ctx: SetupContext, draft: SetupDraft, strict: bool, now: datetime) -> SetupDraft:
+        draft.strict = strict
+        return await self.save(ctx, draft, now)
+
     async def keep_rest_conflicts(self, ctx: SetupContext, draft: SetupDraft, now: datetime) -> SetupDraft:
         draft.keep_rest_conflicts = True
         return await self.save(ctx, draft, now)
@@ -248,7 +254,7 @@ class EnrollmentService:
             if not ctx.can_edit:
                 raise SetupError("Your goals for this week are locked.")
             await self.r.enrollments.replace_goals(ctx.enrollment.id, draft.goals, ctx.enrollment.version, now,
-                                                   active_days=draft.active_days)
+                                                   active_days=draft.active_days, strict=draft.strict)
             await self.discard(ctx)
             updated = await self.r.enrollments.get(ctx.enrollment.id)
             assert updated is not None
@@ -258,7 +264,7 @@ class EnrollmentService:
         enrollment = await self.r.enrollments.create(
             guild_id=ctx.guild_id, user_id=ctx.user_id, week=ctx.week, timezone=prefs.timezone, mode=prefs.mode,
             active_days=draft.active_days, goals=draft.goals, confirmed_at=now,
-            first_allowed=enr.first_reportable_date(ctx.week, tz, now),
+            first_allowed=enr.first_reportable_date(ctx.week, tz, now), strict=draft.strict,
         )
         await self.theme_for(ctx.guild_id, ctx.week, now, freeze=True)
         await self.r.outbox.enqueue(

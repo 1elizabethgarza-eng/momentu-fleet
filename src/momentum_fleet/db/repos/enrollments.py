@@ -31,13 +31,14 @@ class Enrollment:
     first_allowed_date: date
     lost_at: datetime | None
     version: int
+    strict: bool = False      # strict mode: one missed required check-in ends the week's challenge
 
 
 def _enrollment(row) -> Enrollment:
     return Enrollment(
         row["id"], row["guild_id"], row["user_id"], WeekId.parse(row["iso_week"]), row["timezone"], Mode(row["mode"]),
         text_to_days(row["active_days"]), EnrollmentStatus(row["status"]), parse_ts(row["confirmed_at"]),  # type: ignore[arg-type]
-        parse_day(row["first_allowed_date"]), parse_ts(row["lost_at"]), row["version"],
+        parse_day(row["first_allowed_date"]), parse_ts(row["lost_at"]), row["version"], bool(row["strict"]),
     )
 
 
@@ -67,6 +68,7 @@ class EnrollmentRepo:
     async def create(
         self, *, guild_id: int, user_id: int, week: WeekId, timezone: str, mode: Mode,
         active_days: frozenset[int], goals: list[GoalDef], confirmed_at: datetime, first_allowed: date,
+        strict: bool = False,
     ) -> Enrollment:
         """Create the enrollment and its goal snapshot atomically. Exactly one per member per ISO week."""
         async with self.db.transaction():
@@ -78,9 +80,9 @@ class EnrollmentRepo:
                 raise AlreadyEnrolledError(f"Already enrolled for {week}")
             eid = await self.db.execute(
                 "INSERT INTO enrollment (guild_id, user_id, iso_week, timezone, mode, active_days, status, confirmed_at, "
-                "first_allowed_date, updated_at) VALUES (?, ?, ?, ?, ?, ?, 'enrolled', ?, ?, ?)",
+                "first_allowed_date, updated_at, strict) VALUES (?, ?, ?, ?, ?, ?, 'enrolled', ?, ?, ?, ?)",
                 (guild_id, user_id, str(week), timezone, str(mode), days_to_text(active_days), ts(confirmed_at),
-                 day(first_allowed), ts(confirmed_at)),
+                 day(first_allowed), ts(confirmed_at), int(strict)),
             )
             await self._insert_goals(eid, goals)
         enrollment = await self.get(eid)
@@ -108,7 +110,7 @@ class EnrollmentRepo:
             )
 
     async def replace_goals(self, enrollment_id: int, goals: list[GoalDef], expected_version: int, now: datetime,
-                            active_days: frozenset[int] | None = None) -> None:
+                            active_days: frozenset[int] | None = None, strict: bool | None = None) -> None:
         """Edit goal definitions (only allowed before anything is logged; the service checks the window)."""
         async with self.db.transaction():
             logged = await self.db.fetchone(
@@ -124,6 +126,8 @@ class EnrollmentRepo:
             if active_days is not None:
                 await self.db.execute("UPDATE enrollment SET active_days = ? WHERE id = ?",
                                       (days_to_text(active_days), enrollment_id))
+            if strict is not None:
+                await self.db.execute("UPDATE enrollment SET strict = ? WHERE id = ?", (int(strict), enrollment_id))
 
     async def _bump(self, enrollment_id: int, expected_version: int, now: datetime) -> None:
         n = await self.db.execute_rowcount(

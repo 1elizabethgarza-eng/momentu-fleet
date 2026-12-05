@@ -14,7 +14,9 @@ from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError, available_timezones
 
 NOON = time(12, 0)
-REMINDER_TIME = time(9, 0)
+REMINDER_TIME = time(20, 0)               # same-day check-in reminder (deadline 11:59 PM)
+REGISTRATION_REMINDER_TIME = time(9, 0)   # Sunday 'join this week' reminder
+STRICT_REMINDER_TIME = time(9, 0)         # Monday 'you chose Strict mode' reminder
 MIDNIGHT = time(0, 0)
 
 WEEKDAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -154,18 +156,21 @@ def local_now(instant: datetime, tz: ZoneInfo) -> datetime:
 
 
 def checkin_deadline(d: date, tz: ZoneInfo) -> datetime:
-    """Check-in for active date D is due BEFORE 12:00 noon on D+1, local time (exclusive)."""
-    return local_instant(d + timedelta(days=1), NOON, tz)
+    """Check-in for active date D is due the same day: BEFORE 00:00 on D+1, local time (exclusive).
+
+    Displayed as 11:59 PM on D.
+    """
+    return local_instant(d + timedelta(days=1), MIDNIGHT, tz)
 
 
 def is_on_time(submitted: datetime, d: date, tz: ZoneInfo) -> bool:
-    """11:59:59 local on D+1 is on time; 12:00:00 is late."""
+    """23:59:59 local on D is on time; 00:00:00 on D+1 is late."""
     return submitted < checkin_deadline(d, tz)
 
 
 def reminder_instant(d: date, tz: ZoneInfo) -> datetime:
-    """Private pre-deadline reminder for date D: 09:00 local on D+1."""
-    return local_instant(d + timedelta(days=1), REMINDER_TIME, tz)
+    """Private pre-deadline reminder for date D: 8:00 PM local on D."""
+    return local_instant(d, REMINDER_TIME, tz)
 
 
 def registration_opens(week: WeekId, tz: ZoneInfo) -> datetime:
@@ -211,7 +216,7 @@ def tracker_publish_instant(week: WeekId, tz: ZoneInfo) -> datetime:
 
 
 def week_finalize_instant(week: WeekId, tz: ZoneInfo) -> datetime:
-    """A member's week is finalized Monday noon local after the week (= Sunday's check-in deadline)."""
+    """A member's week is finalized at Monday 00:00 local after the week (= Sunday's check-in deadline)."""
     return checkin_deadline(week.sunday, tz)
 
 
@@ -225,7 +230,7 @@ def format_local(instant: datetime, tz: ZoneInfo, with_date: bool = True) -> str
 
 
 def format_deadline(d: date, tz: ZoneInfo) -> str:
-    """Display the last allowed minute (11:59 AM) of the check-in for date D."""
+    """Display the last allowed minute (11:59 PM on D) of the check-in for date D."""
     last_minute = checkin_deadline(d, tz) - timedelta(minutes=1)
     return format_local(last_minute, tz)
 

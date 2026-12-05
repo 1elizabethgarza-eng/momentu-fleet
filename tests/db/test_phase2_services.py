@@ -183,10 +183,12 @@ async def test_only_owner_can_open(week):
         await svc.open(e.id, 99, chi(2027, 1, 4, 20))
 
 
-async def test_default_date_prefers_outstanding_yesterday(week):
+async def test_default_date_is_today(week):
     e, svc = week
-    assert (await svc.open(e.id, USER, chi(2027, 1, 5, 9))).day == date(2027, 1, 4)    # Tue 9am: Monday outstanding
-    assert (await svc.open(e.id, USER, chi(2027, 1, 5, 12))).day == date(2027, 1, 5)   # after deadline: today
+    assert (await svc.open(e.id, USER, chi(2027, 1, 4, 23, 59))).day == date(2027, 1, 4)  # Mon 11:59 PM: Monday
+    assert (await svc.open(e.id, USER, chi(2027, 1, 5, 0, 1))).day == date(2027, 1, 5)    # Tue 12:01 AM: today
+    late_monday = await svc.open(e.id, USER, chi(2027, 1, 5, 9), date(2027, 1, 4))  # a late Monday is still allowed
+    assert late_monday.day == date(2027, 1, 4)
     with pytest.raises(CheckinError, match="future"):
         await svc.open(e.id, USER, chi(2027, 1, 5, 9), date(2027, 1, 6))
     with pytest.raises(CheckinError, match="hasn't started"):
@@ -239,10 +241,10 @@ async def test_correction_keeps_punctuality_and_replaces_amount(week, repos):
 
 async def test_late_first_report_is_late(week):
     e, svc = week
-    ed = await svc.open(e.id, USER, chi(2027, 1, 5, 12), date(2027, 1, 4))  # Tue 12:00:00 = late
+    ed = await svc.open(e.id, USER, chi(2027, 1, 5, 0, 0), date(2027, 1, 4))  # Tue 00:00:00 = late for Monday
     await svc.zero_progress(ed)
     assert not (await svc.publish(ed)).report.on_time
-    ed = await svc.open(e.id, USER, chi(2027, 1, 6, 11, 59, 59), date(2027, 1, 5))  # Wed 11:59:59 = on time
+    ed = await svc.open(e.id, USER, chi(2027, 1, 5, 23, 59, 59), date(2027, 1, 5))  # Tue 23:59:59 = on time
     await svc.zero_progress(ed)
     assert (await svc.publish(ed)).report.on_time
 

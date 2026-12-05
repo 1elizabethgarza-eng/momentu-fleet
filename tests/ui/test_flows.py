@@ -292,3 +292,22 @@ async def test_tracker_without_channel_fails_visibly(bot):
 async def test_unknown_button_is_handled(bot):
     i = await press(bot, "mf:zz:nothing")
     assert "no longer available" in i.last()
+
+
+async def test_review_toggle_then_confirm_enrolls_in_strict_mode(bot):
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    await press(bot, "mf:su:addm:habit", modal=True,
+                fields={"title": "Gym", "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
+    i = await press(bot, "mf:su:review")
+    assert "Strict mode: off" in i.last() and "mf:su:strict:1" in ids(i.view())
+    i = await press(bot, "mf:su:strict:1")
+    assert "Strict mode: ON" in i.last() and "mf:su:strict:0" in ids(i.view())
+    i = await press(bot, "mf:su:strict:0")
+    assert "Strict mode: off" in i.last()
+    await press(bot, "mf:su:strict:1")
+    await press(bot, "mf:su:confirm")
+    e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
+    assert e.strict
+    i = await press(bot, "mf:su:open", ephemeral=False)
+    assert "Strict mode: ON" in i.last()

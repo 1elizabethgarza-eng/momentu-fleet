@@ -219,4 +219,4 @@ class CorrectionService:
         required = [d for d in enr.required_days(e.week, e.active_days, e.first_allowed_date) if d not in exempt]
         reported = {r.local_date for r in await self.r.checkins.reports(e.id) if r.first_valid_submitted_at < at}
         state = strikes.evaluate(required, reported, lambda d: checkin_deadline(d, tz), at)
-        return len(state.run) >= strikes.LOSS_THRESHOLD
+        return len(state.run) >= strikes.loss_threshold(e.strict)

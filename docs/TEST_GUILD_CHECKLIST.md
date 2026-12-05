@@ -26,7 +26,7 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] Another member pressing **Update Today's Goals** gets the friendly "not yours" message.
 
 ## Check-in and proof
-- [ ] Tuesday before noon, the editor defaults to Monday when Monday is outstanding.
+- [ ] The editor defaults to today. After 11:59 PM, Monday's report is marked late and keeps Monday's date.
 - [ ] Done / Missed / Skip, Enter Amount (50 → 70 gives 70, not 120), Undo, Zero-progress, Mark remaining.
 - [ ] Skip is rejected for a scheduled habit.
 - [ ] Proof option B: post 2 photos, long-press → Apps → **Use as Proof**, check auto-mapping, then Adjust.
@@ -42,12 +42,20 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 ## Accountability (Phase 3) — keep DRY_RUN=1 for all of these first
 - [ ] `/admin status` shows **DRY_RUN: ON**.
 - [ ] Sunday 09:00 local: a member not yet registered gets one private registration reminder; a registered or paused member gets none.
-- [ ] D+1 09:00 local: one private "clock is ticking" reminder for an unreported day; none if already reported.
+- [ ] 8:00 PM local on the day: one private "clock is ticking" reminder for an unreported day; none if already reported.
+- [ ] Miss one day, then check the next day's 8:00 PM reminder: it ends with the ⚠️ **Heads up** line (a second miss
+      posts a public warning). No such line after a late report of the missed day, and never in Strict mode.
 - [ ] Miss three days in a row: `/admin dry-run` lists stages 1, 2, 3 marked 🧪, and nothing appears in daily-status or by DM.
+- [ ] Daily status board: the board for **today** appears at midnight (board time zone) and fills in through the day.
+- [ ] ⚔️ Strict mode: in the setup Review, **Turn on Strict mode** shows "Strict mode: ON"; turning it off and on again works;
+      after confirming, reopening setup shows it. **Repeat Last Week** starts with Strict mode off.
+- [ ] ⚔️ Strict mode: Monday 9:00 AM local, one private "STRICT MODE IS ON" DM (none for non-strict members).
+- [ ] ⚔️ Strict mode: miss one required day: `/admin dry-run` lists only stage 3 🧪 (no stage 1 or 2), and nothing is posted.
+- [ ] ⚔️ badge next to the strict member on the status board and leaderboard previews.
 - [ ] `/admin preview-board` and `/admin preview-weekly` show the board and leaderboard privately, including the Challenge Not Completed section.
 - [ ] `/pause` (or the pause panel): plan, preview, confirm, Change dates, I'm back. On the return date at 09:00, exactly one welcome-back DM arrives with **Open Weekly Setup**.
 - [ ] A pause that overlaps a joined week appears in `/admin pause-review`; Approve / Withdraw week / Deny each DM the member.
-- [ ] Stop the bot for 15+ minutes across a noon deadline, restart, and check `/admin reconcile` lists the outage; try both decisions.
+- [ ] Stop the bot for 15+ minutes across a midnight deadline, restart, and check `/admin reconcile` lists the outage; try both decisions.
 - [ ] `/admin backup-status` lists a daily and a weekly backup after the first minute.
 - [ ] Only after the owner approves: set DRY_RUN=0 and confirm the stage-2 warning pings only the named member.
 

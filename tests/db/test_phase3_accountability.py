@@ -65,19 +65,20 @@ async def pending_keys(repos, prefix=""):
 # ------------------------------------------------------------------ reminders
 
 
-async def test_daily_reminder_only_between_9am_and_deadline(repos, setup_svc):
+async def test_daily_reminder_only_between_8pm_and_deadline(repos, setup_svc):
     e = await join(setup_svc)
     a = acc(repos, setup_svc)
-    assert await a.queue_daily_reminders(chi(2027, 1, 5, 8, 59)) == 0
-    assert await a.queue_daily_reminders(chi(2027, 1, 5, 9)) == 1
-    assert await a.queue_daily_reminders(chi(2027, 1, 5, 9, 30)) == 0  # deduped
+    assert await a.queue_daily_reminders(chi(2027, 1, 4, 19, 59)) == 0
+    assert await a.queue_daily_reminders(chi(2027, 1, 4, 20)) == 1
+    assert await a.queue_daily_reminders(chi(2027, 1, 4, 20, 30)) == 0  # deduped
     item = await repos.outbox.get(f"remind:{GUILD}:{USER}:{W1}:{MON}")
     assert item.kind == "dm" and item.payload["unless_reported"] == [e.id, MON.isoformat()]
-    assert item.not_after_utc == chi(2027, 1, 5, 12)
+    assert item.not_after_utc == chi(2027, 1, 5, 0)
     assert "THE CLOCK IS TICKING" in item.payload["content"]
     # Reported already: no reminder for Tuesday
-    await report(repos, e.id, TUE, chi(2027, 1, 5, 20))
-    assert await a.queue_daily_reminders(chi(2027, 1, 6, 9)) == 0
+    await report(repos, e.id, TUE, chi(2027, 1, 5, 19))
+    assert await a.queue_daily_reminders(chi(2027, 1, 5, 20)) == 0
+    assert await a.queue_daily_reminders(chi(2027, 1, 5, 0, 0)) == 0  # Monday's deadline passed: no stale reminder
 
 
 async def test_registration_reminder_rules(repos, setup_svc):
@@ -109,17 +110,17 @@ async def test_sunday_return_date_replaces_registration_reminder(repos, setup_sv
 async def test_three_consecutive_misses_escalate_to_lost(repos, setup_svc):
     e = await join(setup_svc)
     a = acc(repos, setup_svc)
-    assert await a.evaluate_strikes(chi(2027, 1, 5, 11, 59)) == []
-    out = await a.evaluate_strikes(chi(2027, 1, 5, 12))
+    assert await a.evaluate_strikes(chi(2027, 1, 4, 23, 59)) == []
+    out = await a.evaluate_strikes(chi(2027, 1, 5, 0))
     assert len(out) == 1 and "stage 1" in out[0]
     s1 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{MON}:1")
     assert s1.kind == "dm" and approved.STRIKE_1_PRIVATE in s1.payload["content"]
-    assert await a.evaluate_strikes(chi(2027, 1, 5, 13)) == []  # never twice
-    await a.evaluate_strikes(chi(2027, 1, 6, 12))
+    assert await a.evaluate_strikes(chi(2027, 1, 5, 1)) == []  # never twice
+    await a.evaluate_strikes(chi(2027, 1, 6, 0))
     s2 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{TUE}:2")
     assert s2.kind == "post" and s2.payload["channel_key"] == "daily_status"
     assert s2.payload["mention_user_id"] == USER and "Next required check-in" in s2.payload["content"]
-    await a.evaluate_strikes(chi(2027, 1, 7, 12))
+    await a.evaluate_strikes(chi(2027, 1, 7, 0))
     s3 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{WED}:3")
     assert "CHALLENGE LOST" in s3.payload["content"]
     assert (await repos.enrollments.get(e.id)).status == EnrollmentStatus.LOST
@@ -167,10 +168,10 @@ async def test_dry_run_skips_board_and_leaderboard_posts(repos, setup_svc):
     assert not await dry.queue_board(chi(2027, 1, 5, 0, 1), "America/Chicago")
     assert not await dry.queue_leaderboard(chi(2027, 1, 11, 13), 5)
     live = acc(repos, setup_svc)
-    assert await live.queue_board(chi(2027, 1, 5, 0, 1), "America/Chicago")
+    assert await live.queue_board(chi(2027, 1, 4, 0, 1), "America/Chicago")  # Monday midnight: Monday's board
     assert await pending_keys(repos, "board:") == [f"board:{GUILD}:{MON}"]
-    assert not await live.queue_leaderboard(chi(2027, 1, 11, 12, 4), 5)  # Monday noon + 5 min not reached
-    assert await live.queue_leaderboard(chi(2027, 1, 11, 12, 5), 5)
+    assert not await live.queue_leaderboard(chi(2027, 1, 11, 0, 4), 5)  # Sunday 11:59 PM cutoff + 5 min not reached
+    assert await live.queue_leaderboard(chi(2027, 1, 11, 0, 5), 5)
     assert await pending_keys(repos, "leaderboard:") == [f"leaderboard:{GUILD}:{W1}"]
 
 
@@ -182,7 +183,7 @@ async def test_board_categories(repos, setup_svc):
     await join(setup_svc, OTHER)
     a = acc(repos, setup_svc)
     await report(repos, e1.id, MON, chi(2027, 1, 4, 20))
-    rows = {r.user_id: r.status for r in await a.board_rows(MON, chi(2027, 1, 5, 10))}
+    rows = {r.user_id: r.status for r in await a.board_rows(MON, chi(2027, 1, 4, 22))}
     assert rows == {USER: BoardStatus.CHECKED_IN, OTHER: BoardStatus.PENDING}
     rows = {r.user_id: r.status for r in await a.board_rows(MON, chi(2027, 1, 5, 12))}
     assert rows[OTHER] == BoardStatus.OVERDUE
@@ -207,9 +208,9 @@ def test_rank_ties_share_rank_and_lost_section():
 async def test_finalize_snapshot_and_late_changes(repos, setup_svc):
     e = await join(setup_svc)
     a = acc(repos, setup_svc)
-    assert await a.finalize_due(chi(2027, 1, 11, 11)) == 0
-    assert await a.finalize_due(chi(2027, 1, 11, 12)) == 1
-    assert await a.finalize_due(chi(2027, 1, 11, 13)) == 0  # frozen once
+    assert await a.finalize_due(chi(2027, 1, 10, 23, 59)) == 0
+    assert await a.finalize_due(chi(2027, 1, 11, 0)) == 1
+    assert await a.finalize_due(chi(2027, 1, 11, 1)) == 0  # frozen once
     goal = (await repos.enrollments.goals(e.id))[0]
     from momentum_fleet.domain.checkin import Entry, EntryStatus
     await repos.checkins.publish(enrollment_id=e.id, local_date=MON, required=True, submitted_at=chi(2027, 1, 11, 14),
@@ -300,8 +301,8 @@ async def test_end_pauses_on_return_date(repos, setup_svc):
 async def test_outage_holds_deadlines_until_reconciled(repos, setup_svc):
     e = await join(setup_svc)
     a = acc(repos, setup_svc)
-    oid = await repos.outages.record(chi(2027, 1, 5, 11), chi(2027, 1, 5, 13))  # Mon's deadline inside
-    assert await a.evaluate_strikes(chi(2027, 1, 5, 14)) == []
+    oid = await repos.outages.record(chi(2027, 1, 4, 23), chi(2027, 1, 5, 1))  # Mon's deadline inside
+    assert await a.evaluate_strikes(chi(2027, 1, 5, 2)) == []
     assert await a.outage_dates(oid) == {e.id: [MON]}
     assert await a.reconcile(oid, "grace", 7, chi(2027, 1, 5, 15)) == 1
     assert MON in await repos.exempt.dates(e.id)
@@ -313,8 +314,8 @@ async def test_outage_holds_deadlines_until_reconciled(repos, setup_svc):
 async def test_outage_normal_rules_escalate_after_review(repos, setup_svc):
     await join(setup_svc)
     a = acc(repos, setup_svc)
-    oid = await repos.outages.record(chi(2027, 1, 5, 11), chi(2027, 1, 5, 13))
-    assert await a.evaluate_strikes(chi(2027, 1, 5, 14)) == []
+    oid = await repos.outages.record(chi(2027, 1, 4, 23), chi(2027, 1, 5, 1))
+    assert await a.evaluate_strikes(chi(2027, 1, 5, 2)) == []
     await a.reconcile(oid, "normal", 7, chi(2027, 1, 5, 15))
     out = await a.evaluate_strikes(chi(2027, 1, 5, 16))
     assert len(out) == 1 and "stage 1" in out[0]
@@ -344,3 +345,20 @@ def test_backup_creates_verifies_and_rotates(tmp_path):
     restored = sqlite3.connect(names[-1])
     assert restored.execute("SELECT version FROM schema_version").fetchone() == (2,)
     restored.close()
+
+
+async def test_reminder_warns_publicly_next_only_after_one_miss(repos, setup_svc):
+    from momentum_fleet.texts import messages
+    e = await join(setup_svc)
+    other = await join(setup_svc, OTHER)
+    a = acc(repos, setup_svc)
+    await a.queue_daily_reminders(chi(2027, 1, 4, 20))           # Monday: nothing missed yet
+    mon = (await repos.outbox.get(f"remind:{GUILD}:{USER}:{W1}:{MON}")).payload["content"]
+    assert messages.REMINDER_PUBLIC_NEXT not in mon
+    await report(repos, other.id, MON, chi(2027, 1, 5, 9), on_time=False)  # OTHER reports Monday late
+    await a.queue_daily_reminders(chi(2027, 1, 5, 20))           # Tuesday 8 PM
+    tue = (await repos.outbox.get(f"remind:{GUILD}:{USER}:{W1}:{TUE}")).payload["content"]
+    assert tue.endswith(messages.REMINDER_PUBLIC_NEXT) and "daily-check-in-status" in tue
+    other_tue = (await repos.outbox.get(f"remind:{GUILD}:{OTHER}:{W1}:{TUE}")).payload["content"]
+    assert messages.REMINDER_PUBLIC_NEXT not in other_tue
+    assert e.id != other.id

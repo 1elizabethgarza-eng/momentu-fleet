@@ -105,12 +105,12 @@ async def report(bot, eid, d, at, on_time=True):
 
 async def test_reminder_dm_and_cancel_when_reported(live):
     eid = await enroll_via_ui(live)
-    await tick_at(live, chi(2027, 1, 5, 9))
+    await tick_at(live, chi(2027, 1, 4, 20))
     assert len(dms(live)) == 1 and "THE CLOCK IS TICKING" in dms(live)[0]
     assert ids(live.fake_users[USER].dms[0].view) == [f"mf:ci:open:{eid}:2027-01-04"]
     # Tuesday's reminder is queued, then the member reports before it goes out
-    await live.accountability.queue_daily_reminders(chi(2027, 1, 6, 9))
-    await report(live, eid, W1.monday.replace(day=5), chi(2027, 1, 6, 8))
+    await live.accountability.queue_daily_reminders(chi(2027, 1, 5, 20))
+    await report(live, eid, W1.monday.replace(day=5), chi(2027, 1, 5, 19))
     key = f"remind:{GUILD}:{USER}:{W1}:2027-01-05"
     await live.worker.deliver(key)
     assert (await live.repos.outbox.get(key)).status == "cancelled" and len(dms(live)) == 1
@@ -118,25 +118,25 @@ async def test_reminder_dm_and_cancel_when_reported(live):
 
 async def test_live_strikes_dm_then_targeted_public_warning_then_lost(live):
     await enroll_via_ui(live)
-    await tick_at(live, chi(2027, 1, 5, 12))
+    await tick_at(live, chi(2027, 1, 5, 0))
     assert any("Remember why you started" in t for t in dms(live))
-    await tick_at(live, chi(2027, 1, 6, 12))
+    await tick_at(live, chi(2027, 1, 6, 0))
     warn = [m for m in posts(live, STATUS_CH) if m.content and "at risk" in m.content]
     assert len(warn) == 1 and f"<@{USER}>" in warn[0].content
     am = warn[0].allowed_mentions
     assert not am.everyone and not am.roles and [u.id for u in am.users] == [USER]
-    await tick_at(live, chi(2027, 1, 7, 12))
+    await tick_at(live, chi(2027, 1, 7, 0))
     assert sum(1 for m in posts(live, STATUS_CH) if m.content and "CHALLENGE LOST" in m.content) == 1
-    await tick_at(live, chi(2027, 1, 7, 12, 1))
+    await tick_at(live, chi(2027, 1, 7, 0, 1))
     assert sum(1 for m in posts(live, STATUS_CH) if m.content and "CHALLENGE LOST" in m.content) == 1
 
 
 async def test_dry_run_posts_nothing_public_and_sends_no_strike_dms(dry):
     eid = await enroll_via_ui(dry)
-    for day in (5, 6, 7):
-        await tick_at(dry, chi(2027, 1, day, 9))
-        await tick_at(dry, chi(2027, 1, day, 12))
-    await tick_at(dry, chi(2027, 1, 11, 13))
+    for day in (4, 5, 6):
+        await tick_at(dry, chi(2027, 1, day, 20))
+        await tick_at(dry, chi(2027, 1, day + 1, 0))
+    await tick_at(dry, chi(2027, 1, 11, 1))
     assert posts(dry, STATUS_CH) == [] and posts(dry, BOARD_CH) == []
     assert all("THE CLOCK IS TICKING" in t for t in dms(dry)) and len(dms(dry)) == 3  # reminders only
     assert (await dry.repos.enrollments.get(eid)).status.value == "enrolled"
@@ -148,15 +148,15 @@ async def test_dry_run_posts_nothing_public_and_sends_no_strike_dms(dry):
 
 async def test_board_posted_then_debounced_edit(live):
     eid = await enroll_via_ui(live)
-    await tick_at(live, chi(2027, 1, 5, 0, 5))
+    await tick_at(live, chi(2027, 1, 4, 0, 5))
     boards = [m for m in posts(live, STATUS_CH) if m.content and "DAILY CHECK-IN STATUS" in m.content]
-    assert len(boards) == 1 and "⏳ Pending (1)" in boards[0].content
-    await report(live, eid, W1.monday, chi(2027, 1, 5, 0, 5, 10))
-    await tick_at(live, chi(2027, 1, 5, 0, 5, 20))
+    assert len(boards) == 1 and "Mon, Jan 4" in boards[0].content and "⏳ Pending (1)" in boards[0].content
+    await report(live, eid, W1.monday, chi(2027, 1, 4, 0, 5, 10))
+    await tick_at(live, chi(2027, 1, 4, 0, 5, 20))
     assert boards[0].edits == []                         # changed, but inside the 30-second debounce
-    await tick_at(live, chi(2027, 1, 5, 0, 6))
+    await tick_at(live, chi(2027, 1, 4, 0, 6))
     assert len(boards[0].edits) == 1 and "✅ Checked in (1)" in boards[0].content
-    await tick_at(live, chi(2027, 1, 5, 0, 8))
+    await tick_at(live, chi(2027, 1, 4, 0, 8))
     assert len(boards[0].edits) == 1                     # unchanged: no edit
     assert len([m for m in posts(live, STATUS_CH) if m.content and "DAILY CHECK-IN STATUS" in m.content]) == 1
 
@@ -165,20 +165,20 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
     eid = await enroll_via_ui(live)
     for d in range(4, 9):
         await report(live, eid, W1.monday.replace(day=d), chi(2027, 1, d, 20))
-    await tick_at(live, chi(2027, 1, 11, 12, 4))
+    await tick_at(live, chi(2027, 1, 11, 0, 4))
     assert posts(live, BOARD_CH) == []
-    await tick_at(live, chi(2027, 1, 11, 12, 5))
+    await tick_at(live, chi(2027, 1, 11, 0, 5))
     lb = posts(live, BOARD_CH)
     assert len(lb) == 1 and "WEEKLY LEADERBOARD — 2027-W01" in lb[0].content and f"<@{USER}>" in lb[0].content
-    await tick_at(live, chi(2027, 1, 11, 12, 10))
+    await tick_at(live, chi(2027, 1, 11, 0, 10))
     assert lb[0].edits == []  # only the timestamp would change: no edit
     goal = (await live.repos.enrollments.goals(eid))[0]
     from momentum_fleet.domain.checkin import Entry, EntryStatus
     await live.repos.checkins.publish(enrollment_id=eid, local_date=W1.monday, required=True,
-                                      submitted_at=chi(2027, 1, 11, 13), on_time=True,
+                                      submitted_at=chi(2027, 1, 11, 1), on_time=False,
                                       entries=[Entry(goal.lineage_key, W1.monday, EntryStatus.DONE)],
                                       goal_ids={goal.lineage_key: goal.goal_id})
-    await tick_at(live, chi(2027, 1, 11, 13, 1))
+    await tick_at(live, chi(2027, 1, 11, 1, 1))
     assert len(lb[0].edits) == 1 and "Updated" in lb[0].content and "late update" in lb[0].content
     assert len(posts(live, BOARD_CH)) == 1
 
@@ -259,3 +259,14 @@ async def test_startup_records_outage(tmp_path):
         assert len(await b.repos.outages.unreviewed()) == 1
     finally:
         await b.db.close()
+
+
+async def test_strict_mode_monday_reminder_dm_delivered(live):
+    eid = await enroll_via_ui(live)
+    e = await live.repos.enrollments.get(eid)
+    await live.repos.enrollments.replace_goals(eid, await live.repos.enrollments.goals(eid), e.version, SUN_9AM,
+                                               strict=True)
+    await tick_at(live, chi(2027, 1, 4, 9))
+    assert any("STRICT MODE IS ON" in t for t in dms(live))
+    await tick_at(live, chi(2027, 1, 4, 9, 5))
+    assert sum("STRICT MODE IS ON" in t for t in dms(live)) == 1

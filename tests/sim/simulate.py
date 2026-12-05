@@ -254,12 +254,12 @@ class Sim:
         if p.behaviour == "ghost_week1" and w == 0:
             return local_instant(d, dtime(20), tz) if d.weekday() == 0 else None
         if p.behaviour == "morning":
-            return local_instant(nxt, dtime(self.rng.randint(6, 11)), tz)
+            return local_instant(d, dtime(self.rng.randint(6, 11)), tz)
         if p.behaviour == "sometimes_late":
             if r < 0.1:
                 return None
-            if r < 0.4:
-                return local_instant(nxt, dtime(self.rng.randint(13, 22)), tz)
+            if r < 0.4:  # after the same-day 11:59 PM deadline
+                return local_instant(nxt, dtime(self.rng.randint(1, 10)), tz)
         return local_instant(d, dtime(self.rng.randint(18, 23)), tz)
 
     async def act(self, kind: str, p: Persona, arg) -> None:

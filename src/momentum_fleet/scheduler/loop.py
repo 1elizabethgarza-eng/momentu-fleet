@@ -37,9 +37,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 TICK_SECONDS = 60
 EDIT_DEBOUNCE = timedelta(seconds=30)
-BOARD_DAYS_KEPT_LIVE = 2      # yesterday's and the day before's boards keep updating for late check-ins
+BOARD_DAYS_KEPT_LIVE = 2      # besides today's, the 2 previous boards keep updating (late reports)
 LEADERBOARD_WEEKS_LIVE = 2
-BOARD_REFRESH = timedelta(minutes=5)  # boards also depend on the clock (pending -> overdue at each member's noon)
+BOARD_REFRESH = timedelta(minutes=5)  # boards also depend on the clock (pending -> overdue at each member's midnight)
 
 
 class Worker:
@@ -73,6 +73,7 @@ class Worker:
         await acc.end_pauses(now)
         await acc.queue_registration_reminders(now)
         await acc.queue_daily_reminders(now)
+        await acc.queue_strict_reminders(now)
         await acc.evaluate_strikes(now)
         await acc.finalize_due(now)
         if s is not None:
@@ -290,7 +291,7 @@ class Worker:
     async def sync_boards(self, board_tz: str) -> None:
         bot = self.bot
         today = local_date(bot.clock.now(), get_zone(board_tz))
-        for back in range(1, BOARD_DAYS_KEPT_LIVE + 1):
+        for back in range(0, BOARD_DAYS_KEPT_LIVE + 1):
             d = today - timedelta(days=back)
             if await self._changed("board", str(d), WeekId.of(d), BOARD_REFRESH):
                 parts = render_board(d, await bot.accountability.board_rows(d, bot.clock.now()), board_tz_label=board_tz)

@@ -13,7 +13,7 @@ Please confirm or change each default:
 - [ ] Equal-weight scoring; ties share a rank; display order within a tie: on-time rate, then user ID.
 - [ ] 50-goal cap.
 - [ ] Bot outage: held deadlines wait for admin review (`/admin reconcile`).
-- [ ] Leaderboard posted 5 minutes after the last member's Monday-noon cutoff; no provisional standings.
+- [ ] Leaderboard posted 5 minutes after the last member's Sunday 11:59 PM cutoff; no provisional standings.
 - [ ] No automated reminders after a member loses the week.
 - [ ] `❔` for unreported days on trackers.
 - [ ] Retention: drafts purged after 30 days; backups 7 daily + 4 weekly; deletion requests reviewed by an admin

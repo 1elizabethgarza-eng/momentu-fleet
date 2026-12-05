@@ -18,7 +18,8 @@ from ..domain import enrollment as enr
 from ..domain import pause as pause_rules
 from ..domain import strikes
 from ..domain.calendar import (
-    REMINDER_TIME,
+    REGISTRATION_REMINDER_TIME,
+    STRICT_REMINDER_TIME,
     WeekId,
     checkin_deadline,
     format_date,
@@ -108,24 +109,57 @@ class AccountabilityService:
     # ------------------------------------------------------------------ reminders
 
     async def queue_daily_reminders(self, now: datetime) -> int:
-        """09:00 local on D+1 for an unreported required date D, only before D's deadline."""
+        """8:00 PM local on D for an unreported required date D, only before D's deadline."""
         n = 0
         live = [e for e in await self.live_enrollments(now) if e.status == EnrollmentStatus.ENROLLED]
         weeks = await self.member_weeks(live)  # no automated reminders after a challenge is lost
         for e in live:
             mw = weeks[e.id]
+            state = strikes.evaluate(mw.required, mw.reports.keys(), lambda x, tz=mw.tz: checkin_deadline(x, tz), now,
+                                     held_days=mw.held)
             for d in mw.required:
                 at, deadline = reminder_instant(d, mw.tz), checkin_deadline(d, mw.tz)
                 if d in mw.reports or not at <= now < deadline:
                     continue
                 content = approved.CLOCK_IS_TICKING.format(member=f"<@{e.user_id}>") + "\n" + \
                     messages.REMINDER_DATE_LINE.format(date=format_date(d))
+                # One miss already in a row (normal mode): missing this date too brings the public stage-2 warning.
+                if not e.strict and not state.held and len(state.run) == 1 and state.run[-1] < d:
+                    content += messages.REMINDER_PUBLIC_NEXT
                 n += await self.r.outbox.enqueue(
                     dedupe_key=f"remind:{self.guild_id}:{e.user_id}:{e.week}:{d}", kind="dm", guild_id=self.guild_id,
                     payload={"user_id": e.user_id, "content": content,
                              "buttons": [["Check In Now", f"mf:ci:open:{e.id}:{d.isoformat()}"]],
                              "unless_reported": [e.id, d.isoformat()]},
                     due=at, now=now, not_after=deadline)
+        return n
+
+    async def queue_strict_reminders(self, now: datetime) -> int:
+        """Monday 09:00 local: one private reminder to members who chose Strict mode for this week.
+
+        Sent once (deduped) any time from 09:00 until Monday's check-in deadline, so a member who turns
+        Strict mode on later on Monday morning still gets it. Never after the challenge is lost.
+        """
+        n = 0
+        for e in await self.live_enrollments(now):
+            if not e.strict or e.status != EnrollmentStatus.ENROLLED:
+                continue
+            tz = get_zone(e.timezone)
+            monday = e.week.monday
+            at = local_instant(monday, STRICT_REMINDER_TIME, tz)
+            until = checkin_deadline(monday, tz)
+            if not at <= now < until:
+                continue
+            first = next((d for d in enr.required_days(e.week, e.active_days, e.first_allowed_date)), None)
+            due_line = (messages.STRICT_WEEK_FIRST_CHECKIN.format(date=format_date(first),
+                                                                  deadline=format_deadline(first, tz))
+                        if first else "")
+            n += await self.r.outbox.enqueue(
+                dedupe_key=f"strictremind:{self.guild_id}:{e.user_id}:{e.week}", kind="dm", guild_id=self.guild_id,
+                payload={"user_id": e.user_id,
+                         "content": messages.STRICT_WEEK_REMINDER.format(member=f"<@{e.user_id}>", week=e.week)
+                         + due_line},
+                due=at, now=now, not_after=until)
         return n
 
     async def queue_registration_reminders(self, now: datetime) -> int:
@@ -144,7 +178,7 @@ class AccountabilityService:
             week = WeekId.of(today + timedelta(days=1))
             week_prefs = await self.r.members.prefs_for(self.guild_id, m.user_id, week) or prefs
             tz = get_zone(week_prefs.timezone)
-            at, closes = local_instant(today, REMINDER_TIME, tz), registration_closes(week, tz)
+            at, closes = local_instant(today, REGISTRATION_REMINDER_TIME, tz), registration_closes(week, tz)
             if not at <= now < closes:
                 continue
             if await self.r.enrollments.for_member_week(self.guild_id, m.user_id, week):
@@ -188,7 +222,7 @@ class AccountabilityService:
             state = strikes.evaluate(mw.required, mw.reports.keys(), lambda d, tz=mw.tz: checkin_deadline(d, tz), now,
                                      held_days=mw.held)
             lost = e.status == EnrollmentStatus.LOST or e.id in dry_lost
-            for action in strikes.due_actions(state, lost):
+            for action in strikes.due_actions(state, lost, e.strict):
                 if not await self.r.strikes.record(e.id, action.day, action.stage, self.dry_run, now):
                     continue
                 line = f"stage {action.stage} · <@{e.user_id}> · {e.week} · {format_date(action.day)}"
@@ -224,14 +258,15 @@ class AccountabilityService:
             current = await self.r.enrollments.get(e.id)
             if current and current.status == EnrollmentStatus.ENROLLED:
                 await self.r.enrollments.set_status(e.id, EnrollmentStatus.LOST, current.version, now)
+            lost_text = messages.STRICT_CHALLENGE_LOST if e.strict else approved.CHALLENGE_LOST
             await self.r.outbox.enqueue(dedupe_key=key, kind="post", guild_id=self.guild_id, now=now, due=now, payload={
-                "channel_key": "daily_status", "content": approved.CHALLENGE_LOST.format(member=mention),
+                "channel_key": "daily_status", "content": lost_text.format(member=mention),
                 "mention_user_id": e.user_id})
 
     # ------------------------------------------------------------------ finalization and leaderboard
 
     async def finalize_due(self, now: datetime) -> int:
-        """Freeze each member's cutoff snapshot at Monday noon local after their week."""
+        """Freeze each member's cutoff snapshot at Monday 00:00 local after their week."""
         n = 0
         due = [e for e in await self.live_enrollments(now) if now >= week_finalize_instant(e.week, get_zone(e.timezone))]
         done = await self.r.snapshots.having([e.id for e in due], "cutoff")
@@ -252,7 +287,7 @@ class AccountabilityService:
         att = attendance(enr.required_days(e.week, e.active_days, e.first_allowed_date), mw.reports,
                          exempt_days=mw.exempt)
         return LeaderRow(e.user_id, score.progress or Fraction(0), score.completed, score.total, att.constancy,
-                         att.punctuality)
+                         att.punctuality, strict=e.strict)
 
     async def leaderboard_due_at(self, week: WeekId, delay_min: int) -> datetime | None:
         es = await self.r.enrollments.for_week(self.guild_id, week, STATUS_LIVE)
@@ -302,22 +337,22 @@ class AccountabilityService:
             if e.status == EnrollmentStatus.LOST or e.id in dry_lost:
                 rows.append(BoardRow(e.user_id, BoardStatus.LOST))
             elif d in mw.reports:
-                rows.append(BoardRow(e.user_id, BoardStatus.CHECKED_IN, mw.reports[d]))
+                rows.append(BoardRow(e.user_id, BoardStatus.CHECKED_IN, mw.reports[d], strict=e.strict))
             elif d not in mw.required:
-                rows.append(BoardRow(e.user_id, BoardStatus.REST))
+                rows.append(BoardRow(e.user_id, BoardStatus.REST, strict=e.strict))
             elif local_date(now, tz) < d:
-                rows.append(BoardRow(e.user_id, BoardStatus.UPCOMING))
+                rows.append(BoardRow(e.user_id, BoardStatus.UPCOMING, strict=e.strict))
             elif now < checkin_deadline(d, tz):
-                rows.append(BoardRow(e.user_id, BoardStatus.PENDING))
+                rows.append(BoardRow(e.user_id, BoardStatus.PENDING, strict=e.strict))
             else:
-                rows.append(BoardRow(e.user_id, BoardStatus.OVERDUE))
+                rows.append(BoardRow(e.user_id, BoardStatus.OVERDUE, strict=e.strict))
         return rows
 
     async def queue_board(self, now: datetime, board_tz: str) -> bool:
-        """At each board-timezone midnight, open the board for 'yesterday' (the reference check-in date)."""
+        """At each board-timezone midnight, open the board for 'today' (check-ins are due the same day)."""
         if self.dry_run:
             return False
-        d = local_date(now, get_zone(board_tz)) - timedelta(days=1)
+        d = local_date(now, get_zone(board_tz))
         return await self.r.outbox.enqueue(dedupe_key=f"board:{self.guild_id}:{d}", kind="board_create",
                                            guild_id=self.guild_id, payload={"date": d.isoformat()}, due=now, now=now,
                                            not_after=now + timedelta(days=1))

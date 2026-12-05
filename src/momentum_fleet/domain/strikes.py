@@ -7,6 +7,8 @@
   (they neither count nor reset the run). A valid submitted required date — even late — breaks it.
 * Runs never carry across weeks (callers pass one week's dates).
 * Reaching 3 marks the challenge lost irrevocably for that week (persisted by the caller).
+* Strict mode (opted into per week): the threshold is 1, so the first missed required check-in
+  goes straight to stage 3 with no private or public warning first.
 * A run that includes an outage-held date does not escalate until an admin reviews it.
 """
 
@@ -17,6 +19,11 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 LOSS_THRESHOLD = 3
+STRICT_LOSS_THRESHOLD = 1
+
+
+def loss_threshold(strict: bool) -> int:
+    return STRICT_LOSS_THRESHOLD if strict else LOSS_THRESHOLD
 
 
 @dataclass(frozen=True)
@@ -68,15 +75,16 @@ class StrikeAction:
     day: date         # the date whose deadline produced this stage
 
 
-def due_actions(state: StrikeState, already_lost: bool) -> list[StrikeAction]:
+def due_actions(state: StrikeState, already_lost: bool, strict: bool = False) -> list[StrikeAction]:
     """Notices implied by the current run. Callers skip any whose dedupe key was already recorded.
 
     Only the stage reached by the newest date is returned: when catching up after a restart we do
-    not send a burst of stale lower-stage warnings.
+    not send a burst of stale lower-stage warnings. In strict mode any run is a loss (stage 3).
     """
     if already_lost or state.held or not state.run:
         return []
-    return [StrikeAction(state.stage, state.run[-1])]
+    stage = LOSS_THRESHOLD if len(state.run) >= loss_threshold(strict) else state.stage
+    return [StrikeAction(stage, state.run[-1])]
 
 
 def next_required_after(day: date, required_days: Iterable[date], exempt_days: Iterable[date] = ()) -> date | None:

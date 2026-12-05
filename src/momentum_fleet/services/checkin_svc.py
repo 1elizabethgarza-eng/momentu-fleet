@@ -7,7 +7,7 @@ needs its own distinct photo attachment from the member's own post in their pers
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -145,17 +145,14 @@ def reportable_dates(e: Enrollment, now: datetime) -> list[date]:
 
 
 def default_date(e: Enrollment, reported: set[date], now: datetime) -> date | None:
-    """Outstanding yesterday (still before its deadline) first, otherwise today, otherwise the week's last open date."""
-    tz = get_zone(e.timezone)
+    """Today when it can be reported, otherwise the week's last open date.
+
+    Check-ins are due the same day, so yesterday is always past its deadline by now.
+    """
     options = reportable_dates(e, now)
     if not options:
         return None
-    today = local_date(now, tz)
-    yesterday = today - timedelta(days=1)
-    required = set(enr.required_days(e.week, e.active_days, e.first_allowed_date))
-    outstanding = yesterday in required and yesterday not in reported
-    if yesterday in options and outstanding and now < checkin_deadline(yesterday, tz):
-        return yesterday
+    today = local_date(now, get_zone(e.timezone))
     return today if today in options else options[-1]
 
 

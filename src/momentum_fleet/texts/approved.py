@@ -14,12 +14,13 @@ REFLECTION_BODY = (
 )
 REFLECTION_FOOTER = f"{REFLECTION_TITLE}\n{REFLECTION_BODY}"
 
-# §8.1 — private 09:00 reminder (DM). {member} = display name or a safe mention.
+# §8.1 — private 8:00 PM same-day reminder (DM); deadline 11:59 PM (owner change 2026-12-04).
+# {member} = display name or a safe mention.
 CLOCK_IS_TICKING = (
     "⏳ **THE CLOCK IS TICKING, {member}!**\n\n"
-    "Your check-in is due by **11:59 AM today.**\n\n"
+    "Your check-in is due by **11:59 PM tonight.**\n\n"
     "You made a commitment to yourself. Don't let the deadline pass without showing up.\n\n"
-    "Even if yesterday wasn't perfect, check in. You've still got time! 💪"
+    "Even if today wasn't perfect, check in. You've still got time! 💪"
 )
 
 # §8.2 — third consecutive unreported required date (public, daily-check-in-status).

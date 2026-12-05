@@ -12,6 +12,7 @@ from ..domain.calendar import WeekId, format_local
 from ..domain.scoring import format_percent
 from ..domain.themes import Theme
 from ..texts.approved import CHALLENGE_NOT_COMPLETED
+from ..texts.messages import STRICT_BADGE
 from .layout import CONTENT_MAX, mention, split_text
 
 
@@ -23,6 +24,7 @@ class LeaderRow:
     total: int
     constancy: Fraction | None
     punctuality: Fraction | None
+    strict: bool = False       # finished the week in Strict mode
 
 
 @dataclass(frozen=True)
@@ -57,7 +59,9 @@ def render_leaderboard(
     medals = {1: "🥇", 2: "🥈", 3: "🥉"}
     for r in ranked:
         row = r.row
-        lines.append(f"{medals.get(r.rank, f'#{r.rank}')} {mention(row.user_id)} · **{format_percent(row.progress, 1)}** · "
+        badge = f" {STRICT_BADGE}" if row.strict else ""
+        place = medals.get(r.rank, f"#{r.rank}")
+        lines.append(f"{place} {mention(row.user_id)}{badge} · **{format_percent(row.progress, 1)}** · "
                      f"goals {row.completed}/{row.total} · check-ins {_pct(row.constancy)} · "
                      f"on time {_pct(row.punctuality)}")
     if not ranked:
@@ -73,6 +77,9 @@ def render_leaderboard(
         punctual = [r for r in eligible if r.punctuality == 100]
         if punctual:
             lines.append("⏰ Always on time: " + " ".join(mention(r.user_id) for r in punctual))
+        strict = [r for r in eligible if r.strict]
+        if strict:
+            lines.append(f"{STRICT_BADGE} Completed Strict mode: " + " ".join(mention(r.user_id) for r in strict))
     if withdrawn:
         lines.append(f"_{withdrawn} member(s) withdrew this week with an approved pause (not ranked)._")
     if lost_ids:

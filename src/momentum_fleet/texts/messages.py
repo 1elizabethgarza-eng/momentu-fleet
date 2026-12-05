@@ -10,6 +10,30 @@ STRIKE_2_WEEK_ENDING = (
     "but you can still report those days late. Even on hard days, showing up is a victory."
 )
 
+# Strict mode loss (one missed required check-in). Same closing as the approved CHALLENGE_LOST text.
+STRICT_CHALLENGE_LOST = (
+    "🚩 **CHALLENGE LOST** ⚔️ Strict mode\n\n"
+    "Sorry, {member}. You chose Strict mode this week and missed a required check-in, so you have lost this "
+    "week's Momentum Fleet Challenge.\n\n"
+    "However, you can still keep updating your goals and finish what you committed to this week.\n\n"
+    "**You may have lost the challenge, but you can still finish what you started. Don't give up on yourself.**"
+)
+
+# Strict mode (weekly setup review).
+STRICT_BADGE = "⚔️"
+STRICT_REVIEW_ON = (
+    "⚔️ **Strict mode: ON.** If a required check-in isn't in by 11:59 PM, you lose this week's challenge "
+    "right away, with no warnings first."
+)
+STRICT_WEEK_REMINDER = (
+    "⚔️ **STRICT MODE IS ON, {member}.**\n\n"
+    "You chose Strict mode for **{week}**: if a required check-in isn't in by **11:59 PM**, your local time, "
+    "you lose this week's challenge right away, with no warnings first.\n\n"
+    "You've got this. Show up every day. 💪"
+)
+STRICT_WEEK_FIRST_CHECKIN = "\n\nFirst required check-in: **{date}**, due by **{deadline}**."
+STRICT_REVIEW_OFF = "⚔️ Strict mode: off. Want a tougher week? Turn it on: one missed check-in ends the challenge."
+
 PAUSE_WELCOME_BACK = (
     "👋 **Welcome back, {name}!**\n\n"
     "Your pause has ended. We're glad you're here.\n"
@@ -30,6 +54,12 @@ REGISTRATION_REMINDER = (
     "Set your goals and join whenever you're ready. Joining is your choice each week."
 )
 REMINDER_DATE_LINE = "Check-in date: **{date}**"
+# Added to the daily reminder when the member already has one missed check-in in a row (normal mode only).
+REMINDER_PUBLIC_NEXT = (
+    "\n\n⚠️ **Heads up:** you missed your last check-in. If this one is missed too, a warning will be posted "
+    "publicly in **daily-check-in-status**. It's a reminder that you didn't keep the promise you made to "
+    "yourself. You can still keep it tonight. 💪"
+)
 STRIKE_1_DETAILS = "Missed check-in: **{date}** (deadline was {deadline}, your local time)."
 STRIKE_2_NEXT_DEADLINE = "Next required check-in: **{date}**, due by **{deadline}** (their local time)."
 

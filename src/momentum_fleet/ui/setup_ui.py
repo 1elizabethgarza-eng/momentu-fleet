@@ -12,6 +12,7 @@ from ..render.layout import clamp_page
 from ..render.setup_summary import SETUP_PAGE_SIZE, render_setup
 from ..services.enrollment_svc import SetupContext, SetupDraft, SetupError, tracker_key
 from ..services.goal_form import SPEC_LABELS, TYPE_HELP, GoalForm, form_of, parse_form
+from ..texts import messages
 from . import components as c
 from .router import UserFacingError, route
 
@@ -86,6 +87,8 @@ async def show_enrolled(bot: MomentumBot, interaction: discord.Interaction, ctx:
     goals = await bot.repos.enrollments.goals(e.id)
     text, _ = render_setup(week=ctx.week, theme=ctx.theme, tz=get_zone(e.timezone), goals=goals, groups=[],
                            active_days=e.active_days, enrolled=True)
+    if e.strict:
+        text += "\n\n" + messages.STRICT_REVIEW_ON
     v = c.view()
     ref = await bot.repos.messages.get(e.guild_id, "tracker", str(e.id))
     if ref:
@@ -350,8 +353,9 @@ async def review(bot, interaction, args) -> None:
     tz = get_zone(ctx.timezone)
     lines = [f"**Review · {ctx.week}**", f"{len(draft.goals)} goals · check-in days: {format_days(draft.active_days)}",
              f"Mode: {ctx.mode.title()} · time zone {ctx.timezone}", "",
-             "Each active day, check in before **12:00 PM the next day** (your local time).",
-             "Goal days and check-in days are separate: you can still work on flexible goals on rest days."]
+             "Each active day, check in by **11:59 PM the same day** (your local time).",
+             "Goal days and check-in days are separate: you can still work on flexible goals on rest days.",
+             "", messages.STRICT_REVIEW_ON if draft.strict else messages.STRICT_REVIEW_OFF]
     v = c.view()
     if res.errors:
         lines += ["", "**Please fix:**", *[f"• {x}" for x in res.errors[:10]]]
@@ -368,8 +372,21 @@ async def review(bot, interaction, args) -> None:
         else:
             lines += ["", f"Registration opens {format_local(registration_opens(ctx.week, tz), tz)}. "
                           "Your draft is saved; come back then to confirm."]
+    if draft.strict:
+        c.button(v, "Turn off Strict mode", c.cid("su", "strict", "0"), emoji="⚔️")
+    else:
+        c.button(v, "Turn on Strict mode", c.cid("su", "strict", "1"), style=D, emoji="⚔️")
     c.button(v, "Back to goals", c.cid("su", "back"))
     await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
+
+
+@route("su", "strict")
+async def strict(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    if ctx.enrollment is not None and not ctx.can_edit:
+        raise UserFacingError("Your week is locked, so Strict mode can't be changed now.")
+    await bot.setup_svc.set_strict(ctx, await _draft(bot, ctx), args[0] == "1", bot.clock.now())
+    await review(bot, interaction, args)
 
 
 @route("su", "keep")

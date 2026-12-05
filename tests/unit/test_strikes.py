@@ -88,3 +88,21 @@ def test_next_required_after():
     assert next_required_after(D[1], MON_FRI) == D[2]
     assert next_required_after(D[4], MON_FRI) is None
     assert next_required_after(D[0], [D[0], D[3]]) == D[3]
+
+
+# ---------------------------------------------------------------- strict mode
+
+
+def test_strict_mode_first_miss_is_a_loss():
+    assert due_actions(evaluate(MON_FRI, [], deadline, at_deadline(0, -1)), False, strict=True) == []
+    s = evaluate(MON_FRI, [], deadline, at_deadline(0))
+    assert [(a.stage, a.day) for a in due_actions(s, False, strict=True)] == [(3, D[0])]
+    assert due_actions(s, False)[0].stage == 1  # normal mode: only a private warning
+
+
+def test_strict_mode_respects_late_rescue_holds_and_prior_loss():
+    s = evaluate(MON_FRI, [D[0]], deadline, at_deadline(0))      # reported in time
+    assert due_actions(s, False, strict=True) == []
+    held = evaluate(MON_FRI, [], deadline, at_deadline(0), held_days=[D[0]])
+    assert due_actions(held, False, strict=True) == []           # outage: wait for admin review
+    assert due_actions(evaluate(MON_FRI, [], deadline, at_deadline(1)), True, strict=True) == []
