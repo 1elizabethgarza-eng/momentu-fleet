@@ -82,7 +82,8 @@ def row(goal: GoalDef, ctx: TrackerContext) -> str:
     actual = goal_actual(goal, ctx.entries, ctx.week)
     count = f"{format_amount(actual)}/{format_amount(goal.target)}"
     label = f"{goal.emoji} {goal.display_title()}" if goal.emoji else goal.display_title()
-    return f"{squares}  {count} · {label}"
+    due = goal.due_text()
+    return f"{squares}  {count} · {label}" + (f" · {due}" if due else "")
 
 
 def goal_lines(goals: Sequence[GoalDef], ctx: TrackerContext) -> list[str]:

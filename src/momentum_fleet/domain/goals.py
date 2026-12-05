@@ -77,6 +77,12 @@ class GoalDef:
     def display_title(self, width: int = TITLE_DISPLAY) -> str:
         return truncate_display(self.title, width)
 
+    def due_text(self) -> str:
+        """'due Wed' / 'due Wed (strict)' for a one-time task with a due day, else ''."""
+        if self.type != GoalType.ONE_TIME or self.due_day is None:
+            return ""
+        return f"due {WEEKDAY_NAMES[self.due_day]}" + (" (strict)" if self.strict_due else "")
+
     def with_sort(self, sort: int) -> GoalDef:
         return replace(self, sort=sort)
 

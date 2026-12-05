@@ -147,3 +147,18 @@ def test_parse_days_rejects(bad):
     with pytest.raises(ValueError):
         parse_days(bad)
 
+
+
+def test_setup_card_labels_the_registration_deadline_clearly():
+    theme = load_library(ROOT / "themes.toml").themes[0]
+    text, _ = render_setup(week=WeekId(2027, 2), theme=theme, tz=CHI, goals=[], groups=[], active_days=WEEKDAYS)
+    assert "Registration closes: Mon, Jan 11 · 11:59 AM" in text and "Deadline:" not in text
+
+
+def test_one_time_due_day_shown_on_setup_card_and_tracker():
+    from momentum_fleet.render.setup_summary import target_text
+    laundry = one_time("k1", "Laundry", due_day=2)
+    assert target_text(laundry) == "once · due Wed"
+    assert target_text(one_time("k2", "Taxes", due_day=4, strict=True)) == "once · due Fri (strict)"
+    assert target_text(one_time("k3", "Call mom")) == "once"
+    assert laundry.due_text() == "due Wed" and habit("k4", "Gym", WEEKDAYS).due_text() == ""

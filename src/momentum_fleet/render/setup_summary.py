@@ -22,7 +22,8 @@ def target_text(g: GoalDef) -> str:
         return f"{format_amount(g.target)}x/week{extra}"
     if g.type == GoalType.NUMERIC:
         return f"{format_amount(g.target)} {g.unit}"
-    return "once"
+    due = g.due_text()
+    return f"once · {due}" if due else "once"
 
 
 def render_setup(
@@ -56,7 +57,8 @@ def render_setup(
     if len(goal_pages) > 1:
         lines.append(f"*Page {page + 1}/{len(goal_pages)} · {len(goals)} goals*")
     lines += ["", f"**Active check-in days:** {format_days(active_days) if active_days else '—'}"]
-    lines.append(f"Deadline: {format_local(registration_closes(week, tz) - timedelta(minutes=1), tz)} · your local time")
+    closes = format_local(registration_closes(week, tz) - timedelta(minutes=1), tz)
+    lines.append(f"Registration closes: {closes} · your local time")
     if notice:
         lines += ["", notice]
     return truncate("\n".join(lines), EMBED_DESCRIPTION_MAX), len(goal_pages)
