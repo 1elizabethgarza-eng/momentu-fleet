@@ -31,6 +31,7 @@ EDITABLE_SETTINGS = {
     "late_correction_weeks": int,
     "alert_channel_id": int,
     "reflection_prompts": on_off,
+    "buddies_enabled": on_off,  # accountability buddy pairing (Monday 1 PM) and buddy messages
 }
 
 

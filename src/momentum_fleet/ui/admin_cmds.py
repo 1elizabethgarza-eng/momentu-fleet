@@ -183,6 +183,8 @@ def register(bot: MomentumBot) -> None:
     register_accountability(bot, group, admin_check)
     register_community(bot, group, admin_check)
     register_correction(bot, group, admin_check)
+    from .buddy_ui import register_admin as register_buddies
+    register_buddies(bot, group, admin_check)
     bot.tree.add_command(group, guild=bot.guild_obj)
 
 

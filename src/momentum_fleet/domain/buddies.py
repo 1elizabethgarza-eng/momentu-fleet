@@ -1,0 +1,178 @@
+"""Accountability buddy rules (docs/ACCOUNTABILITY_BUDDY_PLAN.md). Pure functions, no I/O.
+
+* Pairing runs once per week at Monday 1:00 PM local of the LATEST enrolled member's time zone, one hour
+  after the last registration window closes, so last-minute sign-ups are included.
+* Random pairs; a group of three when the count is odd.
+* Strict members are paired with each other first. Two Strict members are never together more than two
+  weeks in a row; a Strict member without a valid Strict partner joins the normal pool.
+* Avoid last week's partner when possible; never pair two members an admin marked "don't pair again"
+  (unless there is no other way to give everyone a buddy).
+"""
+
+from __future__ import annotations
+
+import random
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
+
+from .calendar import WeekId, local_instant
+
+PAIRING_TIME = time(13, 0)          # one hour after registration closes (Monday 11:59 AM)
+HALFWAY_TIME = time(9, 0)           # Thursday halfway check
+NUDGE_TIME = time(9, 0)             # morning after a missed check-in
+THANKS_TIME = time(17, 0)           # Sunday thank-your-buddy
+MAX_GROUP = 3
+PAIRING_TRIES = 400
+
+Pair = frozenset[int]
+
+
+@dataclass(frozen=True)
+class Candidate:
+    user_id: int
+    strict: bool = False
+
+
+@dataclass(frozen=True)
+class History:
+    """Who was together in the previous two weeks (each a set of member-id pairs)."""
+
+    last_week: frozenset[Pair] = frozenset()
+    week_before: frozenset[Pair] = frozenset()
+
+    def streak(self, a: int, b: int) -> int:
+        """Consecutive most recent weeks a and b were together (0, 1 or 2)."""
+        p = frozenset((a, b))
+        if p not in self.last_week:
+            return 0
+        return 2 if p in self.week_before else 1
+
+
+@dataclass(frozen=True)
+class Grouping:
+    members: tuple[int, ...]
+    strict: bool = False
+
+
+def pairs_of(members: Sequence[int]) -> list[Pair]:
+    return [frozenset((a, b)) for i, a in enumerate(members) for b in members[i + 1:]]
+
+
+def pairing_instant(week: WeekId, zones: Iterable[ZoneInfo]) -> datetime | None:
+    """Monday 1:00 PM in the latest of the given zones (None when nobody is enrolled)."""
+    instants = [local_instant(week.monday, PAIRING_TIME, tz) for tz in zones]
+    return max(instants) if instants else None
+
+
+def halfway_instant(week: WeekId, tz: ZoneInfo) -> datetime:
+    return local_instant(week.monday + timedelta(days=3), HALFWAY_TIME, tz)
+
+
+def thanks_instant(week: WeekId, tz: ZoneInfo) -> datetime:
+    return local_instant(week.sunday, THANKS_TIME, tz)
+
+
+# ------------------------------------------------------------------ pairing
+
+
+STRICT_LEFT_OUT = 25   # per Strict member not in a Strict pair: worth more than repeating last week's partner
+
+
+def _cost(groups: Sequence[Sequence[int]], strict_groups: set[int], history: History, blocked: set[Pair],
+          strict_ids: Sequence[int] = ()) -> int:
+    in_strict = {u for gi in strict_groups for u in groups[gi]}
+    cost = STRICT_LEFT_OUT * sum(1 for u in strict_ids if u not in in_strict)
+    for gi, g in enumerate(groups):
+        for p in pairs_of(g):
+            a, b = tuple(p)
+            if p in blocked:
+                cost += 10_000
+            streak = history.streak(a, b)
+            if gi in strict_groups and streak >= 2:
+                cost += 1_000           # Strict: never a third week in a row
+            elif streak >= 1:
+                cost += 10 * streak     # avoid last week's partner when possible
+    return cost
+
+
+def _chunk(order: list[int]) -> list[list[int]]:
+    """Pairs, with the last odd member joining the final pair as a group of three."""
+    groups = [order[i:i + 2] for i in range(0, len(order) - len(order) % 2, 2)]
+    if len(order) % 2:
+        if groups:
+            groups[-1].append(order[-1])
+        else:
+            groups.append([order[-1]])
+    return groups
+
+
+def make_groups(candidates: Sequence[Candidate], history: History = History(),
+                blocked: Iterable[Pair] = (), seed: int = 0) -> list[Grouping]:
+    """Best of many random tries. Deterministic for a given seed (the scheduler uses the week)."""
+    blocked = set(blocked)
+    ids = sorted({c.user_id for c in candidates})
+    strict_ids = sorted({c.user_id for c in candidates if c.strict})
+    if len(ids) < 2:
+        return [Grouping(tuple(ids))] if ids else []
+    rng = random.Random(seed)
+    best: tuple[int, list[list[int]], set[int]] | None = None
+    for attempt in range(PAIRING_TRIES):
+        s = strict_ids[:]
+        rng.shuffle(s)
+        strict_groups = [s[i:i + 2] for i in range(0, len(s) - len(s) % 2, 2)]
+        # A Strict pair that would be a third week in a row (or blocked) is broken up into the normal pool.
+        kept = [g for g in strict_groups if history.streak(g[0], g[1]) < 2 and frozenset(g) not in blocked]
+        in_strict = {u for g in kept for u in g}
+        rest = [u for u in ids if u not in in_strict]
+        rng.shuffle(rest)
+        normal = _chunk(rest) if len(rest) >= 2 else []
+        groups = kept + normal
+        if len(rest) == 1:
+            if groups:   # one leftover: join a group (prefer a Strict pair only if the leftover is Strict)
+                target = next((g for g in groups if len(g) < MAX_GROUP and (rest[0] in strict_ids) == (g in kept)),
+                              groups[-1])
+                target.append(rest[0])
+            else:
+                groups = [rest]
+        strict_idx = {i for i, g in enumerate(groups) if all(u in strict_ids for u in g)}
+        cost = _cost(groups, strict_idx, history, blocked, strict_ids)
+        key = sorted(tuple(sorted(g)) for g in groups)
+        if best is None or cost < best[0] or (cost == best[0] and key < sorted(tuple(sorted(g)) for g in best[1])):
+            best = (cost, [list(g) for g in groups], strict_idx)
+        if cost == 0 and attempt >= 50:
+            break
+    assert best is not None
+    _, groups, strict_idx = best
+    out = [Grouping(tuple(sorted(g)), i in strict_idx) for i, g in enumerate(groups)]
+    return sorted(out, key=lambda g: g.members)
+
+
+# ------------------------------------------------------------------ mid-week changes
+
+
+@dataclass(frozen=True)
+class Placement:
+    """Where to put a member who lost their buddy mid-week: an existing group id, or None (finish solo)."""
+
+    group_id: int | None
+
+
+def place_alone(member_strict: bool, groups: dict[int, tuple[tuple[int, ...], bool]],
+                blocked: Iterable[Pair] = (), member: int = 0) -> Placement:
+    """Pick a group for a member left alone: a Strict group for a Strict member when possible, smallest first.
+
+    ``groups`` maps group id -> (active member ids, strict flag). Groups already at three are skipped.
+    """
+    blocked = set(blocked)
+    options = []
+    for gid, (members, strict) in groups.items():
+        if not members or len(members) >= MAX_GROUP or member in members:
+            continue
+        if any(frozenset((member, m)) in blocked for m in members):
+            continue
+        options.append((0 if strict == member_strict else 1, len(members), gid))
+    if not options:
+        return Placement(None)
+    return Placement(min(options)[2])

@@ -356,6 +356,7 @@ async def review(bot, interaction, args) -> None:
              "Each active day, check in by **11:59 PM the same day** (your local time).",
              "Goal days and check-in days are separate: you can still work on flexible goals on rest days.",
              "", messages.STRICT_REVIEW_ON if draft.strict else messages.STRICT_REVIEW_OFF]
+    lines += await _buddy_lines(bot, interaction.user.id)
     v = c.view()
     if res.errors:
         lines += ["", "**Please fix:**", *[f"• {x}" for x in res.errors[:10]]]
@@ -376,8 +377,22 @@ async def review(bot, interaction, args) -> None:
         c.button(v, "Turn off Strict mode", c.cid("su", "strict", "0"), emoji="⚔️")
     else:
         c.button(v, "Turn on Strict mode", c.cid("su", "strict", "1"), style=D, emoji="⚔️")
+    if await bot.buddy_svc.enabled():
+        c.button(v, "Big why", c.cid("bd", "why", "su"), emoji="💭")
     c.button(v, "Back to goals", c.cid("su", "back"))
     await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
+
+
+async def _buddy_lines(bot: MomentumBot, user_id: int) -> list[str]:
+    """Review-step lines about this week's buddy and the member's big why (when buddies are on)."""
+    from ..texts import buddies as btxt
+    if not await bot.buddy_svc.enabled():
+        return []
+    p = await bot.buddy_svc.profile(user_id)
+    lines = ["", btxt.REVIEW_WHY.format(why=p.big_why) if p.big_why else btxt.REVIEW_WHY_NONE]
+    if not p.opted_out:
+        lines.append(btxt.REVIEW_BUDDY_LINE)
+    return lines
 
 
 @route("su", "strict")

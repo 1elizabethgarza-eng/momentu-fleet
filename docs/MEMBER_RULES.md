@@ -13,7 +13,8 @@
    **⚔️ Strict mode** is optional and chosen each week at the end of your weekly setup: if a required check-in
    isn't in by 11:59 PM, that week's challenge ends right away, with no warnings first.
 5. **Be a teammate.** React and reply to encourage each other — never ridicule.
-6. **Taking a break?** Use the pause button. **Having a hard moment?** Try mindset-reset (private, nothing saved).
-7. **Your data:** `/mydata` lets you download it or ask for it to be removed.
+6. **Your accountability buddy 🤝** Every Monday around 1 PM you're paired with a buddy (sometimes a group of three) from this week's members. Their goals and big why show up in your channel (or your DMs: choose in `/buddy`). Cheer each other with one tap, any day. ⚔️ Strict members are paired together; one miss and you lose your buddy for the week. Don't want a buddy? Tap **Opt out**.
+7. **Taking a break?** Use the pause button. **Having a hard moment?** Try mindset-reset (private, nothing saved).
+8. **Your data:** `/mydata` lets you download it or ask for it to be removed.
 
 The same text is posted in read-rules with `/admin post-rules`.

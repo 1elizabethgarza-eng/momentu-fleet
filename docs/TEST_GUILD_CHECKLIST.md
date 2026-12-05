@@ -72,3 +72,16 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 ## Admin corrections
 - [ ] `/admin correct-report` on a **test account**: set a goal result, remove it, mark a late report on time, and excuse a date. Each shows a before/after preview, needs Confirm, refreshes the tracker and receipt, and DMs the member with the reason.
 - [ ] Excusing a date inside a lost run reinstates the week; excusing an unrelated date does not. The old CHALLENGE LOST post must be removed by hand if wanted.
+
+## Accountability buddies
+- [ ] `/admin post-rules`: rule 6 (Your accountability buddy 🤝) shows and the post stays under Discord's limit.
+- [ ] **Get Started** as a new member ends with "Where should buddy messages go?" (My channel / DM).
+- [ ] Setup Review shows the buddy line and a **Big why** button; the saved why shows on the review.
+- [ ] `/buddy`: opt out, opt back in, switch channel/DM, set and clear the big why.
+- [ ] With two members joined: `/admin pairs-run` pairs the week (or wait for Monday 1 PM); each gets the pairing message with goals, big why, cheer buttons, Opt out and Report.
+- [ ] Press a cheer: the buddy gets it; the same cheer again that day says "already sent". Pressing someone else's buttons says they belong to another member.
+- [ ] **Report** (a test account): only the alert channel sees it, with the three admin buttons.
+- [ ] `/admin pairs` lists the groups; `/admin pairs-swap` and `pairs-move` show a preview and change nothing until Confirm.
+- [ ] Choose DM with DMs closed from server members: messages land in the personal channel and `/admin pairs` shows ✉️⚠️.
+- [ ] Thursday 9 AM halfway check and Sunday 5 PM thank-you arrive once; a thanks note reaches the buddy.
+- [ ] `/admin setting buddies_enabled off` stops pairing the next Monday.

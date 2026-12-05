@@ -94,7 +94,16 @@ class PrivacyService:
                                        "WHERE guild_id = ? AND user_id = ?", (g, u)),
             "data_requests": await self._rows("SELECT status, created_at, decided_at FROM data_request "
                                               "WHERE guild_id = ? AND user_id = ?", (g, u)),
-            "not_stored": "Mindset Reset use, pause reasons, chat messages and photos are never stored by the bot.",
+            "buddy_settings": await self._rows("SELECT opted_out, delivery, big_why, updated_at FROM buddy_profile "
+                                               "WHERE guild_id = ? AND user_id = ?", (g, u)),
+            "buddy_weeks": await self._rows(
+                "SELECT bm.iso_week, bm.status, bm.reason, (SELECT group_concat(o.user_id) FROM buddy_member o "
+                "WHERE o.group_id = bm.group_id AND o.user_id != bm.user_id) AS buddies FROM buddy_member bm "
+                "WHERE bm.guild_id = ? AND bm.user_id = ? ORDER BY bm.iso_week", (g, u)),
+            "buddy_reports_made": await self._rows("SELECT iso_week, note, status, created_at FROM buddy_report "
+                                                   "WHERE guild_id = ? AND reporter_id = ?", (g, u)),
+            "not_stored": "Mindset Reset use, pause reasons, chat messages, photos and which cheers you sent are "
+                          "never stored by the bot.",
         }
 
     # ------------------------------------------------------------------ requests
@@ -151,6 +160,7 @@ class PrivacyService:
         await ex("DELETE FROM evidence WHERE guild_id = ? AND user_id = ?", (g, uid))
         await ex("DELETE FROM pause WHERE guild_id = ? AND user_id = ?", (g, uid))  # exception requests cascade
         await ex("DELETE FROM member_prefs_history WHERE guild_id = ? AND user_id = ?", (g, uid))
+        await self.r.buddies.forget(g, uid)
         await ex("UPDATE outbox SET status = 'cancelled', last_error = 'member data removed' "
                  "WHERE guild_id = ? AND status = 'pending' AND (dedupe_key LIKE ? OR payload_json LIKE ? "
                  "OR payload_json LIKE ?)", (g, f"%:{uid}:%", f'%"user_id": {uid},%', f'%"user_id": {uid}}}%'))

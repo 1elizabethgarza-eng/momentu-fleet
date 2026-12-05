@@ -41,6 +41,43 @@ async def send_dm(bot: MomentumBot, user_id: int, content: str, buttons: Sequenc
     return msg.id
 
 
+async def send_buddy(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = ()) -> int:
+    """Buddy messages go where the member chose: their personal channel (default) or DMs.
+
+    If DMs are closed, the message is posted in their personal channel instead (and /admin pairs shows it).
+    In the channel only the member is pinged; buttons check who presses them.
+    """
+    gid = bot.cfg.guild.guild_id
+    profile = await bot.repos.buddies.profile(gid, user_id)
+    if profile.delivery == "dm":
+        try:
+            mid = await send_dm(bot, user_id, content, buttons)
+            if profile.dm_blocked:
+                await bot.repos.buddies.update_profile(gid, user_id, bot.clock.now(), dm_blocked=False)
+            return mid
+        except discord.Forbidden:
+            await bot.repos.buddies.update_profile(gid, user_id, bot.clock.now(), dm_blocked=True)
+    channel = await bot.publisher.personal_channel(gid, user_id)
+    view = buttons_view(buttons)
+    kwargs = {"allowed_mentions": discord.AllowedMentions(everyone=False, roles=False,
+                                                          users=[discord.Object(id=user_id)])}
+    if view is not None:
+        kwargs["view"] = view
+    text = content if f"<@{user_id}>" in content else f"<@{user_id}>\n{content}"
+    msg = await channel.send(text, **kwargs)
+    return msg.id
+
+
+async def post_to_id(bot: MomentumBot, channel_id: int, content: str, buttons: Sequence[Sequence[str]] = ()) -> int:
+    channel = bot.get_channel(channel_id) or await bot.fetch_channel(channel_id)
+    view = buttons_view(buttons)
+    kwargs = {"allowed_mentions": NO_MENTIONS}
+    if view is not None:
+        kwargs["view"] = view
+    msg = await channel.send(content, **kwargs)
+    return msg.id
+
+
 async def channel_for(bot: MomentumBot, key: str):
     s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
     cid = s.channel(key) if s else 0

@@ -16,7 +16,7 @@ CHANNEL_KEYS = (
 SETTING_COLUMNS = (
     "announcement_weekday", "announcement_time", "announcement_timezone", "board_timezone",
     "leaderboard_delay_min", "max_goals", "late_correction_weeks", "reflection_prompts",
-    "alert_channel_id", "dry_run",
+    "alert_channel_id", "dry_run", "buddies_enabled",
 )
 
 
@@ -33,6 +33,7 @@ class GuildSettings:
     reflection_prompts: bool = False
     alert_channel_id: int = 0
     dry_run: bool = True
+    buddies_enabled: bool = True
     channels: dict[str, int] = field(default_factory=dict)
     admin_role_ids: set[int] = field(default_factory=set)
     admin_user_ids: set[int] = field(default_factory=set)
@@ -57,6 +58,7 @@ class GuildRepo:
             setattr(s, col, row[col])
         s.reflection_prompts = bool(row["reflection_prompts"])
         s.dry_run = bool(row["dry_run"])
+        s.buddies_enabled = bool(row["buddies_enabled"])
         for r in await self.db.fetchall("SELECT channel_key, channel_id FROM channel_map WHERE guild_id = ?", (guild_id,)):
             s.channels[r["channel_key"]] = r["channel_id"]
         for r in await self.db.fetchall("SELECT kind, discord_id FROM admins WHERE guild_id = ?", (guild_id,)):

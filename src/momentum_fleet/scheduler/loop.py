@@ -76,6 +76,7 @@ class Worker:
         await acc.queue_strict_reminders(now)
         await acc.evaluate_strikes(now)
         await acc.finalize_due(now)
+        await bot.buddy_svc.tick(now)
         if s is not None:
             await acc.queue_leaderboard(now, s.leaderboard_delay_min)
             await acc.queue_board(now, s.board_timezone)
@@ -148,7 +149,7 @@ class Worker:
         handlers = {
             "tracker_publish": self._tracker, "setup_panel": self._setup_panel, "dm": self._dm, "post": self._post,
             "pause_return": self._pause_return, "board_create": self._board_create,
-            "leaderboard_post": self._leaderboard_post,
+            "leaderboard_post": self._leaderboard_post, "buddy": self._buddy,
         }
         try:
             handler = handlers.get(item.kind)
@@ -186,6 +187,18 @@ class Worker:
             uid, week = payload["unless_enrolled"]
             if await repos.enrollments.for_member_week(self.bot.cfg.guild.guild_id, int(uid), WeekId.parse(week)):
                 raise notify.SkipDelivery("already enrolled")
+
+    async def _buddy(self, item: OutboxItem) -> int:
+        """Buddy message to the member's chosen place (personal channel by default, or DMs)."""
+        await self._check_conditions(item.payload)
+        if "require_buddy" in item.payload:
+            week, uid = item.payload["require_buddy"]
+            if not await self.bot.buddy_svc.enabled():
+                raise notify.SkipDelivery("buddies are turned off")
+            if not await self.bot.repos.buddies.buddies_of(self.bot.cfg.guild.guild_id, WeekId.parse(week), int(uid)):
+                raise notify.SkipDelivery("no longer in a buddy group")
+        return await notify.send_buddy(self.bot, int(item.payload["user_id"]), item.payload["content"],
+                                       item.payload.get("buttons", []))
 
     async def _dm(self, item: OutboxItem) -> int:
         await self._check_conditions(item.payload)

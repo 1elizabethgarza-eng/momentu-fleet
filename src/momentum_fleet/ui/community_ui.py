@@ -123,8 +123,14 @@ async def get_started_mode(bot, interaction, args) -> None:
     mode, tz = Mode(args[0]), ":".join(args[1:])
     res = await bot.members_svc.set_prefs(_gid(bot, interaction), interaction.user.id, bot.clock.now(),
                                           timezone=tz, mode=mode)
-    await _edit_or_reply(interaction, txt.GET_STARTED_DONE.format(timezone=res.timezone, mode=MODE_NAMES[str(mode)]),
-                         _setup_week_view())
+    done = txt.GET_STARTED_DONE.format(timezone=res.timezone, mode=MODE_NAMES[str(mode)])
+    s = await bot.repos.guilds.get(_gid(bot, interaction))
+    if s is not None and s.buddies_enabled:  # last step: where buddy messages go
+        from ..texts import buddies as btxt
+        from .buddy_ui import get_started_delivery_view
+        await _edit_or_reply(interaction, f"{done}\n\n{btxt.GET_STARTED_DELIVERY}", get_started_delivery_view())
+        return
+    await _edit_or_reply(interaction, done, _setup_week_view())
 
 
 # ------------------------------------------------------------------ Mindset Reset (no storage, no logs)

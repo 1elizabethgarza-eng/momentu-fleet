@@ -15,6 +15,7 @@ from .db.repos import Repos
 from .domain.themes import load_library
 from .services.accountability_svc import AccountabilityService
 from .services.admin_svc import AdminService
+from .services.buddy_svc import BuddyService
 from .services.checkin_svc import CheckinService
 from .services.correction_svc import CorrectionService
 from .services.enrollment_svc import EnrollmentService
@@ -93,6 +94,7 @@ class MomentumBot(commands.Bot):
         self.checkin_svc = CheckinService(self.repos)
         self.tracker_svc = TrackerService(self.repos, self.setup_svc)
         self.accountability = AccountabilityService(self.repos, self.setup_svc, self.cfg.guild.guild_id, self.dry_run)
+        self.buddy_svc = BuddyService(self.repos, self.accountability, self.cfg.guild.guild_id, self.dry_run)
         self.pause_svc = PauseService(self.repos, self.cfg.guild.guild_id)
         self.privacy_svc = PrivacyService(self.repos, self.cfg.guild.guild_id)
         self.correction_svc = CorrectionService(self.repos, self.cfg.guild.guild_id)
@@ -102,6 +104,7 @@ class MomentumBot(commands.Bot):
     def register_ui(self) -> None:
         from .ui import (  # noqa: F401  (routes)
             admin_cmds,
+            buddy_ui,
             checkin_ui,
             community_ui,
             correction_ui,
@@ -115,6 +118,7 @@ class MomentumBot(commands.Bot):
         pause_ui.register(self)
         community_ui.register(self)
         admin_cmds.register(self)
+        buddy_ui.register(self)
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         from .ui.router import dispatch
