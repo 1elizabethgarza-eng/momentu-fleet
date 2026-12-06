@@ -83,7 +83,8 @@ async def test_strict_member_loses_at_first_missed_deadline(repos, svc):
     assert (await repos.enrollments.get(strict_e.id)).status == EnrollmentStatus.LOST
     assert (await repos.enrollments.get(normal_e.id)).status == EnrollmentStatus.ENROLLED
     lost = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{MON}:3")
-    assert lost.kind == "post" and lost.payload["content"] == messages.STRICT_CHALLENGE_LOST.format(member=f"<@{USER}>")
+    assert lost.kind == "post" and lost.payload["content"] == (
+        messages.STRICT_CHALLENGE_LOST.format(member=f"<@{USER}>") + "\n\n" + messages.COMEBACK_LINE)
     assert await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{MON}:1") is None  # no warning first
     assert await a.evaluate_strikes(chi(2027, 1, 6, 0)) == ["stage 2 · <@43> · 2027-W01 · Tue, Jan 5"]
 
