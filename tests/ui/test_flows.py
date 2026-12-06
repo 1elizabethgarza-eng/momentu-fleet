@@ -197,6 +197,12 @@ async def test_setup_wizard_rejects_bad_goal_and_keeps_draft(bot):
     i = await press(bot, "mf:su:addm:flexible", modal=True,
                     fields={"title": "Run", "emoji": "", "group": "", "spec": "lots", "description": ""})
     assert "whole number" in i.last()
+    i = await press(bot, "mf:su:addm:numeric", modal=True,             # a number alone: say what to add
+                    fields={"title": "Read", "emoji": "", "group": "", "spec": "300", "description": ""})
+    assert "what you're counting" in i.last() and "100 push-ups" in i.last()
+    i = await press(bot, "mf:su:type", values=["numeric"])
+    spec = i.response.calls[0][1]["modal"].children[3]
+    assert "100 push-ups" in spec.placeholder and "3 hours" in spec.placeholder
     i = await press(bot, "mf:su:open", ephemeral=False)  # reopening resumes the draft
     assert "No goals yet" in i.last() and "mf:su:add" in ids(i.view())
 

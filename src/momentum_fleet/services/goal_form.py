@@ -19,14 +19,14 @@ from ..domain.goals import (
 SPEC_LABELS = {
     GoalType.HABIT: ("Which days? (e.g. Mon-Fri or Mon, Wed, Fri)", "Mon-Fri"),
     GoalType.FLEXIBLE: ("Times per week (e.g. 4, '4 multi', '3 Mon-Fri')", "4"),
-    GoalType.NUMERIC: ("Weekly target + unit (e.g. 300 pages)", "300 pages"),
+    GoalType.NUMERIC: ("Weekly total: number + what you count", "e.g. 300 pages, 100 push-ups or 3 hours"),
     GoalType.ONE_TIME: ("Due day, optional (e.g. Wed, or 'Wed strict')", ""),
 }
 
 TYPE_HELP = {
     GoalType.HABIT: "Same days every week, e.g. drink 2L of water Mon–Fri. A missed day can't be made up.",
     GoalType.FLEXIBLE: "A number of sessions any time in the week, e.g. gym 4 times.",
-    GoalType.NUMERIC: "A weekly total, e.g. 300 pages, 55,000 steps or 3 hours.",
+    GoalType.NUMERIC: "A weekly total, e.g. 300 pages, 100 push-ups or 3 hours.",
     GoalType.ONE_TIME: "Do it once this week, optionally by a due day.",
 }
 
@@ -59,7 +59,8 @@ def parse_form(goal_type: GoalType, form: GoalForm, lineage_key: str = "") -> Go
     if goal_type == GoalType.NUMERIC:
         parts = spec.split(maxsplit=1)
         if len(parts) < 2:
-            raise ValueError("Write the weekly target and its unit, e.g. '300 pages' or '3 hours'.")
+            raise ValueError("Type the number and what you're counting, e.g. **300 pages**, **100 push-ups** or "
+                             "**3 hours**.")
         return GoalDef(lineage_key, title, goal_type, parse_amount(parts[0]), unit=parts[1].strip(), **base)
     # one-time
     due, strict = None, False
