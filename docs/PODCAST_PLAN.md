@@ -66,6 +66,11 @@ in chat or in git.
   consent, replace / remove, `/admin post-voice-call`, `/admin voice-notes`, `/mydata` export and deletion.
   Audio files are kept next to the database (`MomentumFleetRuntime/data/voice_notes/`), not in OneDrive or git.
 
+- **Where (2026-12-06):** everything in **weekly-leaderboard** (podcast role = that channel). The Thursday call for
+  voice notes posts there, and the approved episode is posted as a **reply under that week's leaderboard**, so
+  people see the results and press play in one place. The leaderboard keeps naming who didn't complete (that's
+  the push); the episode stays encouraging and doesn't name them.
+
 ## Still to decide
 
 1. AI voice service: ElevenLabs, OpenAI or Google (or "decide later" and start with step 1).
