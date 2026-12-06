@@ -76,7 +76,8 @@ async def test_commands_registered_to_guild_only(bot):
     admin = bot.tree.get_command("admin", guild=bot.guild_obj)
     assert {c.name for c in admin.commands} == {"configure", "setting", "bind-member", "status", "post-setup-panel",
                                                 "rebuild-tracker", "post-pause-panel", "pause-review", "reconcile",
-                                                "preview-board", "preview-weekly", "preview-recap", "dry-run", "backup-status",
+                                                "preview-board", "preview-weekly", "preview-recap", "dry-run",
+                                                "backup-status",
                                                 "post-rules", "post-mindset-panel", "theme", "data-requests",
                                                 "correct-report", "pairs", "pairs-swap", "pairs-move", "pairs-run"}
 

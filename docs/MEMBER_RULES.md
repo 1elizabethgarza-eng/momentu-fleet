@@ -18,7 +18,10 @@
 5. **Be a teammate.** React and reply to encourage each other — never ridicule.
 6. **Your accountability buddy 🤝** Every Monday around 1 PM you're paired with a buddy (sometimes a group of three) from this week's members. Once, at the start of the week, their goals and big why show up in your channel (or your DMs: choose in `/buddy`). Cheer each other with one tap, any day. ⚔️ Strict members are paired together; one miss and you lose your buddy for the week. Don't want a buddy? Tap **Opt out**.
 7. **Taking a break?** Use the pause button. **Having a hard moment?** Try mindset-reset (private, nothing saved).
-8. **Your data:** `/mydata` lets you download it or ask for it to be removed.
+8. **Fell behind?** Missed days show ❌ in the check-in date list, with a **Next missing day** button. Strike warnings carry 🔥 **Full Comeback**, 🎯 **One Thing** and 💭 **Mindset Reset** buttons. Finish strong after a miss (on time for 3+ remaining days) and you're listed under 🔥 **Strong Comebacks** (recognition only, no points).
+9. **Reminders:** a reminder comes at 8 PM your time if you haven't checked in. `/reminders` moves it (6–10 PM) or turns it off (strike warnings still come).
+10. **Badges** on your own tracker: 🔥 check-in streak (2+ full weeks in a row), 🏆 personal best, ✨ perfect week. Every Tuesday morning **Momentum Weekly** sums up last week in the leaderboard channel.
+11. **Your data:** `/mydata` lets you download it or ask for it to be removed.
 
 **New here?** Tap **Get Started** in read-rules: write a short intro and name your channel. The bot creates your goals channel, pins your intro there and in introductions, and welcomes you on main-board. Edit your intro any time with **Edit intro** or `/intro`.
 

@@ -116,7 +116,7 @@ REMINDER_AT = ("⏰ Your daily reminder comes at **{time}** your local time, onl
 REMINDER_OFF = ("⏰ Your daily reminder is **off**. Check-ins are still due by 11:59 PM, and missed-check-in "
                 "warnings still come. Turn it back on any time with **/reminders**.")
 
-# ------------------------------------------------------------------ Momentum Weekly (Tuesday written recap; NOT approved copy)
+# ---------------------------------------- Momentum Weekly (Tuesday written recap; NOT approved copy)
 RECAP_TITLE = "📰 **MOMENTUM WEEKLY · {week}** · {square} {name} week"
 RECAP_INTRO = "_A quick look back at last week, straight from the bot's records._"
 RECAP_FINISHED = "👥 **{n}** member(s) finished the challenge · group average **{avg}**"

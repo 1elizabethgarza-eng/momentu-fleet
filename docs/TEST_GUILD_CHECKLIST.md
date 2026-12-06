@@ -95,3 +95,11 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] **Edit intro** (or `/intro`) updates both cards. Pressing someone else's Edit button is refused.
 - [ ] Without Manage Channels: the intro is saved, admins are alerted, and **Get Started** later offers **Create my channel** (no retyping).
 - [ ] Existing members (you and your friend): `/intro` adds a card to your channel and introductions, with no welcome post.
+
+## Catch-up, recovery, reminders, badges and Momentum Weekly (needs migration 0008)
+- [ ] Back up the live DB first; the startup log shows migration 0008 applied.
+- [ ] Skip a day, then open the check-in date list: the day shows ❌ "needs check-in", today shows ⏳; after publishing, **Next missing day** opens the missed one.
+- [ ] A first strike DM (DRY_RUN: `/admin dry-run`) carries Full Comeback / One Thing / Mindset Reset. One Thing offers your goals; Mindset Reset opens privately; someone else's Full Comeback is refused.
+- [ ] `/reminders` with no choice shows the current time; pick 6 PM and the next reminder comes at 6 PM your time; pick Off and no daily reminder comes.
+- [ ] After two full weeks in a row, your tracker shows 🔥 2-week check-in streak and 🏆 Best so far; a 100% week shows ✨ Perfect week!
+- [ ] Tuesday: `/admin preview-recap` shows Momentum Weekly for last week (counts, top progress, Strong Comebacks, Mindset Minute). With DRY_RUN off it posts once at 9 AM Central in the leaderboard channel, without pinging anyone.
