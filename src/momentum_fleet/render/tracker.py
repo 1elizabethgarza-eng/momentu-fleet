@@ -55,6 +55,7 @@ class TrackerContext:
     reported_days: frozenset[date]     # dates with a published report
     header_style: str = HEADER_EMOJI
     personal: bool = False             # a "just for me" week (outside the challenge)
+    badges: str = ""                   # streak / personal best / perfect week line (may be empty)
 
 
 @dataclass(frozen=True)
@@ -116,6 +117,7 @@ def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZ
         "",
         f"**Weekly Progress**  {progress_bar(progress, ctx.theme)}  {format_percent(score.progress, 0)}",
         f"**Goals Completed**  {score.completed}/{score.total}",
+        *([ctx.badges] if ctx.badges else []),
         legend(ctx.theme),
         "",
         REFLECTION_FOOTER,

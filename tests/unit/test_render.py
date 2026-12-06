@@ -162,3 +162,13 @@ def test_one_time_due_day_shown_on_setup_card_and_tracker():
     assert target_text(one_time("k2", "Taxes", due_day=4, strict=True)) == "once · due Fri (strict)"
     assert target_text(one_time("k3", "Call mom")) == "once"
     assert laundry.due_text() == "due Wed" and habit("k4", "Gym", WEEKDAYS).due_text() == ""
+
+
+def test_tracker_shows_badge_line_before_legend():
+    import dataclasses
+    goals, entries = mockup()
+    c = dataclasses.replace(ctx(goals, entries), badges="🔥 3-week check-in streak")
+    lines = tracker.render(c).description.split("\n")
+    i = lines.index("🔥 3-week check-in streak")
+    assert lines[i - 1].startswith("**Goals Completed**") and lines[i + 1] == tracker.legend(THEME)
+    assert "🔥" not in tracker.render(ctx(goals, entries)).description
