@@ -105,3 +105,7 @@ ONE_THING_PICK = ("🎯 **One Thing.** Pick one goal that matters most today. Ge
                   "momentum. Your other goals stay on your week as they are.")
 ONE_THING_SET = "🎯 Today's one thing: **{goal}**. Mark it Done when you finish; check in for the rest as usual."
 NOT_YOUR_RECOVERY = "These buttons are for the member this message is about. 🙂"
+
+# ------------------------------------------------------------------ strong comebacks (owner request 2026-12-06)
+STRONG_COMEBACKS_TITLE = "🔥 **Strong Comebacks**: fell behind, came back, finished on time"
+STRONG_COMEBACK_LINE = "{member} · on time for the last {days} check-ins"

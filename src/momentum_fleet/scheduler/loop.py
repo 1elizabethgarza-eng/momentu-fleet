@@ -266,7 +266,7 @@ class Worker:
         s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
         tz = get_zone(s.board_timezone if s else "UTC")
         common = dict(week=week, theme=theme, eligible=eligible, lost_ids=lost, withdrawn=withdrawn, tz=tz,
-                      late_changes=late, preview=preview)
+                      late_changes=late, preview=preview, comebacks=await acc.strong_comebacks(week))
         stable = render_leaderboard(updated_at=None, **common)
         if updated_tz is None:
             return stable, notify.content_hash(stable)

@@ -367,3 +367,20 @@ async def test_reminder_warns_publicly_next_only_after_one_miss(repos, setup_svc
     other_tue = (await repos.outbox.get(f"remind:{GUILD}:{OTHER}:{W1}:{TUE}")).payload["content"]
     assert messages.REMINDER_PUBLIC_NEXT not in other_tue
     assert e.id != other.id
+
+
+async def test_strong_comebacks_section(repos, setup_svc):
+    e = await join(setup_svc)                                       # Mon–Fri
+    other = await join(setup_svc, OTHER)
+    for d, at in ((TUE, chi(2027, 1, 5, 20)), (WED, chi(2027, 1, 6, 20)), (date(2027, 1, 7), chi(2027, 1, 7, 20)),
+                  (date(2027, 1, 8), chi(2027, 1, 8, 20))):
+        await report(repos, e.id, d, at)                            # missed Monday, then on time Tue–Fri
+        await report(repos, other.id, d, at)
+    await report(repos, other.id, MON, chi(2027, 1, 4, 20))         # never missed: not a comeback
+    a = acc(repos, setup_svc)
+    assert await a.strong_comebacks(W1) == [(USER, 4)]
+    theme = load_library(ROOT / "themes.toml").themes[0]
+    text = "\n".join(render_leaderboard(week=W1, theme=theme, eligible=[], lost_ids=[USER], withdrawn=0,
+                                        updated_at=None, tz=ZoneInfo("UTC"), comebacks=[(USER, 4)]))
+    assert text.index("Challenge Not Completed") < text.index("🔥 **Strong Comebacks**")
+    assert f"<@{USER}> · on time for the last 4 check-ins" in text

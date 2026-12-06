@@ -324,6 +324,14 @@ class AccountabilityService:
         withdrawn = sum(1 for e in all_e if e.status == EnrollmentStatus.WITHDRAWN)
         return eligible, lost, withdrawn, late
 
+    async def strong_comebacks(self, week: WeekId) -> list[tuple[int, int]]:
+        """(user id, on-time days after their last miss) for 🔥 Strong Comebacks; removed members can qualify."""
+        from ..domain.comebacks import comeback_days
+        live = [e for e in await self.r.enrollments.for_week(self.guild_id, week) if e.status in STATUS_LIVE]
+        weeks = await self.member_weeks(live)
+        out = [(e.user_id, comeback_days(weeks[e.id].required, weeks[e.id].reports)) for e in live]
+        return sorted([x for x in out if x[1]], key=lambda x: (-x[1], x[0]))
+
     async def queue_leaderboard(self, now: datetime, delay_min: int) -> bool:
         week = WeekId.of(now.date()).prev()
         for w in (week, week.prev()):

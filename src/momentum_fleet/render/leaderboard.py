@@ -12,7 +12,7 @@ from ..domain.calendar import WeekId, format_local
 from ..domain.scoring import format_percent
 from ..domain.themes import Theme
 from ..texts.approved import CHALLENGE_NOT_COMPLETED
-from ..texts.messages import STRICT_BADGE
+from ..texts.messages import STRICT_BADGE, STRONG_COMEBACK_LINE, STRONG_COMEBACKS_TITLE
 from .layout import CONTENT_MAX, mention, split_text
 
 
@@ -50,6 +50,7 @@ def _pct(v: Fraction | None) -> str:
 def render_leaderboard(
     *, week: WeekId, theme: Theme, eligible: Sequence[LeaderRow], lost_ids: Sequence[int], withdrawn: int,
     updated_at: datetime | None, tz: ZoneInfo, late_changes: int = 0, preview: bool = False,
+    comebacks: Sequence[tuple[int, int]] = (),
 ) -> list[str]:
     ranked = rank(eligible)
     lines = []
@@ -85,6 +86,9 @@ def render_leaderboard(
     if lost_ids:
         members = "\n".join(mention(u) for u in sorted(lost_ids))
         lines += ["", CHALLENGE_NOT_COMPLETED.format(members=members)]
+    if comebacks:   # recognition only, separate from ranking (no points)
+        lines += ["", STRONG_COMEBACKS_TITLE, *[STRONG_COMEBACK_LINE.format(member=mention(u), days=n)
+                                               for u, n in comebacks]]
     lines += ["", "_Weekly Progress = average of each goal's completion (each goal counts equally). "
                   "70% is a goal to aim for, not a rule._"]
     if updated_at is not None:
