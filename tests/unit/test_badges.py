@@ -17,7 +17,8 @@ def test_streak_counts_back_to_back_full_weeks_only():
 
 
 def test_badge_line_streak_best_and_perfect():
-    assert badge_line(W10, Fraction(50), [past(9, progress=92), past(8)]) == "🔥 2-week check-in streak · 🏆 Best so far: 92%"
+    assert badge_line(W10, Fraction(50), [past(9, progress=92), past(8)]) == (
+        "🔥 2-week check-in streak · 🏆 Best so far: 92%")
     assert badge_line(W10, Fraction(100), [past(9, every=False, progress=70)]) == "🏆 New personal best! · ✨ Perfect week!"
 
 

@@ -83,7 +83,8 @@ class TrackerService:
                               proofs=proofs, corrected=corrected)
 
     async def history(self, guild_id: int, user_id: int, now: datetime, limit: int = 12) -> list[WeekData]:
-        return [await self.week_data(e.id, now, with_badges=False) for e in await self.r.enrollments.for_member(guild_id, user_id, limit)]
+        weeks = await self.r.enrollments.for_member(guild_id, user_id, limit)
+        return [await self.week_data(e.id, now, with_badges=False) for e in weeks]
 
     async def week_of(self, guild_id: int, user_id: int, week: WeekId, now: datetime) -> WeekData | None:
         e = await self.r.enrollments.for_member_week(guild_id, user_id, week)
