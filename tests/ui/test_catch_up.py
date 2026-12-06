@@ -30,3 +30,22 @@ async def test_catching_up_on_two_missed_days(bot):  # noqa: F811
     i = await press(bot, f"mf:ci:date:{eid}:2027-01-06")
     options = {o.value: (o.label, o.description) for o in i.view().children[0].options}
     assert options["2027-01-04"] == ("✅ Mon, Jan 4", "done (late)")
+
+
+async def test_recovery_buttons(bot):  # noqa: F811
+    eid = await enroll_via_ui(bot)
+    bot.clock.set(WED_10AM)
+    i = await press(bot, f"mf:rc:full:{eid}", user=999)                # someone else tapped the public post
+    assert "for the member this message is about" in i.last()
+    i = await press(bot, f"mf:rc:full:{eid}")
+    assert i.response.calls[0][1]["ephemeral"] and "Check-in · Wed, Jan 6" in i.response.calls[0][1]["embed"].title
+
+    i = await press(bot, f"mf:rc:one:{eid}")
+    pick = i.response.calls[0][1]["view"].children[0]
+    assert pick.custom_id == f"mf:rc:onesel:{eid}:2027-01-06" and len(pick.options) == 2
+    gym = next(o.value for o in pick.options if "Gym" in o.label)
+    i = await press(bot, f"mf:rc:onesel:{eid}:2027-01-06", values=[gym])
+    assert "Today's one thing: **🏋 Gym**" in i.last()
+
+    i = await press(bot, f"mf:rc:mind:{eid}", user=999)                # Mindset Reset is fine for anyone
+    assert "MINDSET RESET" in i.response.calls[0][1]["content"]

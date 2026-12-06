@@ -86,12 +86,14 @@ async def channel_for(bot: MomentumBot, key: str):
     return bot.get_channel(cid) or await bot.fetch_channel(cid)
 
 
-async def post(bot: MomentumBot, key: str, content: str, mention_user_id: int | None = None) -> int:
-    """Targeted mention only: the named member may be pinged, nobody else."""
+async def post(bot: MomentumBot, key: str, content: str, mention_user_id: int | None = None,
+               buttons: Sequence[Sequence[str]] = ()) -> int:
+    """Targeted mention only: the named member may be pinged, nobody else. Buttons check who presses them."""
     channel = await channel_for(bot, key)
     mentions = (discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(id=mention_user_id)])
                 if mention_user_id else NO_MENTIONS)
-    msg = await channel.send(content, allowed_mentions=mentions)
+    view = buttons_view(buttons)
+    msg = await channel.send(content, allowed_mentions=mentions, **({"view": view} if view is not None else {}))
     return msg.id
 
 

@@ -56,6 +56,13 @@ class MemberWeek:
         return get_zone(self.enrollment.timezone)
 
 
+def recovery_buttons(enrollment_id: int) -> list[list[str]]:
+    """🔥 Full Comeback / 🎯 One Thing / 💭 Mindset Reset. The first two work only for the member themself."""
+    return [[messages.RECOVERY_FULL, f"mf:rc:full:{enrollment_id}"],
+            [messages.RECOVERY_ONE, f"mf:rc:one:{enrollment_id}"],
+            [messages.RECOVERY_MIND, f"mf:rc:mind:{enrollment_id}"]]
+
+
 def fraction_text(v: Fraction | None) -> str | None:
     return None if v is None else f"{v.numerator}/{v.denominator}"
 
@@ -237,12 +244,14 @@ class AccountabilityService:
     async def _act(self, e: Enrollment, mw: MemberWeek, action: strikes.StrikeAction, now: datetime) -> None:
         key = f"strike:{self.guild_id}:{e.user_id}:{e.week}:{action.day}:{action.stage}"
         mention = f"<@{e.user_id}>"
+        recovery = recovery_buttons(e.id)   # Recovery Mode rides on the existing warnings, never a new message
         if action.stage == 1:
             content = (approved.STRIKE_1_PRIVATE + "\n" + messages.STRIKE_1_DETAILS.format(
-                date=format_date(action.day), deadline=format_deadline(action.day, mw.tz)))
+                date=format_date(action.day), deadline=format_deadline(action.day, mw.tz))
+                + "\n\n" + messages.RECOVERY_LINE)
             await self.r.outbox.enqueue(dedupe_key=key, kind="dm", guild_id=self.guild_id, now=now, due=now, payload={
                 "user_id": e.user_id, "content": content,
-                "buttons": [["Report it now", f"mf:ci:open:{e.id}:{action.day.isoformat()}"]],
+                "buttons": [["Report it now", f"mf:ci:open:{e.id}:{action.day.isoformat()}"], *recovery],
                 "unless_reported": [e.id, action.day.isoformat()]})
         elif action.stage == 2:
             nxt = strikes.next_required_after(action.day, mw.required)
@@ -252,7 +261,8 @@ class AccountabilityService:
                 content = approved.STRIKE_2_PUBLIC.format(member=mention) + "\n" + messages.STRIKE_2_NEXT_DEADLINE.format(
                     date=format_date(nxt), deadline=format_deadline(nxt, mw.tz))
             await self.r.outbox.enqueue(dedupe_key=key, kind="post", guild_id=self.guild_id, now=now, due=now, payload={
-                "channel_key": "daily_status", "content": content, "mention_user_id": e.user_id,
+                "channel_key": "daily_status", "content": content + "\n\n" + messages.RECOVERY_LINE,
+                "mention_user_id": e.user_id, "buttons": recovery,
                 "unless_reported": [e.id, action.day.isoformat()]})
         else:
             current = await self.r.enrollments.get(e.id)
@@ -260,8 +270,9 @@ class AccountabilityService:
                 await self.r.enrollments.set_status(e.id, EnrollmentStatus.LOST, current.version, now)
             lost_text = messages.STRICT_CHALLENGE_LOST if e.strict else approved.CHALLENGE_LOST
             await self.r.outbox.enqueue(dedupe_key=key, kind="post", guild_id=self.guild_id, now=now, due=now, payload={
-                "channel_key": "daily_status", "content": lost_text.format(member=mention),
-                "mention_user_id": e.user_id})
+                "channel_key": "daily_status",
+                "content": lost_text.format(member=mention) + "\n\n" + messages.COMEBACK_LINE,
+                "mention_user_id": e.user_id, "buttons": recovery})
 
     # ------------------------------------------------------------------ finalization and leaderboard
 

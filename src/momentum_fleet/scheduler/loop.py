@@ -208,7 +208,7 @@ class Worker:
     async def _post(self, item: OutboxItem) -> int:
         await self._check_conditions(item.payload)
         return await notify.post(self.bot, item.payload["channel_key"], item.payload["content"],
-                                 item.payload.get("mention_user_id"))
+                                 item.payload.get("mention_user_id"), item.payload.get("buttons", []))
 
     async def _tracker(self, item: OutboxItem) -> int:
         eid = int(item.payload["enrollment_id"])

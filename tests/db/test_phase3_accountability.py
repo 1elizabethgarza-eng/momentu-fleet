@@ -124,6 +124,11 @@ async def test_three_consecutive_misses_escalate_to_lost(repos, setup_svc):
     s3 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{WED}:3")
     assert "CHALLENGE LOST" in s3.payload["content"]
     assert (await repos.enrollments.get(e.id)).status == EnrollmentStatus.LOST
+    # Recovery Mode: buttons ride on the same three messages (no extra notification)
+    recovery = [f"mf:rc:full:{e.id}", f"mf:rc:one:{e.id}", f"mf:rc:mind:{e.id}"]
+    assert [b[1] for b in s1.payload["buttons"]] == [f"mf:ci:open:{e.id}:{MON.isoformat()}", *recovery]
+    assert [b[1] for b in s2.payload["buttons"]] == recovery == [b[1] for b in s3.payload["buttons"]]
+    assert "Your comeback starts now." in s3.payload["content"]
     # Lost members get no further reminders or strikes
     assert await a.queue_daily_reminders(chi(2027, 1, 8, 9)) == 0
     assert await a.evaluate_strikes(chi(2027, 1, 8, 12)) == []

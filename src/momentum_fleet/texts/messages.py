@@ -93,3 +93,15 @@ PERSONAL_TRACKER_TAG = "🌱 Just for me"
 # ------------------------------------------------------------------ catching up on missed days (owner request 2026-12-06)
 CATCH_UP_HINT = "📅 Still open to catch up: **{days}**. Late check-ins count toward your goals; tap **Change date**."
 CATCH_UP_NEXT = "📅 {count} more day(s) to catch up: {days}. What you did still counts."
+
+# ------------------------------------------------------------------ recovery mode (owner request 2026-12-06)
+# Buttons are added to the warnings the bot already sends; there is no separate Recovery Mode notification.
+COMEBACK_LINE = "**Adjust your goals, not your commitment. Your comeback starts now.**"  # approved wording
+RECOVERY_LINE = "A missed day doesn't mean the week is lost. Pick a way back in:"
+RECOVERY_FULL = "🔥 Full Comeback"
+RECOVERY_ONE = "🎯 One Thing"
+RECOVERY_MIND = "💭 Mindset Reset"
+ONE_THING_PICK = ("🎯 **One Thing.** Pick one goal that matters most today. Get that one done and you've rebuilt "
+                  "momentum. Your other goals stay on your week as they are.")
+ONE_THING_SET = "🎯 Today's one thing: **{goal}**. Mark it Done when you finish; check in for the rest as usual."
+NOT_YOUR_RECOVERY = "These buttons are for the member this message is about. 🙂"

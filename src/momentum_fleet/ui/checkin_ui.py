@@ -461,3 +461,53 @@ async def publish(bot, interaction, args) -> None:
                                                                             behind[0].isoformat()),
                  style=discord.ButtonStyle.primary, emoji="▶️")
     await interaction.edit_original_response(embed=discord.Embed(description=text), view=view)
+
+
+# ------------------------------------------------------------------ recovery mode (owner request 2026-12-06)
+# The buttons ride on the existing warnings (private DM, public warning, removal post). Nothing about scoring changes:
+# One Thing is only a focus for today; the week's goals, totals and missed days stay as they are.
+
+
+async def _own_enrollment(bot: MomentumBot, interaction: discord.Interaction, eid: int):
+    e = await bot.repos.enrollments.get(eid)
+    if e is None or e.user_id != interaction.user.id:
+        raise UserFacingError(messages.NOT_YOUR_RECOVERY)
+    return e
+
+
+@route("rc", "full")
+async def recovery_full(bot, interaction, args) -> None:
+    e = await _own_enrollment(bot, interaction, int(args[0]))
+    await show_editor(bot, interaction, e.id, None, new_message=True)
+
+
+@route("rc", "one")
+async def recovery_one(bot, interaction, args) -> None:
+    e = await _own_enrollment(bot, interaction, int(args[0]))
+    try:
+        ed = await bot.checkin_svc.open(e.id, interaction.user.id, bot.clock.now(), None)
+    except CheckinError as exc:
+        raise UserFacingError(str(exc)) from exc
+    v = c.view()
+    c.select(v, c.cid("rc", "onesel", e.id, ed.day.isoformat()),
+             [(f"{g.emoji} {g.title}".strip(), g.lineage_key, "") for g in ed.eligible],
+             placeholder="Today's one thing…")
+    await interaction.response.send_message(messages.ONE_THING_PICK, view=v, ephemeral=True)
+
+
+@route("rc", "onesel")
+async def recovery_one_selected(bot, interaction, args) -> None:
+    e = await _own_enrollment(bot, interaction, int(args[0]))
+    day = date.fromisoformat(args[1])
+    key = c.select_values(interaction)[0]
+    goals = {g.lineage_key: g for g in await bot.repos.enrollments.goals(e.id)}
+    goal = goals.get(key)
+    title = f"{goal.emoji} {goal.title}".strip() if goal else "your goal"
+    await show_editor(bot, interaction, e.id, day, notice=messages.ONE_THING_SET.format(goal=title))
+
+
+@route("rc", "mind")
+async def recovery_mindset(bot, interaction, args) -> None:
+    from ..texts import community as ctxt
+    from .community_ui import mindset_view
+    await interaction.response.send_message(ctxt.MINDSET_PANEL, view=mindset_view(), ephemeral=True)
