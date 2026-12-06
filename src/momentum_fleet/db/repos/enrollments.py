@@ -32,6 +32,7 @@ class Enrollment:
     lost_at: datetime | None
     version: int
     strict: bool = False      # strict mode: one missed required check-in ends the week's challenge
+    personal: bool = False    # "just for me" week: tracker and check-ins only, outside the challenge
 
 
 def _enrollment(row) -> Enrollment:
@@ -39,6 +40,7 @@ def _enrollment(row) -> Enrollment:
         row["id"], row["guild_id"], row["user_id"], WeekId.parse(row["iso_week"]), row["timezone"], Mode(row["mode"]),
         text_to_days(row["active_days"]), EnrollmentStatus(row["status"]), parse_ts(row["confirmed_at"]),  # type: ignore[arg-type]
         parse_day(row["first_allowed_date"]), parse_ts(row["lost_at"]), row["version"], bool(row["strict"]),
+        bool(row["personal"]),
     )
 
 
@@ -68,7 +70,7 @@ class EnrollmentRepo:
     async def create(
         self, *, guild_id: int, user_id: int, week: WeekId, timezone: str, mode: Mode,
         active_days: frozenset[int], goals: list[GoalDef], confirmed_at: datetime, first_allowed: date,
-        strict: bool = False,
+        strict: bool = False, personal: bool = False,
     ) -> Enrollment:
         """Create the enrollment and its goal snapshot atomically. Exactly one per member per ISO week."""
         async with self.db.transaction():
@@ -80,9 +82,9 @@ class EnrollmentRepo:
                 raise AlreadyEnrolledError(f"Already enrolled for {week}")
             eid = await self.db.execute(
                 "INSERT INTO enrollment (guild_id, user_id, iso_week, timezone, mode, active_days, status, confirmed_at, "
-                "first_allowed_date, updated_at, strict) VALUES (?, ?, ?, ?, ?, ?, 'enrolled', ?, ?, ?, ?)",
+                "first_allowed_date, updated_at, strict, personal) VALUES (?, ?, ?, ?, ?, ?, 'enrolled', ?, ?, ?, ?, ?)",
                 (guild_id, user_id, str(week), timezone, str(mode), days_to_text(active_days), ts(confirmed_at),
-                 day(first_allowed), ts(confirmed_at), int(strict)),
+                 day(first_allowed), ts(confirmed_at), int(strict), int(personal)),
             )
             await self._insert_goals(eid, goals)
         enrollment = await self.get(eid)
@@ -163,8 +165,12 @@ class EnrollmentRepo:
         )
         return [_enrollment(r) for r in rows]
 
-    async def for_week(self, guild_id: int, week: WeekId, statuses: tuple[EnrollmentStatus, ...] = ()) -> list[Enrollment]:
+    async def for_week(self, guild_id: int, week: WeekId, statuses: tuple[EnrollmentStatus, ...] = (),
+                       include_personal: bool = False) -> list[Enrollment]:
+        """The week's challenge enrollments. "Just for me" weeks are left out unless include_personal."""
         sql = "SELECT * FROM enrollment WHERE guild_id = ? AND iso_week = ?"
+        if not include_personal:
+            sql += " AND personal = 0"
         params: list = [guild_id, str(week)]
         if statuses:
             sql += f" AND status IN ({', '.join('?' for _ in statuses)})"

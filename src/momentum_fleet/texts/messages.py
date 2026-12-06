@@ -69,3 +69,23 @@ ADMIN_CORRECTION_DM = (
     "Reason: {reason}\n"
     "Questions? Reply to an admin in the server."
 )
+
+
+# ------------------------------------------------------------------ "just for me" weeks (owner request 2026-12-06)
+# Why: people who join late and say "I'll start next week" often drift away before Sunday. Letting them set a few
+# goals right away keeps their excitement going and gets their channel active. It stays outside the challenge.
+
+LATE_SIGNUP = (
+    "⏰ **This week's challenge sign-up has closed.**\n"
+    "It runs Sunday 12:00 AM to Monday 11:59 AM, your local time.\n\n"
+    "🌱 **Don't lose your momentum.** Set up a few goals **just for you** this week. You get your own tracker "
+    "and check-ins starting today, so your channel gets going right away.\n"
+    "It's outside the challenge: no results, buddy or reminders this week.\n\n"
+    "⚓ The next challenge sign-up opens **{opens}** (your local time)."
+)
+PERSONAL_WINDOW = ("🌱 **Just for me** this week: your tracker and check-ins start today. It's outside the challenge "
+                   "(no results, buddy or reminders).")
+PERSONAL_REVIEW = "🌱 Just for me: Strict mode and buddies are part of the challenge, so they're off this week."
+PERSONAL_DONE = ("🌱 **Your just-for-me week is set!** Your tracker is ready in {where}.\n"
+                 "⚓ The next challenge sign-up opens **{opens}** (your local time). See you there!")
+PERSONAL_TRACKER_TAG = "🌱 Just for me"

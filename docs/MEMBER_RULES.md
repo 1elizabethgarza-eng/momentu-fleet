@@ -4,7 +4,9 @@
 
 1. **Join each week, if you want.** Registration is open from Sunday 12:00 AM to Monday 11:59 AM, your local
    time, in **new-week-goals**. Joining is always your choice. Sunday is sign-up day; your week starts Monday
-   (eager to get going Sunday? Use **quick-goals** for that day).
+   (eager to get going Sunday? Use **quick-goals** for that day). Missed sign-up? **Set Up My Week** offers a
+   🌱 just-for-me week: your own tracker and check-ins for the rest of the week, outside the challenge (no results,
+   buddy, reminders or strikes).
 2. **Check in every required day** by **11:59 PM the same day**, your local time. A zero-progress check-in
    counts as showing up.
 3. **Proof or Honor.** Proof members attach one photo for each goal with progress that day; Honor members don't

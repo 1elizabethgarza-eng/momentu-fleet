@@ -13,6 +13,7 @@ from ..domain.goals import GoalDef, format_amount
 from ..domain.scoring import format_percent, score_week
 from ..domain.themes import EMPTY_SQUARE, Theme, progress_bar
 from ..texts.approved import REFLECTION_FOOTER
+from ..texts.messages import PERSONAL_TRACKER_TAG
 from .layout import pages
 
 TRACKER_PAGE_SIZE = 20
@@ -53,6 +54,7 @@ class TrackerContext:
     required_days: frozenset[date]     # required active check-in dates (exempt dates removed)
     reported_days: frozenset[date]     # dates with a published report
     header_style: str = HEADER_EMOJI
+    personal: bool = False             # a "just for me" week (outside the challenge)
 
 
 @dataclass(frozen=True)
@@ -119,7 +121,7 @@ def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZ
         REFLECTION_FOOTER,
     ]
     return TrackerRender(
-        title=f"⚓ MOMENTUM FLEET · {ctx.week.short}",
+        title=f"⚓ MOMENTUM FLEET · {ctx.week.short}" + (f" · {PERSONAL_TRACKER_TAG}" if ctx.personal else ""),
         description="\n".join(lines),
         color=ctx.theme.accent_int,
         page=page,

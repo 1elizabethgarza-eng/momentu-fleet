@@ -51,8 +51,16 @@ def _embed(ctx: SetupContext, description: str) -> discord.Embed:
                          color=ctx.theme.accent_int)
 
 
+def _next_signup(ctx: SetupContext) -> str:
+    tz = get_zone(ctx.timezone)
+    week = ctx.week.next() if ctx.personal else ctx.week
+    return format_local(registration_opens(week, tz), tz)
+
+
 def _window_line(ctx: SetupContext) -> str:
     tz = get_zone(ctx.timezone)
+    if ctx.personal:
+        return messages.PERSONAL_WINDOW
     if ctx.window_open:
         return f"Registration is open until **{format_local(registration_closes(ctx.week, tz), tz)}** (your local time)."
     return (f"Registration for {ctx.week.short} opens **{format_local(registration_opens(ctx.week, tz), tz)}** "
@@ -62,23 +70,32 @@ def _window_line(ctx: SetupContext) -> str:
 # ------------------------------------------------------------------ screens
 
 
-async def open_setup(bot: MomentumBot, interaction: discord.Interaction, new: bool = True) -> None:
+async def open_setup(bot: MomentumBot, interaction: discord.Interaction, new: bool = True,
+                     skip_late: bool = False) -> None:
     try:
         ctx = await _ctx(bot, interaction)
     except SetupError as exc:
         raise UserFacingError(str(exc)) from exc
     draft = await bot.setup_svc.load(ctx)
-    if draft is not None:
+    if draft is not None and (draft.started or not ctx.personal):   # a new just-for-me week: repeat/fresh first
         await show_builder(bot, interaction, ctx, draft, new=new)
         return
     if ctx.enrollment is not None:
         await show_enrolled(bot, interaction, ctx, new=new)
+        return
+    if ctx.late_offer and not ctx.personal and not skip_late:   # missed this week's sign-up: offer a "just for me" week
+        v = c.view()
+        c.button(v, "Just for me this week", c.cid("su", "solo"), style=S, emoji="🌱")
+        c.button(v, "Plan next week instead", c.cid("su", "next"), emoji="📅")
+        await _show(interaction, _embed(ctx, messages.LATE_SIGNUP.format(opens=_next_signup(ctx))), v, new)
         return
     lines = [f"{ctx.theme.square} **{ctx.theme.name.upper()} WEEK**", f"*{ctx.theme.quote}*", ctx.theme.line, "",
              "**SET YOUR WEEKLY GOALS**", _window_line(ctx)]
     v = c.view()
     c.button(v, "Repeat Last Week", c.cid("su", "repeat"), style=P, disabled=not ctx.has_previous, emoji="🔁")
     c.button(v, "Start Fresh", c.cid("su", "fresh"), emoji="✨")
+    if ctx.personal:
+        c.button(v, "Plan next week instead", c.cid("su", "next"), emoji="📅")
     await _show(interaction, _embed(ctx, "\n".join(lines)), v, new)
 
 
@@ -147,6 +164,23 @@ async def repeat(bot, interaction, args) -> None:
     draft = await bot.setup_svc.repeat_last_week(ctx, bot.clock.now())
     await show_builder(bot, interaction, ctx, draft,
                        notice="Copied last week's goals, groups and schedule (no progress). Review, then confirm.")
+
+
+@route("su", "solo")
+async def solo(bot, interaction, args) -> None:
+    try:
+        await bot.setup_svc.start_personal(await _ctx(bot, interaction), bot.clock.now())
+    except SetupError as exc:
+        raise UserFacingError(str(exc)) from exc
+    await open_setup(bot, interaction, new=False)
+
+
+@route("su", "next")
+async def plan_next(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    if ctx.personal:   # changed their mind about a just-for-me week
+        await bot.setup_svc.discard(ctx)
+    await open_setup(bot, interaction, new=False, skip_late=True)
 
 
 @route("su", "fresh")
@@ -385,9 +419,12 @@ async def review(bot, interaction, args) -> None:
     lines = [f"**Review · {ctx.week}**", f"{len(draft.goals)} goals · check-in days: {format_days(draft.active_days)}",
              f"Mode: {ctx.mode.title()} · time zone {ctx.timezone}", "",
              "Each active day, check in by **11:59 PM the same day** (your local time).",
-             "Goal days and check-in days are separate: you can still work on flexible goals on rest days.",
-             "", messages.STRICT_REVIEW_ON if draft.strict else messages.STRICT_REVIEW_OFF]
-    lines += await _buddy_lines(bot, interaction.user.id)
+             "Goal days and check-in days are separate: you can still work on flexible goals on rest days.", ""]
+    if ctx.personal:
+        lines.append(messages.PERSONAL_REVIEW)
+    else:
+        lines.append(messages.STRICT_REVIEW_ON if draft.strict else messages.STRICT_REVIEW_OFF)
+        lines += await _buddy_lines(bot, interaction.user.id)
     v = c.view()
     if res.errors:
         lines += ["", "**Please fix:**", *[f"• {x}" for x in res.errors[:10]]]
@@ -399,16 +436,20 @@ async def review(bot, interaction, args) -> None:
     else:
         if res.warnings:
             lines += ["", *[f"ℹ️ {w}" for w in res.warnings[:5]]]
-        if ctx.window_open:
+        if ctx.personal:
+            c.button(v, "Start My Just-for-Me Week", c.cid("su", "confirm"), style=S, emoji="🌱")
+        elif ctx.window_open:
             c.button(v, "Confirm & Join Weekly Challenge", c.cid("su", "confirm"), style=S, emoji="⚓")
         else:
             lines += ["", f"Registration opens {format_local(registration_opens(ctx.week, tz), tz)}. "
                           "Your draft is saved; come back then to confirm."]
-    if draft.strict:
+    if ctx.personal:
+        pass   # Strict mode and buddies belong to the challenge
+    elif draft.strict:
         c.button(v, "Turn off Strict mode", c.cid("su", "strict", "0"), emoji="⚔️")
     else:
         c.button(v, "Turn on Strict mode", c.cid("su", "strict", "1"), style=D, emoji="⚔️")
-    if await bot.buddy_svc.enabled():
+    if not ctx.personal and await bot.buddy_svc.enabled():
         c.button(v, "Big why", c.cid("bd", "why", "su"), emoji="💭")
     c.button(v, "Back to goals", c.cid("su", "back"))
     await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
@@ -458,7 +499,8 @@ async def confirm(bot, interaction, args) -> None:
         text = f"✅ Saved your changes for **{e.week}**."
     elif now >= (item := await bot.repos.outbox.get(tracker_key(e.guild_id, e.user_id, e.week))).next_attempt_utc:
         await bot.worker.deliver(item.dedupe_key)
-        text = f"⚓ **You're in for {e.week}!** Your tracker is ready in {where}."
+        text = (messages.PERSONAL_DONE.format(where=where, opens=_next_signup(ctx)) if e.personal
+                else f"⚓ **You're in for {e.week}!** Your tracker is ready in {where}.")
     else:
         text = (f"⚓ **You're in for {e.week}!** Your tracker will appear in {where} at "
                 f"**{format_local(item.next_attempt_utc, tz)}** (your local time).")

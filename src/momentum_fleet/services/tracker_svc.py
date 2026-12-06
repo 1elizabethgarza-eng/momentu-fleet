@@ -52,7 +52,7 @@ class TrackerService:
         required = frozenset(enr.required_days(e.week, e.active_days, e.first_allowed_date))
         return tracker_render.TrackerContext(
             e.week, wd.theme, wd.goals, wd.entries, get_zone(e.timezone), now, required,
-            frozenset(r.local_date for r in wd.reports),
+            frozenset(r.local_date for r in wd.reports), personal=e.personal,
         )
 
     def receipt_text(self, wd: WeekData, day: date, member_mention: str, corrected: bool) -> str:

@@ -43,17 +43,18 @@ class SetupDraft:
     keep_rest_conflicts: bool = False
     started: bool = False
     strict: bool = False      # opt-in per week; never copied by Repeat Last Week
+    personal: bool = False    # a "just for me" week for the current week (sign-up already closed)
 
     def to_payload(self) -> dict[str, Any]:
         return {"goals": [goal_to_dict(g) for g in self.goals], "groups": self.groups,
                 "active_days": sorted(self.active_days), "keep_rest_conflicts": self.keep_rest_conflicts,
-                "started": self.started, "strict": self.strict}
+                "started": self.started, "strict": self.strict, "personal": self.personal}
 
     @classmethod
     def from_payload(cls, p: dict[str, Any]) -> SetupDraft:
         return cls([goal_from_dict(g) for g in p.get("goals", [])], list(p.get("groups", [])),
                    frozenset(p.get("active_days", sorted(WEEKDAYS))), bool(p.get("keep_rest_conflicts", False)),
-                   bool(p.get("started", False)), bool(p.get("strict", False)))
+                   bool(p.get("started", False)), bool(p.get("strict", False)), bool(p.get("personal", False)))
 
     def normalize(self) -> None:
         """Keep goals grouped (in group order, ungrouped last) and re-number sort orders."""
@@ -85,6 +86,8 @@ class SetupContext:
     has_previous: bool
     theme: Theme
     max_goals: int = 50
+    personal: bool = False        # this context is a "just for me" week (the current week, after sign-up closed)
+    late_offer: bool = False      # sign-up for the current week is closed and a "just for me" week is possible
 
 
 class EnrollmentService:
@@ -118,12 +121,21 @@ class EnrollmentService:
         if enrollment is not None:
             has_entries = await self.r.checkins.has_entries(enrollment.id)
             can_edit = enr.can_edit_definitions(week, get_zone(enrollment.timezone), now, has_entries)
+        personal = late_offer = False
+        current = WeekId.of(local_date(now, tz))
+        if not is_open and week != current and local_date(now, tz).weekday() != 6:
+            # Monday afternoon to Saturday: this week's sign-up is over. A "just for me" week is possible.
+            if await self.r.enrollments.for_member_week(guild_id, user_id, current) is None:
+                late_offer = True
+                p = await self.r.drafts.load(guild_id, user_id, DRAFT_KIND, str(current))
+                if p and p.get("personal"):
+                    week, personal, is_open, enrollment = current, True, True, None
         previous = await self.r.enrollments.latest_before(guild_id, user_id, week)
         theme = await self.theme_for(guild_id, week, now)
         settings = await self.r.guilds.get(guild_id)
         cap = settings.max_goals if settings else self.max_goals
         return SetupContext(guild_id, user_id, week, is_open, prefs.timezone, str(prefs.mode), enrollment, can_edit,
-                            previous is not None, theme, cap)
+                            previous is not None, theme, cap, personal, late_offer)
 
     # ------------------------------------------------------------------ drafts
 
@@ -141,7 +153,17 @@ class EnrollmentService:
         await self.r.drafts.delete(ctx.guild_id, ctx.user_id, DRAFT_KIND, str(ctx.week))
 
     async def start_fresh(self, ctx: SetupContext, now: datetime) -> SetupDraft:
-        return await self.save(ctx, SetupDraft(), now)
+        return await self.save(ctx, SetupDraft(personal=ctx.personal), now)
+
+    async def start_personal(self, ctx: SetupContext, now: datetime) -> SetupContext:
+        """Begin a "just for me" draft for the current week; returns the context that now points at it."""
+        if not ctx.late_offer:
+            raise SetupError("A just-for-me week is only for days after this week's sign-up has closed.")
+        if not ctx.personal:
+            current = WeekId.of(local_date(now, get_zone(ctx.timezone)))
+            await self.r.drafts.save(ctx.guild_id, ctx.user_id, DRAFT_KIND, str(current),
+                                     SetupDraft(personal=True).to_payload(), now)
+        return await self.context(ctx.guild_id, ctx.user_id, now)
 
     async def repeat_last_week(self, ctx: SetupContext, now: datetime) -> SetupDraft:
         """Copy definitions, groups, schedule and emojis — never progress, photos or strikes."""
@@ -153,7 +175,7 @@ class EnrollmentService:
         for g in goals:
             if g.group and g.group not in groups:
                 groups.append(g.group)
-        return await self.save(ctx, SetupDraft(goals, groups, prev.active_days), now)
+        return await self.save(ctx, SetupDraft(goals, groups, prev.active_days, personal=ctx.personal), now)
 
     async def edit_existing(self, ctx: SetupContext, now: datetime) -> SetupDraft:
         """Start a draft from the confirmed enrollment (only while edits are allowed)."""
@@ -216,6 +238,8 @@ class EnrollmentService:
         return await self.save(ctx, draft, now)
 
     async def set_strict(self, ctx: SetupContext, draft: SetupDraft, strict: bool, now: datetime) -> SetupDraft:
+        if ctx.personal and strict:
+            raise SetupError("Strict mode is part of the weekly challenge, so it's off for a just-for-me week.")
         draft.strict = strict
         return await self.save(ctx, draft, now)
 
@@ -248,6 +272,8 @@ class EnrollmentService:
             raise SetupError("Choose what to do with goals scheduled on your rest days first.")
         tz = get_zone(ctx.timezone)
         errors = enr.can_confirm(ctx.week, tz, now, len(draft.goals), draft.active_days)
+        if ctx.personal:   # sign-up is closed on purpose: only the goal checks apply
+            errors = [x for x in errors if not x.startswith("Registration")]
         if errors:
             raise SetupError("\n".join(errors))
         if ctx.enrollment is not None:
@@ -264,7 +290,8 @@ class EnrollmentService:
         enrollment = await self.r.enrollments.create(
             guild_id=ctx.guild_id, user_id=ctx.user_id, week=ctx.week, timezone=prefs.timezone, mode=prefs.mode,
             active_days=draft.active_days, goals=draft.goals, confirmed_at=now,
-            first_allowed=enr.first_reportable_date(ctx.week, tz, now), strict=draft.strict,
+            first_allowed=enr.first_reportable_date(ctx.week, tz, now), strict=draft.strict and not ctx.personal,
+            personal=ctx.personal,
         )
         await self.theme_for(ctx.guild_id, ctx.week, now, freeze=True)
         await self.r.outbox.enqueue(
