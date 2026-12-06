@@ -10,7 +10,7 @@ from .common import ts
 
 CHANNEL_KEYS = (
     "main_board", "read_rules", "pause_vacation", "daily_status", "new_week_goals",
-    "weekly_leaderboard", "mindset_reset", "my_goals_category",
+    "weekly_leaderboard", "mindset_reset", "my_goals_category", "introductions",
 )
 
 SETTING_COLUMNS = (

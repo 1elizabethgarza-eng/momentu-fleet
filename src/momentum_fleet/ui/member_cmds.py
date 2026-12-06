@@ -76,7 +76,7 @@ def register(bot: MomentumBot) -> None:
             "• Check in for each active day by 11:59 PM the same day.\n"
             "• Optional ⚔️ Strict mode (in weekly setup): one missed check-in ends that week's challenge.\n"
             "• 🤝 Every Monday around 1 PM you get an accountability buddy. `/buddy`: where buddy messages go, "
-            "your big why, or opt out.\n"
+            "your big why, or opt out. `/intro`: edit your introduction card.\n"
             "• `/pause` and `/resume`: plan a break. `/mydata`: export your data or ask for deletion.\n"
             "Full rules are in the read-rules channel.",
             ephemeral=True,

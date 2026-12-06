@@ -14,7 +14,8 @@ from .domain import permissions as perms
 
 def granted_names(permissions: Any) -> set[str]:
     """Names of permission flags that are True on a discord.Permissions-like object."""
-    return {name for name in perms.REQUIRED["personal"] | perms.BASE | {"pin_messages"} if getattr(permissions, name, False)}
+    names = set().union(*perms.REQUIRED.values())
+    return {name for name in names if getattr(permissions, name, False)}
 
 
 def permission_report(guild: Any, settings: GuildSettings, personal_channel_ids: Iterable[int] = ()) -> list[str]:
@@ -32,7 +33,7 @@ def permission_report(guild: Any, settings: GuildSettings, personal_channel_ids:
         if channel is None:
             problems.append(f"{key}: channel {cid} not found or not visible to the bot.")
             continue
-        check_key = "personal" if key == "my_goals_category" else key
+        check_key = key
         miss = perms.missing(check_key, granted_names(channel.permissions_for(me)))
         if miss:
             problems.append(f"{key} (#{channel.name}): missing {', '.join(miss)}.")

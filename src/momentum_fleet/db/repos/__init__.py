@@ -11,6 +11,7 @@ from .checkins import CheckinRepo
 from .enrollments import EnrollmentRepo
 from .evidence import EvidenceRepo, WeekThemeRepo
 from .guilds import GuildRepo
+from .intros import IntroRepo
 from .members import MemberRepo
 from .ops import AuditRepo, DraftRepo, HeartbeatRepo, MessageRefRepo, PauseRepo
 from .outbox import OutboxRepo
@@ -38,10 +39,11 @@ class Repos:
     exceptions: ExceptionRepo
     renders: RenderStateRepo
     buddies: BuddyRepo
+    intros: IntroRepo
 
     @classmethod
     def of(cls, db: Database) -> Repos:
         return cls(db, GuildRepo(db), MemberRepo(db), EnrollmentRepo(db), CheckinRepo(db), OutboxRepo(db),
                    DraftRepo(db), PauseRepo(db), MessageRefRepo(db), AuditRepo(db), HeartbeatRepo(db),
                    EvidenceRepo(db), WeekThemeRepo(db), StrikeRepo(db), ExemptRepo(db), OutageRepo(db),
-                   SnapshotRepo(db), ExceptionRepo(db), RenderStateRepo(db), BuddyRepo(db))
+                   SnapshotRepo(db), ExceptionRepo(db), RenderStateRepo(db), BuddyRepo(db), IntroRepo(db))

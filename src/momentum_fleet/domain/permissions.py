@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 BASE = frozenset({"view_channel", "send_messages", "embed_links", "read_message_history"})
 
-# Logical channel -> permissions the bot needs there. The bot never needs Manage Channels or Manage Roles.
+# Logical channel -> permissions the bot needs there. Manage Channels only on the My Goals category, to create
+# new members' personal channels (owner decision 2026-12-06). The bot never needs Manage Roles.
 REQUIRED: dict[str, frozenset[str]] = {
     "main_board": BASE,
     "read_rules": BASE | {"pin_messages"},
@@ -17,7 +18,9 @@ REQUIRED: dict[str, frozenset[str]] = {
     "weekly_leaderboard": BASE,
     "mindset_reset": BASE | {"pin_messages"},
     "personal": BASE | {"pin_messages", "attach_files"},
+    "introductions": BASE,
 }
+REQUIRED["my_goals_category"] = REQUIRED["personal"] | {"manage_channels"}
 
 
 def missing(channel_key: str, granted: Iterable[str]) -> list[str]:

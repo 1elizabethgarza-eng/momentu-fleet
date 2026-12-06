@@ -82,7 +82,9 @@ def test_required_permissions():
     assert perms.missing("personal", {"view_channel", "send_messages"}) == [
         "attach_files", "embed_links", "pin_messages", "read_message_history"]
     assert perms.missing("daily_status", perms.BASE) == []
-    assert all("manage_channels" not in p and "manage_roles" not in p for p in perms.REQUIRED.values())
+    assert all("manage_roles" not in p for p in perms.REQUIRED.values())
+    # Manage Channels only on the My Goals category, to create new members' channels (owner decision 2026-12-06)
+    assert [k for k, p in perms.REQUIRED.items() if "manage_channels" in p] == ["my_goals_category"]
 
 
 def test_log_redaction():

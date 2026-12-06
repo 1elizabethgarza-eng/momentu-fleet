@@ -108,6 +108,7 @@ class MomentumBot(commands.Bot):
             checkin_ui,
             community_ui,
             correction_ui,
+            intro_ui,
             member_cmds,
             panels,
             pause_ui,
@@ -119,6 +120,7 @@ class MomentumBot(commands.Bot):
         community_ui.register(self)
         admin_cmds.register(self)
         buddy_ui.register(self)
+        intro_ui.register(self)
 
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         from .ui.router import dispatch

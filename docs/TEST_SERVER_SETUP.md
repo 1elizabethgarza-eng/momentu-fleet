@@ -22,7 +22,8 @@ A private test server and a separate test bot, running on your PC with `DRY_RUN=
 3. **OAuth2 → URL Generator**:
    - Scopes: **bot** and **applications.commands**.
    - Bot permissions: **View Channels**, **Send Messages**, **Embed Links**, **Attach Files**,
-     **Read Message History**, **Pin Messages**.
+     **Read Message History**, **Pin Messages**, and **Manage Channels** (only needed on the My Goals
+     category, so the bot can create a new member's personal channel).
    - Open the generated URL, pick the **TEST** server, **Authorize**.
 
 ## 3. Copy the IDs

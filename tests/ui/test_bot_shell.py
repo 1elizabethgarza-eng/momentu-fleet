@@ -71,7 +71,7 @@ def test_no_privileged_intents():
 async def test_commands_registered_to_guild_only(bot):
     names = {c.name for c in bot.tree.get_commands(guild=bot.guild_obj)}
     assert names == {"setup", "timezone", "help", "admin", "weekly-setup", "checkin", "tracker", "history",
-                     "pause", "resume", "mydata", "buddy", "Use as Proof"}
+                     "pause", "resume", "mydata", "buddy", "intro", "Use as Proof"}
     assert bot.tree.get_commands() == []  # nothing global
     admin = bot.tree.get_command("admin", guild=bot.guild_obj)
     assert {c.name for c in admin.commands} == {"configure", "setting", "bind-member", "status", "post-setup-panel",
@@ -122,7 +122,7 @@ def fake_channel(name, granted):
 
 def test_permission_report():
     s = GuildSettings(GUILD, channels={k: i + 1 for i, k in enumerate(CHANNEL_KEYS)})
-    channels = {i + 1: fake_channel(k, REQUIRED["personal" if k == "my_goals_category" else k])
+    channels = {i + 1: fake_channel(k, REQUIRED[k])
                 for i, k in enumerate(CHANNEL_KEYS)}
     channels[500] = fake_channel("ana-goals", BASE)  # missing pin + attach
     guild = SimpleNamespace(me=object(), get_channel=channels.get)

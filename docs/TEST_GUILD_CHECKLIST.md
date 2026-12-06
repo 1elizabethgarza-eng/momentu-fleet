@@ -62,7 +62,7 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 ## Community and mindset (Phase 4)
 - [ ] Sunday 08:00 Chicago: the theme post appears once in main-board with the colour square, quote, theme line and principle.
 - [ ] `/admin post-rules`: rules are posted and pinned in read-rules; posting again pins the new one and unpins the old one.
-- [ ] **Get Started** as a new member: time zone (try a typo first), then Proof/Honor, then **Set Up My Week**.
+- [ ] **Get Started** as a new member: the intro comes first (see Introductions below), then time zone (try a typo first), then Proof/Honor, then **Set Up My Week**.
 - [ ] `/admin post-mindset-panel`: four buttons; each exercise is private, readable on a phone in 3–5 minutes, and **Choose One Small Action** works.
 - [ ] Receipts show the reactions hint under the approved Daily Reflection footer; try the 🎉 💪 ❤️ reactions.
 - [ ] Reflection prompts stay off until `/admin setting reflection_prompts on`; then Monday, Wednesday and Sunday 09:00 posts appear.
@@ -85,3 +85,13 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] Choose DM with DMs closed from server members: messages land in the personal channel and `/admin pairs` shows ✉️⚠️.
 - [ ] Thursday 9 AM halfway check and Sunday 5 PM thank-you arrive once; a thanks note reaches the buddy.
 - [ ] `/admin setting buddies_enabled off` stops pairing the next Monday.
+
+## Introductions (new members)
+- [ ] One-time setup: create an **introductions** channel where members can read but not send (the bot needs View, Send, Embed Links). Run `/admin configure role:introductions channel:#introductions`.
+- [ ] Give the bot **Manage Channels** on the **My Goals** category. The startup log stops warning about it.
+- [ ] With a **test account** that has no channel: **Get Started** opens "Create your intro" (channel name, about you, what you're working on).
+- [ ] After submitting: a new channel appears in My Goals with the chosen name; the intro card is pinned there with **Edit intro**; the same card is in introductions; main-board says welcome with a link; the alert channel says "New member".
+- [ ] **Continue** goes on to time zone, mode and buddy messages as before.
+- [ ] **Edit intro** (or `/intro`) updates both cards. Pressing someone else's Edit button is refused.
+- [ ] Without Manage Channels: the intro is saved, admins are alerted, and **Get Started** later offers **Create my channel** (no retyping).
+- [ ] Existing members (you and your friend): `/intro` adds a card to your channel and introductions, with no welcome post.

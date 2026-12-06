@@ -101,6 +101,11 @@ async def get_started(bot, interaction, args) -> None:
         await reply(interaction, txt.GET_STARTED_DONE.format(timezone=prefs.timezone,
                                                              mode=MODE_NAMES[str(prefs.mode)]), view=_setup_week_view())
         return
+    member = await bot.repos.members.get(_gid(bot, interaction), interaction.user.id)
+    if member is None or not member.personal_channel_id:   # new member: intro + their own channel first
+        from .intro_ui import start_intro
+        await start_intro(bot, interaction)
+        return
     await interaction.response.send_modal(c.modal("Get Started", c.cid("gs", "tz"), [
         c.text_input("Your time zone (city based)", "tz", max_length=60, placeholder="America/Chicago")]))
 
@@ -251,10 +256,14 @@ async def data_confirm(bot, interaction, args) -> None:
         raise UserFacingError("Only Momentum Fleet admins can review data requests.")
     rid, action = int(args[0]), args[1]
     now = bot.clock.now()
+    req = await bot.privacy_svc.get(rid)
+    intro = await bot.repos.intros.get(req.guild_id, req.user_id) if req and action != "deny" else None
     try:
         uid = await bot.privacy_svc.decide(rid, action, interaction.user.id, now)
     except PrivacyError as exc:
         raise UserFacingError(str(exc)) from None
+    from .intro_ui import delete_cards
+    await delete_cards(bot, intro)   # their own words: the intro cards go too (the welcome post stays)
     key = f"data_request:{rid}"
     await bot.repos.outbox.enqueue(dedupe_key=key, kind="dm", guild_id=_gid(bot, interaction), now=now, due=now,
                                    payload={"user_id": uid, "content": txt.DELETION_DONE[action], "buttons": []})

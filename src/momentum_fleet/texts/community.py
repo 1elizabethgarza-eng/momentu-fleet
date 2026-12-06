@@ -21,11 +21,12 @@ RULES = (
     "setup): one missed check-in ends that week's challenge.\n"
     "**5. Be a teammate.** Cheer people on with reactions and replies. Encouragement, never ridicule.\n"
     "**6. Your accountability buddy 🤝** Every Monday around 1 PM you're paired with a buddy (sometimes a "
-    "group of three) from this week's members. Your buddy's goals and big why show up in your channel (or "
-    "your DMs, if you choose in **/buddy**). Cheer each other on with one tap, any day. ⚔️ Strict members are "
-    "paired together; one miss and you lose your buddy for the week. Don't want a buddy? Tap **Opt out**.\n"
+    "group of three) from this week's members. Once, at the start of the week, your buddy's goals and big why "
+    "show up in your channel (or your DMs, if you choose in **/buddy**). Cheer each other on with one tap, "
+    "any day. ⚔️ Strict members are paired together; one miss and you lose your buddy for the week. "
+    "Don't want a buddy? Tap **Opt out**.\n"
     "**7. Need a break?** Use **pause-vacation-button**. Feeling stuck? Try **mindset-reset**.\n\n"
-    "Tap **Get Started** to set your time zone and mode privately."
+    "Tap **Get Started** to introduce yourself, get your own goals channel, and set your time zone and mode."
 )
 
 GET_STARTED_DONE = (

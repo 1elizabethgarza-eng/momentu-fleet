@@ -1,0 +1,319 @@
+"""Member introductions (owner request 2026-12-06).
+
+A new member's first Get Started step: write a short intro and pick a channel name. The bot then
+1. creates their personal channel in the My Goals category (permissions synced with the category) and binds it,
+2. pins an intro card there, with an **Edit intro** button only they can use,
+3. posts the same card in the introductions channel (cards only: the owner sets it so members can't type there),
+4. welcomes them on main-board with a link to their intro, and tells the admins.
+The intro is saved before anything is created, so a failed step can be finished later without retyping.
+Existing members (who already have a channel) can add or edit their intro with /intro.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING
+
+import discord
+from discord import app_commands
+
+from ..domain.intros import ABOUT_MAX, NAME_MAX, WORKING_ON_MAX, channel_slug, unique_name
+from ..texts import intros as txt
+from . import components as c
+from .notify import post_to_id
+from .publisher import NO_MENTIONS
+from .router import UserFacingError, reply, route
+
+if TYPE_CHECKING:
+    from ..bot import MomentumBot
+    from ..db.repos.intros import Intro
+
+log = logging.getLogger(__name__)
+CARD_COLOR = 0x5865F2
+_busy: set[int] = set()   # members whose channel is being created right now (double-tap guard)
+
+
+class ChannelError(RuntimeError):
+    pass
+
+
+def _gid(bot: MomentumBot, interaction: discord.Interaction) -> int:
+    return interaction.guild_id or bot.cfg.guild.guild_id
+
+
+def _display(interaction: discord.Interaction) -> str:
+    return (getattr(interaction.user, "display_name", None) or getattr(interaction.user, "name", None)
+            or "a new member")
+
+
+# ------------------------------------------------------------------ cards
+
+
+def card_embed(intro: Intro, name: str, channel_id: int | None) -> discord.Embed:
+    parts = [txt.CARD_ABOUT.format(about=intro.about), txt.CARD_WORKING.format(working_on=intro.working_on)]
+    if channel_id:
+        parts.append(txt.CARD_CHANNEL.format(channel=f"<#{channel_id}>"))
+    e = discord.Embed(title=txt.CARD_TITLE.format(name=name), description="\n\n".join(parts), color=CARD_COLOR)
+    e.set_footer(text=txt.CARD_FOOTER)
+    return e
+
+
+def card_view(user_id: int) -> discord.ui.View:
+    v = c.view(timeout=None)
+    c.button(v, txt.EDIT_BUTTON, c.cid("in", "ed", user_id), emoji="✏️")
+    return v
+
+
+def intro_modal(custom_id: str, *, title: str, ask_name: bool, about: str = "", working_on: str = "",
+                name: str = "") -> discord.ui.Modal:
+    fields = []
+    if ask_name:
+        fields.append(c.text_input(txt.NAME_LABEL, "name", default=name, max_length=NAME_MAX,
+                                   placeholder=txt.NAME_PLACEHOLDER))
+    fields += [c.text_input(txt.ABOUT_LABEL, "about", default=about, max_length=ABOUT_MAX,
+                            placeholder=txt.ABOUT_PLACEHOLDER, long=True),
+               c.text_input(txt.WORKING_LABEL, "work", default=working_on, max_length=WORKING_ON_MAX,
+                            placeholder=txt.WORKING_PLACEHOLDER, long=True)]
+    return c.modal(title, custom_id, fields)
+
+
+def _clean(text: str) -> str:
+    return "\n".join(" ".join(line.split()) for line in (text or "").strip().splitlines()).strip()
+
+
+# ------------------------------------------------------------------ Discord side effects
+
+
+async def _channel(bot: MomentumBot, cid: int):
+    return bot.get_channel(cid) or await bot.fetch_channel(cid)
+
+
+async def create_personal_channel(bot: MomentumBot, guild_id: int, user_id: int, wanted: str, display: str) -> int:
+    s = await bot.repos.guilds.get(guild_id)
+    cat_id = s.channel("my_goals_category") if s else 0
+    if not cat_id:
+        raise ChannelError("the My Goals category is not configured (/admin configure).")
+    guild = bot.get_guild(guild_id)
+    category = guild.get_channel(cat_id) if guild else None
+    if guild is None or category is None:
+        raise ChannelError("the My Goals category was not found.")
+    name = unique_name(channel_slug(wanted, fallback=channel_slug(display)), [ch.name for ch in guild.channels])
+    try:
+        ch = await guild.create_text_channel(name, category=category, topic=f"{display}'s goals · Momentum Fleet",
+                                             reason="Momentum Fleet: new member's personal channel")
+    except discord.HTTPException as exc:
+        raise ChannelError(f"Discord refused ({exc.status}: {exc.text or 'no details'}).") from None
+    await bot.repos.members.bind_channel(guild_id, user_id, ch.id, bot.clock.now())
+    await bot.repos.audit.record(guild_id=guild_id, actor_id=user_id, action="intro.channel", target=str(ch.id),
+                                 now=bot.clock.now())
+    return ch.id
+
+
+async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: bool) -> str | None:
+    """Pin the card in the member's channel, post it in introductions and (once) welcome them on main-board.
+    Returns a link to the intro (introductions copy if there is one)."""
+    gid, uid = intro.guild_id, intro.user_id
+    now = bot.clock.now()
+    member = await bot.repos.members.get(gid, uid)
+    own = member.personal_channel_id if member else None
+    embed, mention = card_embed(intro, display, own), f"<@{uid}>"
+    refs: dict[str, int | None] = {}
+    link = None
+    if own and not intro.card_message_id:
+        msg = await (await _channel(bot, own)).send(mention, embed=embed, view=card_view(uid),
+                                                    allowed_mentions=NO_MENTIONS)
+        refs.update(card_channel_id=own, card_message_id=msg.id)
+        link = msg.jump_url
+        try:
+            await msg.pin(reason="Momentum Fleet intro")
+        except discord.HTTPException as exc:
+            log.warning("Could not pin intro for %s: %s", uid, exc)
+    s = await bot.repos.guilds.get(gid)
+    intro_ch = s.channel("introductions") if s else 0
+    if intro_ch and not intro.intro_message_id:
+        msg = await (await _channel(bot, intro_ch)).send(mention, embed=card_embed(intro, display, own),
+                                                         view=card_view(uid), allowed_mentions=NO_MENTIONS)
+        refs.update(intro_channel_id=intro_ch, intro_message_id=msg.id)
+        link = msg.jump_url
+    await bot.repos.intros.set_refs(gid, uid, now, **refs)
+    board = s.channel("main_board") if s else 0
+    if welcome and board and not intro.welcome_message_id and link:
+        text = txt.WELCOME.format(member=mention, link=link, channel=f"<#{own}>" if own else "their channel")
+        msg = await (await _channel(bot, board)).send(
+            text, allowed_mentions=discord.AllowedMentions(everyone=False, roles=False,
+                                                           users=[discord.Object(id=uid)]))
+        await bot.repos.intros.set_refs(gid, uid, now, welcome_message_id=msg.id)
+    return link
+
+
+async def refresh_cards(bot: MomentumBot, intro: Intro, display: str) -> None:
+    member = await bot.repos.members.get(intro.guild_id, intro.user_id)
+    own = member.personal_channel_id if member else None
+    for ch_id, msg_id in ((intro.card_channel_id, intro.card_message_id),
+                          (intro.intro_channel_id, intro.intro_message_id)):
+        if not (ch_id and msg_id):
+            continue
+        try:
+            await (await _channel(bot, ch_id)).get_partial_message(msg_id).edit(
+                embed=card_embed(intro, display, own), view=card_view(intro.user_id))
+        except discord.HTTPException as exc:
+            log.info("Intro card %s not updated: %s", msg_id, exc)
+
+
+async def delete_cards(bot: MomentumBot, intro: Intro | None) -> None:
+    """Privacy deletion: remove the bot's intro cards (the member's own words). The welcome post stays."""
+    if intro is None:
+        return
+    for ch_id, msg_id in ((intro.card_channel_id, intro.card_message_id),
+                          (intro.intro_channel_id, intro.intro_message_id)):
+        if ch_id and msg_id:
+            try:
+                await (await _channel(bot, ch_id)).get_partial_message(msg_id).delete()
+            except (discord.HTTPException, KeyError) as exc:
+                log.info("Intro card %s not deleted: %s", msg_id, exc)
+
+
+async def _alert(bot: MomentumBot, guild_id: int, text: str) -> None:
+    s = await bot.repos.guilds.get(guild_id)
+    if s and s.alert_channel_id:
+        try:
+            await post_to_id(bot, s.alert_channel_id, text)
+        except discord.HTTPException as exc:
+            log.warning("Admin alert not posted: %s", exc)
+
+
+# ------------------------------------------------------------------ flow
+
+
+def _continue_view() -> discord.ui.View:
+    v = c.view()
+    c.button(v, "Continue", c.cid("gs", "open"), style=discord.ButtonStyle.success, emoji="➡️")
+    return v
+
+
+def _retry_view() -> discord.ui.View:
+    v = c.view()
+    c.button(v, "Create my channel", c.cid("in", "mk"), style=discord.ButtonStyle.success, emoji="📍")
+    return v
+
+
+async def start_intro(bot: MomentumBot, interaction: discord.Interaction) -> None:
+    """Called by Get Started when the member has no personal channel yet."""
+    intro = await bot.repos.intros.get(_gid(bot, interaction), interaction.user.id)
+    if intro is not None:
+        await reply(interaction, txt.CREATE_RETRY, view=_retry_view())
+        return
+    await interaction.response.send_modal(intro_modal(c.cid("in", "new"), title=txt.MODAL_TITLE, ask_name=True))
+
+
+async def _finish(bot: MomentumBot, interaction: discord.Interaction, intro: Intro) -> None:
+    gid, uid, display = intro.guild_id, intro.user_id, _display(interaction)
+    if uid in _busy:
+        raise UserFacingError("Hang on, your channel is being created. 🙂")
+    _busy.add(uid)
+    try:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        member = await bot.repos.members.get(gid, uid)
+        if member is None or not member.personal_channel_id:
+            try:
+                await create_personal_channel(bot, gid, uid, intro.channel_name, display)
+            except ChannelError as exc:
+                await _alert(bot, gid, txt.ADMIN_FAILED.format(member=f"<@{uid}>", error=exc))
+                await reply(interaction, txt.CHANNEL_FAILED)
+                return
+        await post_cards(bot, await bot.repos.intros.get(gid, uid), display, welcome=True)
+        member = await bot.repos.members.get(gid, uid)
+        channel = f"<#{member.personal_channel_id}>"
+        await _alert(bot, gid, txt.ADMIN_NEW.format(member=f"<@{uid}>", channel=channel))
+        await reply(interaction, txt.CREATED.format(channel=channel), view=_continue_view())
+    finally:
+        _busy.discard(uid)
+
+
+@route("in", "new")
+async def intro_submit(bot, interaction, args) -> None:
+    v = c.modal_values(interaction)
+    about, work = _clean(v.get("about", "")), _clean(v.get("work", ""))
+    if not about or not work:
+        raise UserFacingError("Please fill in both parts of your intro.")
+    gid, uid = _gid(bot, interaction), interaction.user.id
+    now = bot.clock.now()
+    await bot.repos.members.ensure(gid, uid, now)
+    intro = await bot.repos.intros.save_text(gid, uid, now, about=about, working_on=work,
+                                             channel_name=" ".join(v.get("name", "").split()))
+    await _finish(bot, interaction, intro)
+
+
+@route("in", "mk")
+async def intro_make_channel(bot, interaction, args) -> None:
+    intro = await bot.repos.intros.get(_gid(bot, interaction), interaction.user.id)
+    if intro is None:
+        await start_intro(bot, interaction)
+        return
+    await _finish(bot, interaction, intro)
+
+
+@route("in", "ed")
+async def intro_edit(bot, interaction, args) -> None:
+    uid = int(args[0])
+    if uid != interaction.user.id:
+        raise UserFacingError(txt.NOT_YOURS)
+    intro = await bot.repos.intros.get(_gid(bot, interaction), uid)
+    if intro is None:
+        raise UserFacingError(txt.NO_INTRO_YET)
+    await interaction.response.send_modal(intro_modal(c.cid("in", "edm", uid), title=txt.EDIT_TITLE, ask_name=False,
+                                                      about=intro.about, working_on=intro.working_on))
+
+
+@route("in", "edm")
+async def intro_edit_submit(bot, interaction, args) -> None:
+    uid = int(args[0])
+    if uid != interaction.user.id:
+        raise UserFacingError(txt.NOT_YOURS)
+    v = c.modal_values(interaction)
+    about, work = _clean(v.get("about", "")), _clean(v.get("work", ""))
+    if not about or not work:
+        raise UserFacingError("Please fill in both parts of your intro.")
+    gid = _gid(bot, interaction)
+    if await bot.repos.intros.get(gid, uid) is None:
+        raise UserFacingError(txt.NO_INTRO_YET)
+    intro = await bot.repos.intros.save_text(gid, uid, bot.clock.now(), about=about, working_on=work)
+    await refresh_cards(bot, intro, _display(interaction))
+    await reply(interaction, txt.EDIT_SAVED)
+
+
+@route("in", "add")
+async def intro_add_submit(bot, interaction, args) -> None:
+    """/intro for a member who already has a channel: post the cards (no main-board welcome: not new)."""
+    v = c.modal_values(interaction)
+    about, work = _clean(v.get("about", "")), _clean(v.get("work", ""))
+    if not about or not work:
+        raise UserFacingError("Please fill in both parts of your intro.")
+    gid, uid, now = _gid(bot, interaction), interaction.user.id, bot.clock.now()
+    await bot.repos.members.ensure(gid, uid, now)
+    intro = await bot.repos.intros.save_text(gid, uid, now, about=about, working_on=work)
+    await post_cards(bot, intro, _display(interaction), welcome=False)
+    await reply(interaction, txt.EDIT_SAVED)
+
+
+# ------------------------------------------------------------------ /intro
+
+
+def register(bot: MomentumBot) -> None:
+    @app_commands.command(name="intro", description="Write or edit your introduction card")
+    @app_commands.guild_only()
+    async def intro_cmd(interaction: discord.Interaction) -> None:
+        gid, uid = _gid(bot, interaction), interaction.user.id
+        intro = await bot.repos.intros.get(gid, uid)
+        member = await bot.repos.members.get(gid, uid)
+        if intro is not None and member is not None and member.personal_channel_id:
+            await interaction.response.send_modal(intro_modal(c.cid("in", "edm", uid), title=txt.EDIT_TITLE,
+                                                              ask_name=False, about=intro.about,
+                                                              working_on=intro.working_on))
+        elif member is None or not member.personal_channel_id:
+            await start_intro(bot, interaction)
+        else:
+            await interaction.response.send_modal(intro_modal(c.cid("in", "add"), title=txt.MODAL_TITLE,
+                                                              ask_name=False))
+
+    bot.tree.add_command(intro_cmd, guild=bot.guild_obj)

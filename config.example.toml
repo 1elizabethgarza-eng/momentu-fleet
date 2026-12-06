@@ -18,7 +18,8 @@ daily_status = 0             # Accountability / daily-check-in-status
 new_week_goals = 0           # Accountability / new-week-goals
 weekly_leaderboard = 0       # Accountability / weekly-leaderboard
 mindset_reset = 0            # Lounge / mindset-reset
-my_goals_category = 0        # "My Goals" category (personal channels live here)
+my_goals_category = 0        # "My Goals" category (personal channels live here; the bot creates new ones)
+introductions = 0            # intro cards only (set it so members can't type there)
 
 [schedule]
 announcement_weekday = "sunday"         # Shared weekly announcement in new-week-goals
