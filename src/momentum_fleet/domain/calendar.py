@@ -168,9 +168,22 @@ def is_on_time(submitted: datetime, d: date, tz: ZoneInfo) -> bool:
     return submitted < checkin_deadline(d, tz)
 
 
-def reminder_instant(d: date, tz: ZoneInfo) -> datetime:
-    """Private pre-deadline reminder for date D: 8:00 PM local on D."""
-    return local_instant(d, REMINDER_TIME, tz)
+def reminder_instant(d: date, tz: ZoneInfo, at: time | None = None) -> datetime:
+    """Private pre-deadline reminder for date D: 8:00 PM local on D, or the member's chosen time."""
+    return local_instant(d, at or REMINDER_TIME, tz)
+
+
+REMINDER_CHOICES = ("18:00", "19:00", "20:00", "21:00", "22:00")   # the member picks one, or "off"
+
+
+def parse_reminder(value: str | None) -> time | None:
+    """A stored reminder setting as a time; None means 'off'. Unknown values fall back to the default."""
+    if value == "off":
+        return None
+    if value in REMINDER_CHOICES:
+        hh, mm = value.split(":")
+        return time(int(hh), int(mm))
+    return REMINDER_TIME
 
 
 def registration_opens(week: WeekId, tz: ZoneInfo) -> datetime:

@@ -49,3 +49,19 @@ async def test_recovery_buttons(bot):  # noqa: F811
 
     i = await press(bot, f"mf:rc:mind:{eid}", user=999)                # Mindset Reset is fine for anyone
     assert "MINDSET RESET" in i.response.calls[0][1]["content"]
+
+
+async def test_reminders_command(bot):  # noqa: F811
+    from types import SimpleNamespace
+
+    from test_flows import FakeInteraction
+    cmd = bot.tree.get_command("reminders", guild=bot.guild_obj)
+    i = FakeInteraction()
+    await cmd.callback(i, SimpleNamespace(value="21:00"))
+    assert "Saved" in i.last() and "9:00 PM" in i.last()
+    i = FakeInteraction()
+    await cmd.callback(i, None)                                          # just shows the current setting
+    assert "9:00 PM" in i.last() and "Saved" not in i.last()
+    i = FakeInteraction()
+    await cmd.callback(i, SimpleNamespace(value="off"))
+    assert "is **off**" in i.last()

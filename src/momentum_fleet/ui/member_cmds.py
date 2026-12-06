@@ -20,6 +20,10 @@ MODE_LABELS = {
 }
 
 
+REMINDER_LABELS = {"18:00": "6:00 PM", "19:00": "7:00 PM", "20:00": "8:00 PM (default)", "21:00": "9:00 PM",
+                   "22:00": "10:00 PM", "off": "Off"}
+
+
 async def timezone_autocomplete(_: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
     return [app_commands.Choice(name=z, value=z) for z in search_timezones(current)]
 
@@ -63,6 +67,20 @@ def register(bot: MomentumBot) -> None:
             return
         await interaction.response.send_message(describe(res, res.timezone), ephemeral=True)
 
+    @app_commands.command(name="reminders", description="Pick the time of your daily check-in reminder, or turn it off")
+    @app_commands.describe(time="When to remind you, your local time (only if you haven't checked in yet)")
+    @app_commands.choices(time=[app_commands.Choice(name=label, value=value) for value, label in REMINDER_LABELS.items()])
+    @app_commands.guild_only()
+    async def reminders_cmd(interaction: discord.Interaction, time: app_commands.Choice[str] | None = None) -> None:
+        from ..texts import messages
+        gid = interaction.guild_id or bot.cfg.guild.guild_id
+        if time is not None:
+            await bot.repos.members.set_reminder_time(gid, interaction.user.id,
+                                                      None if time.value == "20:00" else time.value, bot.clock.now())
+        current = await bot.repos.members.reminder_time(gid, interaction.user.id) or "20:00"
+        text = messages.REMINDER_OFF if current == "off" else messages.REMINDER_AT.format(time=REMINDER_LABELS[current])
+        await interaction.response.send_message(("✅ Saved. " if time is not None else "") + text, ephemeral=True)
+
     @app_commands.command(name="help", description="How Momentum Fleet works")
     @app_commands.guild_only()
     async def help_cmd(interaction: discord.Interaction) -> None:
@@ -72,7 +90,8 @@ def register(bot: MomentumBot) -> None:
         await interaction.response.send_message(
             "**Momentum Fleet**\n"
             "• `/setup`: set your time zone and Proof/Honor mode.\n"
-            "• `/timezone`: change your time zone for future weeks.\n"
+            "• `/timezone`: change your time zone for future weeks. `/reminders`: move or turn off your daily "
+            "reminder.\n"
             "• `/weekly-setup`: set your goals for the week. `/checkin`: report a day. `/tracker`, `/history`.\n"
             "• Proof photos: post them in your channel, then long-press the post → Apps → **Use as Proof**.\n"
             "• Join each week from Sunday 12:00 AM until Monday 11:59 AM, your local time.\n"
@@ -165,6 +184,6 @@ def register(bot: MomentumBot) -> None:
         except (UserFacingError, ValueError) as exc:
             await interaction.response.send_message(str(exc), ephemeral=True)
 
-    for cmd in (setup_cmd, timezone_cmd, help_cmd, weekly_setup_cmd, checkin_cmd, tracker_cmd, history_cmd,
+    for cmd in (setup_cmd, timezone_cmd, reminders_cmd, help_cmd, weekly_setup_cmd, checkin_cmd, tracker_cmd, history_cmd,
                 use_as_proof):
         bot.tree.add_command(cmd, guild=guild)

@@ -50,6 +50,24 @@ class MemberRepo:
         assert member is not None
         return member
 
+    async def reminder_time(self, guild_id: int, user_id: int) -> str | None:
+        """The member's daily reminder setting: None = default 8 PM, 'off', or 'HH:MM' (local)."""
+        row = await self.db.fetchone("SELECT reminder_time FROM members WHERE guild_id = ? AND user_id = ?",
+                                     (guild_id, user_id))
+        return row["reminder_time"] if row else None
+
+    async def reminder_times(self, guild_id: int) -> dict[int, str]:
+        """Members who changed their reminder (anyone missing uses the default)."""
+        rows = await self.db.fetchall(
+            "SELECT user_id, reminder_time FROM members WHERE guild_id = ? AND reminder_time IS NOT NULL", (guild_id,))
+        return {r["user_id"]: r["reminder_time"] for r in rows}
+
+    async def set_reminder_time(self, guild_id: int, user_id: int, value: str | None, now: datetime) -> None:
+        await self.ensure(guild_id, user_id, now)
+        async with self.db.transaction():
+            await self.db.execute("UPDATE members SET reminder_time = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
+                                  (value, ts(now), guild_id, user_id))
+
     async def bind_channel(self, guild_id: int, user_id: int, channel_id: int, now: datetime) -> Member | None:
         """Map a personal channel to a member. Returns the previous owner if the channel was moved."""
         async with self.db.transaction():

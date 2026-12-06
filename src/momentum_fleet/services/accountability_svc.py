@@ -27,6 +27,7 @@ from ..domain.calendar import (
     get_zone,
     local_date,
     local_instant,
+    parse_reminder,
     registration_closes,
     reminder_instant,
     week_finalize_instant,
@@ -116,16 +117,20 @@ class AccountabilityService:
     # ------------------------------------------------------------------ reminders
 
     async def queue_daily_reminders(self, now: datetime) -> int:
-        """8:00 PM local on D for an unreported required date D, only before D's deadline."""
+        """8:00 PM local (or the member's chosen time) on D for an unreported required date D, before D's deadline."""
         n = 0
         live = [e for e in await self.live_enrollments(now) if e.status == EnrollmentStatus.ENROLLED]
         weeks = await self.member_weeks(live)  # no automated reminders after a challenge is lost
+        chosen = await self.r.members.reminder_times(self.guild_id)   # personal times (owner request 2026-12-06)
         for e in live:
             mw = weeks[e.id]
+            when = parse_reminder(chosen.get(e.user_id))
+            if when is None:
+                continue   # the member turned the optional daily reminder off
             state = strikes.evaluate(mw.required, mw.reports.keys(), lambda x, tz=mw.tz: checkin_deadline(x, tz), now,
                                      held_days=mw.held)
             for d in mw.required:
-                at, deadline = reminder_instant(d, mw.tz), checkin_deadline(d, mw.tz)
+                at, deadline = reminder_instant(d, mw.tz, when), checkin_deadline(d, mw.tz)
                 if d in mw.reports or not at <= now < deadline:
                     continue
                 content = approved.CLOCK_IS_TICKING.format(member=f"<@{e.user_id}>") + "\n" + \

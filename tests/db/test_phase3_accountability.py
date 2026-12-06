@@ -384,3 +384,17 @@ async def test_strong_comebacks_section(repos, setup_svc):
                                         updated_at=None, tz=ZoneInfo("UTC"), comebacks=[(USER, 4)]))
     assert text.index("Challenge Not Completed") < text.index("🔥 **Strong Comebacks**")
     assert f"<@{USER}> · on time for the last 4 check-ins" in text
+
+
+async def test_personal_reminder_time_and_off(repos, setup_svc):
+    await join(setup_svc)
+    await join(setup_svc, OTHER)
+    a = acc(repos, setup_svc)
+    await repos.members.set_reminder_time(GUILD, USER, "18:00", SUN)
+    await repos.members.set_reminder_time(GUILD, OTHER, "off", SUN)
+    assert await a.queue_daily_reminders(chi(2027, 1, 4, 17, 59)) == 0
+    assert await a.queue_daily_reminders(chi(2027, 1, 4, 18)) == 1          # USER at 6 PM
+    assert await a.queue_daily_reminders(chi(2027, 1, 4, 20)) == 0          # OTHER turned it off
+    assert await repos.outbox.get(f"remind:{GUILD}:{OTHER}:{W1}:{MON}") is None
+    await repos.members.set_reminder_time(GUILD, OTHER, None, SUN)          # back to the default
+    assert await a.queue_daily_reminders(chi(2027, 1, 5, 20)) == 2

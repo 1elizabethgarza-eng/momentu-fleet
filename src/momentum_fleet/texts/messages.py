@@ -109,3 +109,9 @@ NOT_YOUR_RECOVERY = "These buttons are for the member this message is about. �
 # ------------------------------------------------------------------ strong comebacks (owner request 2026-12-06)
 STRONG_COMEBACKS_TITLE = "🔥 **Strong Comebacks**: fell behind, came back, finished on time"
 STRONG_COMEBACK_LINE = "{member} · on time for the last {days} check-ins"
+
+# ------------------------------------------------------------------ /reminders (owner request 2026-12-06)
+REMINDER_AT = ("⏰ Your daily reminder comes at **{time}** your local time, only on days you haven't checked in yet. "
+               "Warnings and the 11:59 PM deadline stay the same for everyone.")
+REMINDER_OFF = ("⏰ Your daily reminder is **off**. Check-ins are still due by 11:59 PM, and missed-check-in "
+                "warnings still come. Turn it back on any time with **/reminders**.")
