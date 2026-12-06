@@ -315,16 +315,15 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
     @app_commands.check(admin_check)
     async def post_voice_call(interaction: discord.Interaction) -> None:
         from ..domain.podcast import episode_week
-        from ..texts import podcast as ptxt
         from . import notify
-        from .podcast_ui import call_buttons
+        from .podcast_ui import call_buttons, call_text
         s = await bot.repos.guilds.get(interaction.guild_id)
         if not s or not s.channel("podcast"):
             await interaction.response.send_message(
                 "Set up the podcast channel first: `/admin configure role:podcast channel:#your-channel`.", ephemeral=True)
             return
         week = episode_week(bot.clock.now())
-        await notify.post(bot, "podcast", ptxt.VOICE_CALL.format(week=week.short), buttons=call_buttons())
+        await notify.post(bot, "podcast", call_text(week), buttons=call_buttons())
         await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
                                      action="post-voice-call", target=str(week), now=bot.clock.now())
         await interaction.response.send_message("Call for voice notes posted.", ephemeral=True)

@@ -1,9 +1,22 @@
 """Weekly podcast texts (owner request 2026-12-06). NOT approved copy: the owner may revise."""
 
+# One question per week, in this order, then it starts over (owner choice 2026-12-06).
+PROMPTS = (
+    "What's one win from this week, big or small?",
+    "What was hard this week, and how did you handle it?",
+    "What challenge did you push through?",
+    "What are you excited about for next week?",
+    "What's one tip that's helping you stay on track?",
+    "Who or what motivated you this week?",
+    "What did you learn about yourself this week?",
+    "If you could tell your past self one thing, what would it be?",
+)
+
 VOICE_CALL = (
     "🎙️ **MOMENTUM FLEET PODCAST · voices for {week}**\n"
-    "This week's episode is open for your voice! Share how your week went, a win, a struggle, or a tip that "
-    "helped you. Up to **60 seconds**.\n"
+    "This week's episode is open for your voice! Up to **60 seconds**.\n\n"
+    "💬 **This week's question:** {prompt}\n"
+    "_(Or just tell us how your week is going.)_\n\n"
     "Record a voice memo on your phone, then tap **Add my voice note**. Only admins hear it before the episode, "
     "and you can replace or remove it until it's published."
 )

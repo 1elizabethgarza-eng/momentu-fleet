@@ -9,6 +9,7 @@ from test_phase3_flows import chi, make_bot, posts, tick_at
 
 from momentum_fleet.domain import podcast as rules
 from momentum_fleet.domain.calendar import WeekId
+from momentum_fleet.texts import podcast as txt
 from momentum_fleet.ui import podcast_ui
 from momentum_fleet.ui.router import dispatch
 
@@ -140,3 +141,13 @@ async def test_mydata_export_and_deletion_cover_voice_notes(bot):
     rid = await bot.privacy_svc.request_deletion(USER, bot.clock.now())
     await press(bot, f"mf:dr:ok:{rid}:delete", user=1)
     assert await bot.repos.voice_notes.get(note.id) is None and not Path(note.file_path).exists()
+
+
+def test_weekly_question_rotates_through_all_eight():
+    from momentum_fleet.domain.calendar import WeekId as W
+    weeks = [W.of(W(2026, 50).monday + __import__("datetime").timedelta(weeks=n)) for n in range(9)]
+    picks = [rules.prompt_index(w, len(txt.PROMPTS)) for w in weeks]
+    assert sorted(picks[:8]) == list(range(8)) and picks[8] == picks[0]       # all eight, then it starts over
+    text = podcast_ui.call_text(W1)
+    assert "This week's question:** " + txt.PROMPTS[rules.prompt_index(W1, 8)] in text
+    assert "how your week is going" in text

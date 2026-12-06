@@ -108,12 +108,11 @@ class Worker:
                 not_after=at + ANNOUNCEMENT_GRACE)
         call = voice_call_due(s.announcement_timezone, now) if s.channel("podcast") else None
         if call:   # podcast: Thursday call for voice notes (only once a podcast channel is configured)
-            from ..texts import podcast as podcast_txt
-            from ..ui.podcast_ui import call_buttons
+            from ..ui.podcast_ui import call_buttons, call_text
             week, at = call
             await outbox.enqueue(
                 dedupe_key=f"voicecall:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
-                payload={"channel_key": "podcast", "content": podcast_txt.VOICE_CALL.format(week=week.short),
+                payload={"channel_key": "podcast", "content": call_text(week),
                          "buttons": call_buttons()},
                 not_after=at + ANNOUNCEMENT_GRACE)
         recap = recap_due(s.announcement_timezone, now)

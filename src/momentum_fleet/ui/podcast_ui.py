@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any
 import discord
 
 from ..domain import podcast as rules
+from ..domain.calendar import WeekId
 from ..texts import podcast as txt
 from . import components as c
 from .router import UserFacingError, reply, route
@@ -37,6 +38,11 @@ def remove_file(path: str | None) -> None:
             Path(path).unlink(missing_ok=True)
         except OSError:
             log.warning("Could not delete voice note file %s", path)
+
+
+def call_text(week: WeekId) -> str:
+    """The Thursday call for voice notes, with this week's rotating question."""
+    return txt.VOICE_CALL.format(week=week.short, prompt=txt.PROMPTS[rules.prompt_index(week, len(txt.PROMPTS))])
 
 
 def call_buttons() -> list[list[str]]:

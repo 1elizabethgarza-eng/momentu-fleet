@@ -39,3 +39,8 @@ def problem(filename: str, content_type: str, size: int, duration: float | None)
 def safe_suffix(filename: str) -> str:
     suffix = PurePath(filename or "").suffix.lower()
     return suffix if suffix in AUDIO_EXTENSIONS else ".audio"
+
+
+def prompt_index(week: WeekId, count: int) -> int:
+    """Rotating weekly question: consecutive weeks get the next one, across year ends too."""
+    return (week.monday.toordinal() // 7) % count
