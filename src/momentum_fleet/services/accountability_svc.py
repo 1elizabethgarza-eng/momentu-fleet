@@ -337,6 +337,13 @@ class AccountabilityService:
         out = [(e.user_id, comeback_days(weeks[e.id].required, weeks[e.id].reports)) for e in live]
         return sorted([x for x in out if x[1]], key=lambda x: (-x[1], x[0]))
 
+    async def recap_data(self, week: WeekId, preview: bool = False):
+        """For Momentum Weekly: (finished rows, not-completed count, check-ins reported, strong comebacks)."""
+        eligible, lost, _, _ = await self.leaderboard_data(week, preview)
+        live = [e for e in await self.r.enrollments.for_week(self.guild_id, week) if e.status in STATUS_LIVE]
+        checkins = sum(len(mw.reports) for mw in (await self.member_weeks(live)).values())
+        return eligible, len(lost), checkins, await self.strong_comebacks(week)
+
     async def queue_leaderboard(self, now: datetime, delay_min: int) -> bool:
         week = WeekId.of(now.date()).prev()
         for w in (week, week.prev()):

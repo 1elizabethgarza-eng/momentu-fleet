@@ -24,12 +24,13 @@ from ..db.repos.outbox import OutboxItem
 from ..domain import pause as pause_rules
 from ..domain.calendar import WeekId, format_local, get_zone, local_date, registration_closes
 from ..render.leaderboard import render_leaderboard
+from ..render.recap import render_recap
 from ..render.status_board import render_board
 from ..render.theme_post import render_reflection, render_theme_post
 from ..texts import messages
 from ..ui import notify
 from ..ui.publisher import NoChannelError
-from .jobs import ANNOUNCEMENT_GRACE, announcement_due, reflection_due
+from .jobs import ANNOUNCEMENT_GRACE, announcement_due, recap_due, reflection_due
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
@@ -105,6 +106,15 @@ class Worker:
                 dedupe_key=f"theme:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
                 payload={"channel_key": "main_board", "content": render_theme_post(week, theme)},
                 not_after=at + ANNOUNCEMENT_GRACE)
+        recap = recap_due(s.announcement_timezone, now)
+        if recap and not self.bot.dry_run:   # DRY_RUN: preview with /admin preview-recap instead
+            week, at = recap
+            key = f"recap:{s.guild_id}:{week}"
+            if await outbox.get(key) is None:
+                await outbox.enqueue(
+                    dedupe_key=key, kind="post", guild_id=s.guild_id, due=at, now=now,
+                    payload={"channel_key": "weekly_leaderboard", "content": await self.recap_text(week)},
+                    not_after=at + ANNOUNCEMENT_GRACE)
         if s.reflection_prompts:  # off by default (master spec §4)
             slot_due = reflection_due(s.announcement_timezone, now)
             if slot_due:
@@ -116,6 +126,16 @@ class Worker:
                         dedupe_key=f"reflect:{s.guild_id}:{week}:{slot}", kind="post", guild_id=s.guild_id,
                         due=at, now=now, payload={"channel_key": "main_board", "content": text},
                         not_after=at + ANNOUNCEMENT_GRACE)
+
+    async def recap_text(self, week: WeekId, preview: bool = False) -> str:
+        """Momentum Weekly for ``week``, with the new week's mindset as the Mindset Minute."""
+        bot, now = self.bot, self.bot.clock.now()
+        gid = bot.cfg.guild.guild_id
+        theme = await bot.setup_svc.theme_for(gid, week, now, freeze=True)
+        nxt = await bot.setup_svc.theme_for(gid, week.next(), now, freeze=True)
+        eligible, lost, checkins, comebacks = await bot.accountability.recap_data(week, preview)
+        return render_recap(week=week, theme=theme, eligible=eligible, lost=lost, checkins=checkins,
+                            comebacks=comebacks, next_theme=nxt, preview=preview)
 
     async def maybe_backup(self) -> None:
         """Once a day: purge abandoned drafts (30 days) and write the rotating backups."""
