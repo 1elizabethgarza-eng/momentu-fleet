@@ -59,7 +59,7 @@ async def press(bot, custom_id, user=NEW, name="Liz", **kw):
     return i
 
 
-async def submit_intro(bot, user=NEW, name="Liz Goals!!", display="Liz"):
+async def submit_intro(bot, user=NEW, name="Liz G!!", display="lizzy_2024"):
     return await press(bot, "mf:in:new", user=user, name=display, modal=True,
                        fields={"name": name, "about": "Mom of two  from Texas.", "work": "Gym and reading."})
 
@@ -81,15 +81,17 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
     kind, kw = i.response.calls[0]
     assert kind == "modal" and kw["modal"].custom_id == "mf:in:new"
     assert [f.custom_id for f in kw["modal"].children] == ["name", "about", "work"]
+    assert kw["modal"].children[0].default == "Liz"                 # pre-filled with their Discord name
+    assert kw["modal"].children[0].placeholder == txt.NAME_PLACEHOLDER
 
     i = await submit_intro(bot)
     (ch,) = bot.guild.created
-    assert ch.name == "liz-goals"
+    assert ch.name == "liz-g"
     assert (await bot.repos.members.get(GUILD, NEW)).personal_channel_id == ch.id
     assert "Your channel" in i.last() and ids(i.followups[-1]["view"]) == ["mf:gs:open"]
 
     (card,) = msgs(bot, ch.id)
-    assert card.pinned and card.embed.title == "👋 Meet Liz" and ids(card.view) == [f"mf:in:ed:{NEW}"]
+    assert card.pinned and card.embed.title == "👋 Meet Liz G!!" and ids(card.view) == [f"mf:in:ed:{NEW}"]
     assert "Mom of two from Texas." in card.embed.description and f"<#{ch.id}>" in card.embed.description
     assert card.allowed_mentions.users is False and not card.allowed_mentions.everyone    # name shows, no ping
     (copy,) = msgs(bot, INTROS)
@@ -123,6 +125,7 @@ async def test_only_the_member_can_edit_and_both_cards_update(bot):
     card = msgs(bot, bot.guild.created[0].id)[0]
     copy = msgs(bot, INTROS)[0]
     assert "Running a 10K." in card.embed.description and "Running a 10K." in copy.embed.description
+    assert card.embed.title == copy.embed.title == "👋 Meet Liz G!!"     # keeps the chosen name
     assert len(msgs(bot, BOARD)) == 1                                # editing never re-welcomes
 
 
@@ -136,7 +139,7 @@ async def test_channel_creation_fails_then_retry_keeps_the_intro(bot):
     assert txt.CREATE_RETRY in i.last() and ids(i.view()) == ["mf:in:mk"]
     bot.guild.forbid = False
     await press(bot, "mf:in:mk")
-    assert [c.name for c in bot.guild.created] == ["liz-goals"]
+    assert [c.name for c in bot.guild.created] == ["liz-g"]
     assert len(msgs(bot, INTROS)) == 1 and len(msgs(bot, BOARD)) == 1
 
 

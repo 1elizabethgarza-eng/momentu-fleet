@@ -2,8 +2,8 @@
 
 MODAL_TITLE = "Create your intro"
 EDIT_TITLE = "Edit your intro"
-NAME_LABEL = "Name for your goals channel"
-NAME_PLACEHOLDER = "e.g. liz-goals"
+NAME_LABEL = "What should we call you? (your channel name)"
+NAME_PLACEHOLDER = "e.g. Liz"
 ABOUT_LABEL = "About you"
 ABOUT_PLACEHOLDER = "Who you are, where you're from, something fun about you."
 WORKING_LABEL = "What are you working on?"

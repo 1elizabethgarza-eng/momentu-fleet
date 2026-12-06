@@ -49,6 +49,11 @@ def _display(interaction: discord.Interaction) -> str:
 # ------------------------------------------------------------------ cards
 
 
+def card_name(intro: Intro, display: str) -> str:
+    """The name the member chose in their intro (it also named their channel), else their Discord name."""
+    return intro.channel_name or display
+
+
 def card_embed(intro: Intro, name: str, channel_id: int | None) -> discord.Embed:
     parts = [txt.CARD_ABOUT.format(about=intro.about), txt.CARD_WORKING.format(working_on=intro.working_on)]
     if channel_id:
@@ -116,6 +121,7 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
     now = bot.clock.now()
     member = await bot.repos.members.get(gid, uid)
     own = member.personal_channel_id if member else None
+    display = card_name(intro, display)
     embed, mention = card_embed(intro, display, own), f"<@{uid}>"
     refs: dict[str, int | None] = {}
     link = None
@@ -155,7 +161,7 @@ async def refresh_cards(bot: MomentumBot, intro: Intro, display: str) -> None:
             continue
         try:
             await (await _channel(bot, ch_id)).get_partial_message(msg_id).edit(
-                embed=card_embed(intro, display, own), view=card_view(intro.user_id))
+                embed=card_embed(intro, card_name(intro, display), own), view=card_view(intro.user_id))
         except discord.HTTPException as exc:
             log.info("Intro card %s not updated: %s", msg_id, exc)
 
@@ -203,7 +209,8 @@ async def start_intro(bot: MomentumBot, interaction: discord.Interaction) -> Non
     if intro is not None:
         await reply(interaction, txt.CREATE_RETRY, view=_retry_view())
         return
-    await interaction.response.send_modal(intro_modal(c.cid("in", "new"), title=txt.MODAL_TITLE, ask_name=True))
+    await interaction.response.send_modal(intro_modal(c.cid("in", "new"), title=txt.MODAL_TITLE, ask_name=True,
+                                                      name=_display(interaction)))
 
 
 async def _finish(bot: MomentumBot, interaction: discord.Interaction, intro: Intro) -> None:
