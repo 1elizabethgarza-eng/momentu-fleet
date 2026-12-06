@@ -201,6 +201,33 @@ async def test_setup_wizard_rejects_bad_goal_and_keeps_draft(bot):
     assert "No goals yet" in i.last() and "mf:su:add" in ids(i.view())
 
 
+async def test_goal_form_offers_existing_groups_as_a_list(bot):
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    i = await press(bot, "mf:su:type", values=["habit"])              # no groups yet: a text box
+    group = i.response.calls[0][1]["modal"].children[2]
+    assert isinstance(group, discord.ui.TextInput) and group.custom_id == "group"
+    await press(bot, "mf:su:addm:habit", modal=True,
+                fields={"title": "Water", "emoji": "", "group": "Health", "spec": "Mon-Fri", "description": ""})
+    i = await press(bot, "mf:su:type", values=["habit"])              # second goal: pick from a list
+    label = i.response.calls[0][1]["modal"].children[2]
+    assert isinstance(label, discord.ui.Label)
+    assert [o.value for o in label.component.options] == ["Health", "__none__"]
+    assert [o.value for o in label.component.options if o.default] == ["__none__"]
+    i = await press(bot, "mf:su:addm:habit", modal=True,
+                    fields={"title": "Walk", "emoji": "", "group": "Health", "spec": "Mon-Fri", "description": ""})
+    i = await press(bot, "mf:su:addm:habit", modal=True,
+                    fields={"title": "Read", "emoji": "", "group": "__none__", "spec": "Mon-Fri", "description": ""})
+    i = await press(bot, "mf:su:addm:habit", modal=True,                # typed lowercase joins "Health"
+                    fields={"title": "Stretch", "emoji": "", "group": "health", "spec": "Mon-Fri", "description": ""})
+    text = i.last()
+    assert "__Health__" in text and "__Other__" in text and "__health__" not in text
+    await press(bot, "mf:su:grpm", modal=True, fields={"name": "Mind"})
+    i = await press(bot, "mf:su:type", values=["habit"])              # a new empty group comes pre-picked
+    label = i.response.calls[0][1]["modal"].children[2]
+    assert [o.value for o in label.component.options if o.default] == ["Mind"]
+
+
 async def test_full_week_flow(bot):
     eid = await enroll_via_ui(bot)
     personal = bot.channels[PERSONAL]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import discord
@@ -185,15 +186,37 @@ async def add(bot, interaction, args) -> None:
     await interaction.response.edit_message(embed=_embed(ctx, "**Add a goal**\n" + desc), view=v)
 
 
+NO_GROUP = "__none__"   # the "No group" choice in the group dropdown
+
+
+def group_names(draft) -> list[str]:
+    """The member's groups this week, in order: created groups plus any named on a goal."""
+    names = list(draft.groups)
+    for g in draft.goals:
+        if g.group and g.group not in names:
+            names.append(g.group)
+    return names
+
+
+def _group_field(current: str, groups: Sequence[str]):
+    """No groups yet: a text box (typing a name creates the group). Otherwise a dropdown of the member's groups,
+    so the second goal never needs the name typed again (owner request 2026-12-06)."""
+    if not groups:
+        return c.text_input("Group (optional)", "group", default=current, required=False, max_length=40,
+                            placeholder="e.g. Health (typing a name creates the group)")
+    options = [(f"🗂️ {name}", name) for name in groups[:24]] + [("No group", NO_GROUP)]
+    return c.modal_select("Group (optional)", "group", options, default=current or NO_GROUP,
+                          description="New group? Tap Add Goal Group on your setup card first.")
+
+
 def goal_modal(goal_type: GoalType, custom_id: str, form: GoalForm | None = None, title: str = "Add goal",
-               group_hint: str = "") -> discord.ui.Modal:
+               group_hint: str = "", groups: Sequence[str] = ()) -> discord.ui.Modal:
     label, placeholder = SPEC_LABELS[goal_type]
     f = form or GoalForm("", "", group_hint, placeholder if goal_type == GoalType.HABIT else "", "")
     return c.modal(f"{title}: {TYPE_LABELS[goal_type]}", custom_id, [
         c.text_input("Short title", "title", default=f.title, max_length=100, placeholder="e.g. Gym"),
         c.text_input("Emoji (optional)", "emoji", default=f.emoji, required=False, max_length=10, placeholder="🏋"),
-        c.text_input("Group (optional)", "group", default=f.group, required=False, max_length=40,
-                     placeholder="e.g. Morning Routine"),
+        _group_field(f.group, groups),
         c.text_input(label, "spec", default=f.spec, required=goal_type in (GoalType.FLEXIBLE, GoalType.NUMERIC),
                      max_length=60, placeholder=placeholder),
         c.text_input("Description (optional)", "description", default=f.description, required=False, max_length=500,
@@ -201,9 +224,15 @@ def goal_modal(goal_type: GoalType, custom_id: str, form: GoalForm | None = None
     ])
 
 
-def _form(interaction: discord.Interaction) -> GoalForm:
+def _form(interaction: discord.Interaction, draft=None) -> GoalForm:
     vals = c.modal_values(interaction)
-    return GoalForm(vals.get("title", ""), vals.get("emoji", ""), vals.get("group", ""), vals.get("spec", ""),
+    group = vals.get("group", "")
+    group = "" if group == NO_GROUP else " ".join(group.split())
+    for name in group_names(draft) if draft is not None else []:
+        if name.casefold() == group.casefold():   # "health" joins the existing "Health" group
+            group = name
+            break
+    return GoalForm(vals.get("title", ""), vals.get("emoji", ""), group, vals.get("spec", ""),
                     vals.get("description", ""))
 
 
@@ -215,14 +244,15 @@ async def pick_type(bot, interaction, args) -> None:
     used = {g.group for g in draft.goals}
     empty = [g for g in draft.groups if g not in used]
     await interaction.response.send_modal(goal_modal(goal_type, c.cid("su", "addm", goal_type),
-                                                     group_hint=empty[-1] if empty else ""))
+                                                     group_hint=empty[-1] if empty else "",
+                                                     groups=group_names(draft)))
 
 
 @route("su", "addm")
 async def add_submit(bot, interaction, args) -> None:
     ctx = await _ctx(bot, interaction)
     draft = await _draft(bot, ctx)
-    goal = parse_form(GoalType(args[0]), _form(interaction))
+    goal = parse_form(GoalType(args[0]), _form(interaction, draft))
     draft = await bot.setup_svc.add_goal(ctx, draft, goal, bot.clock.now())
     await show_builder(bot, interaction, ctx, draft, page=(len(draft.goals) - 1) // SETUP_PAGE_SIZE,
                        notice=f"Added **{goal.title}**.")
@@ -258,7 +288,8 @@ async def edit(bot, interaction, args) -> None:
     ctx = await _ctx(bot, interaction)
     draft = await _draft(bot, ctx)
     g = draft.goals[draft.find(args[0])]
-    await interaction.response.send_modal(goal_modal(g.type, c.cid("su", "editm", g.lineage_key), form_of(g), "Edit"))
+    await interaction.response.send_modal(goal_modal(g.type, c.cid("su", "editm", g.lineage_key), form_of(g), "Edit",
+                                                     groups=group_names(draft)))
 
 
 @route("su", "editm")
@@ -266,7 +297,7 @@ async def edit_submit(bot, interaction, args) -> None:
     ctx = await _ctx(bot, interaction)
     draft = await _draft(bot, ctx)
     old = draft.goals[draft.find(args[0])]
-    goal = parse_form(old.type, _form(interaction), lineage_key=old.lineage_key)
+    goal = parse_form(old.type, _form(interaction, draft), lineage_key=old.lineage_key)
     await bot.setup_svc.update_goal(ctx, draft, goal, bot.clock.now())
     await show_goal_menu(bot, interaction, old.lineage_key, notice="Saved.")
 
@@ -311,7 +342,7 @@ async def group_submit(bot, interaction, args) -> None:
     name = c.modal_values(interaction).get("name", "")
     draft = await bot.setup_svc.add_group(ctx, await _draft(bot, ctx), name, bot.clock.now())
     await show_builder(bot, interaction, ctx, draft,
-                       notice=f"Group **{name.strip()}** created. Add a goal and put “{name.strip()}” as its group.")
+                       notice=f"Group **{name.strip()}** created. Tap **Add Goal**: it's already picked in the Group list.")
 
 
 @route("su", "days")

@@ -59,6 +59,16 @@ def text_input(label: str, custom_id: str, *, default: str = "", required: bool 
                                 style=discord.TextStyle.paragraph if long else discord.TextStyle.short)
 
 
+def modal_select(label: str, custom_id: str, options: Sequence[tuple[str, str]], *, default: str = "",
+                 description: str = "") -> discord.ui.Label:
+    """A dropdown inside a modal (Discord Label component). options: (label, value); at most 25."""
+    opts = [discord.SelectOption(label=truncate(text, SELECT_LABEL_MAX), value=value, default=value == default)
+            for text, value in options[:25]]
+    return discord.ui.Label(text=truncate(label, 45), description=description or None,
+                            component=discord.ui.Select(custom_id=custom_id, options=opts, required=False,
+                                                        min_values=0, max_values=1))
+
+
 def modal_values(interaction: discord.Interaction) -> dict[str, str]:
     """Flatten submitted modal components (legacy action rows and Label wrappers) to {custom_id: value}."""
     out: dict[str, str] = {}
