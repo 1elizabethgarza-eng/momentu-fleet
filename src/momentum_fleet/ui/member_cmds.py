@@ -66,6 +66,9 @@ def register(bot: MomentumBot) -> None:
     @app_commands.command(name="help", description="How Momentum Fleet works")
     @app_commands.guild_only()
     async def help_cmd(interaction: discord.Interaction) -> None:
+        s = await bot.repos.guilds.get(interaction.guild_id or bot.cfg.guild.guild_id)
+        rules_id = s.channel("read_rules") if s else 0
+        where = f"<#{rules_id}>" if rules_id else "the rules channel"   # a link: always the current name
         await interaction.response.send_message(
             "**Momentum Fleet**\n"
             "• `/setup`: set your time zone and Proof/Honor mode.\n"
@@ -78,7 +81,7 @@ def register(bot: MomentumBot) -> None:
             "• 🤝 Every Monday around 1 PM you get an accountability buddy. `/buddy`: where buddy messages go, "
             "your big why, or opt out. `/intro`: edit your introduction card.\n"
             "• `/pause` and `/resume`: plan a break. `/mydata`: export your data or ask for deletion.\n"
-            "Full rules are in the read-rules channel.",
+            f"Full rules are in {where}.",
             ephemeral=True,
         )
 

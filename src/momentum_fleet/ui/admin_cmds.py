@@ -337,7 +337,7 @@ def register_community(bot: MomentumBot, group: app_commands.Group, admin_check)
         names = [t.name for t in bot.setup_svc.themes.themes]
         return [app_commands.Choice(name=n, value=n) for n in names if current.casefold() in n.casefold()][:25]
 
-    @group.command(name="post-rules", description="Post (and pin) the rules with a Get Started button in read-rules")
+    @group.command(name="post-rules", description="Post (and pin) the rules with a Get Started button in the rules channel")
     @app_commands.check(admin_check)
     async def post_rules(interaction: discord.Interaction) -> None:
         try:
@@ -347,7 +347,9 @@ def register_community(bot: MomentumBot, group: app_commands.Group, admin_check)
             return
         await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
                                      action="post-rules", now=bot.clock.now())
-        await interaction.response.send_message("Rules posted and pinned in read-rules.", ephemeral=True)
+        s = await bot.repos.guilds.get(interaction.guild_id)
+        await interaction.response.send_message(f"Rules posted and pinned in <#{s.channel('read_rules')}>.",
+                                                ephemeral=True)
 
     @group.command(name="post-mindset-panel", description="Post (and pin) the Mindset Reset panel")
     @app_commands.check(admin_check)
