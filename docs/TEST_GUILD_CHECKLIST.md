@@ -113,3 +113,9 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] A PDF or a 2-minute recording is refused with a friendly message.
 - [ ] `/admin voice-notes` lists everyone's notes and attaches only the ones members agreed to share.
 - [ ] `/mydata` → Download includes your voice note file; an approved deletion removes it.
+
+## Intro cards as labelled lines (migration 0011)
+- [ ] New member: the intro form has Name (required), City/country/age, Main goal, a "What do you hope to get out of this group?" pick list (up to 3) and Anything else.
+- [ ] The card header shows the country flag (try "Austin, TX", "Monterrey, México", "UK"); with no country it shows a friendly emoji instead of 👋.
+- [ ] Lines show only for what was filled in: 📍 From, 🎯 Main goal, 🙌 Here for, 💬 More about me, 🏠 Goals channel.
+- [ ] Existing cards keep their old look until the member taps **Edit intro** (their old text is already filled in).

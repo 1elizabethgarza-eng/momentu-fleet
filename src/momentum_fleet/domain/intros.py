@@ -9,6 +9,32 @@ from collections.abc import Iterable
 NAME_MAX = 90          # Discord allows 100; leave room for a "-2" suffix
 ABOUT_MAX = 600
 WORKING_ON_MAX = 600
+LOCATION_MAX = 100
+GOAL_MAX = 200
+EXTRA_MAX = 600
+
+# "What do you hope to get out of this group?" (pick up to 3). Keys are stored; labels can change.
+HOPES: dict[str, str] = {
+    "accountability": "🤝 Accountability",
+    "consistency": "📅 Consistency",
+    "motivation": "🔥 Motivation",
+    "friends": "💬 Making friends",
+    "back_on_track": "🔄 Getting back on track",
+}
+HOPES_MAX = 3
+
+# Card header when no country is given: one friendly emoji per member (the same every time their card is redrawn).
+FALLBACK_EMOJI = ("⭐", "🚀", "🌟", "🔥", "🌈", "⚡", "🌻", "🦋", "🎯", "🌊", "🍀", "🌙")
+
+
+def header_emoji(location: str, user_id: int) -> str:
+    from .flags import country_code, flag
+    code = country_code(location)
+    return flag(code) if code else FALLBACK_EMOJI[user_id % len(FALLBACK_EMOJI)]
+
+
+def hope_labels(keys) -> str:
+    return ", ".join(HOPES[k] for k in keys if k in HOPES)
 
 
 def channel_slug(text: str, fallback: str = "my-goals") -> str:

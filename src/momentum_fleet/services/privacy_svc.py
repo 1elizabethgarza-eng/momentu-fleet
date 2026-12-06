@@ -100,7 +100,8 @@ class PrivacyService:
                 "SELECT bm.iso_week, bm.status, bm.reason, (SELECT group_concat(o.user_id) FROM buddy_member o "
                 "WHERE o.group_id = bm.group_id AND o.user_id != bm.user_id) AS buddies FROM buddy_member bm "
                 "WHERE bm.guild_id = ? AND bm.user_id = ? ORDER BY bm.iso_week", (g, u)),
-            "introduction": await self._rows("SELECT channel_name, about, working_on, created_at, updated_at "
+            "introduction": await self._rows("SELECT channel_name, name, location, main_goal, hopes, extra, "
+                                             "created_at, updated_at "
                                              "FROM member_intro WHERE guild_id = ? AND user_id = ?", (g, u)),
             "voice_notes": await self._rows("SELECT iso_week, filename, topic, status, consent_at, created_at "
                                             "FROM voice_note WHERE guild_id = ? AND user_id = ? ORDER BY iso_week",

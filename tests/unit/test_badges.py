@@ -26,3 +26,12 @@ def test_no_badges_for_a_first_week_or_a_single_full_week():
     assert badge_line(W10, Fraction(40), []) == ""
     assert badge_line(W10, Fraction(0), [past(9, progress=0)]) == ""
     assert badge_line(W10, None, [past(9, progress=60)]) == "🏆 Best so far: 60%"
+
+
+def test_country_flags_from_free_text():
+    from momentum_fleet.domain.flags import country_code, flag
+    cases = {"Toronto, Canada, 29": "CA", "Austin, TX, 34": "US", "Monterrey, México": "MX", "Houston Texas": "US",
+             "Bogota, Colombbia": "CO", "UK": "GB", "Madrid, España": "ES", "San Juan, PR": "PR",
+             "Manila, Philipines": "PH", "29": None, "": None, "Chicago": None}
+    assert {t: country_code(t) for t in cases} == cases
+    assert flag("CA") == "🇨🇦"

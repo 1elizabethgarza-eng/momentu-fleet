@@ -1,6 +1,7 @@
 """Member introductions (owner request 2026-12-06).
 
-A new member's first Get Started step: write a short intro and pick a channel name. The bot then
+A new member's first Get Started step: a five-field intro (name, city/country/age, main goal, what they
+hope to get from the group, anything else); the name also names their channel. The bot then
 1. creates their personal channel in the My Goals category (permissions synced with the category) and binds it,
 2. pins an intro card there, with an **Edit intro** button only they can use,
 3. posts the same card in the introductions channel (cards only: the owner sets it so members can't type there),
@@ -17,7 +18,18 @@ from typing import TYPE_CHECKING
 import discord
 from discord import app_commands
 
-from ..domain.intros import ABOUT_MAX, NAME_MAX, WORKING_ON_MAX, channel_slug, unique_name
+from ..domain.intros import (
+    EXTRA_MAX,
+    GOAL_MAX,
+    HOPES,
+    HOPES_MAX,
+    LOCATION_MAX,
+    NAME_MAX,
+    channel_slug,
+    header_emoji,
+    hope_labels,
+    unique_name,
+)
 from ..texts import intros as txt
 from . import components as c
 from .notify import post_to_id
@@ -50,15 +62,24 @@ def _display(interaction: discord.Interaction) -> str:
 
 
 def card_name(intro: Intro, display: str) -> str:
-    """The name the member chose in their intro (it also named their channel), else their Discord name."""
-    return intro.channel_name or display
+    """The name the member gave in their intro, else their Discord name."""
+    return intro.name or intro.channel_name or display
 
 
 def card_embed(intro: Intro, name: str, channel_id: int | None) -> discord.Embed:
-    parts = [txt.CARD_ABOUT.format(about=intro.about), txt.CARD_WORKING.format(working_on=intro.working_on)]
+    lines = []
+    if intro.location:
+        lines.append(txt.CARD_FROM.format(location=intro.location))
+    if intro.main_goal:
+        lines.append(txt.CARD_GOAL.format(goal=intro.main_goal))
+    if hope_labels(intro.hopes):
+        lines.append(txt.CARD_HOPES.format(hopes=hope_labels(intro.hopes)))
+    if intro.extra:
+        lines.append(txt.CARD_EXTRA.format(extra=intro.extra))
     if channel_id:
-        parts.append(txt.CARD_CHANNEL.format(channel=f"<#{channel_id}>"))
-    e = discord.Embed(title=txt.CARD_TITLE.format(name=name), description="\n\n".join(parts), color=CARD_COLOR)
+        lines.append(txt.CARD_CHANNEL.format(channel=f"<#{channel_id}>"))
+    e = discord.Embed(title=txt.CARD_TITLE.format(emoji=header_emoji(intro.location, intro.user_id), name=name),
+                      description="\n".join(lines), color=CARD_COLOR)
     e.set_footer(text=txt.CARD_FOOTER)
     return e
 
@@ -69,17 +90,36 @@ def card_view(user_id: int) -> discord.ui.View:
     return v
 
 
-def intro_modal(custom_id: str, *, title: str, ask_name: bool, about: str = "", working_on: str = "",
+def intro_modal(custom_id: str, *, title: str, new: bool, intro: Intro | None = None,
                 name: str = "") -> discord.ui.Modal:
-    fields = []
-    if ask_name:
-        fields.append(c.text_input(txt.NAME_LABEL, "name", default=name, max_length=NAME_MAX,
-                                   placeholder=txt.NAME_PLACEHOLDER))
-    fields += [c.text_input(txt.ABOUT_LABEL, "about", default=about, max_length=ABOUT_MAX,
-                            placeholder=txt.ABOUT_PLACEHOLDER, long=True),
-               c.text_input(txt.WORKING_LABEL, "work", default=working_on, max_length=WORKING_ON_MAX,
-                            placeholder=txt.WORKING_PLACEHOLDER, long=True)]
-    return c.modal(title, custom_id, fields)
+    """Five fields: name (required), city/country/age, main goal, what they hope to get (pick list), anything else."""
+    m = discord.ui.Modal(title=title, custom_id=custom_id, timeout=c.EPHEMERAL_TIMEOUT)
+    m.add_item(c.text_input(txt.NAME_LABEL if new else txt.NAME_LABEL_EDIT, "name",
+                            default=(intro.name if intro else "") or name, max_length=NAME_MAX,
+                            placeholder=txt.NAME_PLACEHOLDER))
+    m.add_item(c.text_input(txt.LOCATION_LABEL, "where", default=intro.location if intro else "", required=False,
+                            max_length=LOCATION_MAX, placeholder=txt.LOCATION_PLACEHOLDER))
+    m.add_item(c.text_input(txt.GOAL_LABEL, "goal", default=intro.main_goal if intro else "", required=False,
+                            max_length=GOAL_MAX, placeholder=txt.GOAL_PLACEHOLDER))
+    chosen = set(intro.hopes) if intro else set()
+    m.add_item(discord.ui.Label(text=txt.HOPES_LABEL, description=txt.HOPES_HELP, component=discord.ui.Select(
+        custom_id="hopes", required=False, min_values=0, max_values=HOPES_MAX,
+        options=[discord.SelectOption(label=label, value=key, default=key in chosen) for key, label in HOPES.items()])))
+    m.add_item(c.text_input(txt.EXTRA_LABEL, "extra", default=intro.extra if intro else "", required=False,
+                            max_length=EXTRA_MAX, placeholder=txt.EXTRA_PLACEHOLDER, long=True))
+    return m
+
+
+def form(interaction: discord.Interaction) -> dict:
+    """The submitted intro fields, cleaned."""
+    v = c.modal_values(interaction)
+    name = " ".join(v.get("name", "").split())
+    if not name:
+        raise UserFacingError("Please tell us your name.")
+    hopes = tuple(h for h in dict.fromkeys(v.get("hopes", "").split(",")) if h in HOPES)[:HOPES_MAX]
+    return {"name": name[:NAME_MAX], "location": _clean(v.get("where", ""))[:LOCATION_MAX].replace("\n", " "),
+            "main_goal": _clean(v.get("goal", ""))[:GOAL_MAX], "hopes": hopes,
+            "extra": _clean(v.get("extra", ""))[:EXTRA_MAX]}
 
 
 def _clean(text: str) -> str:
@@ -209,7 +249,7 @@ async def start_intro(bot: MomentumBot, interaction: discord.Interaction) -> Non
     if intro is not None:
         await reply(interaction, txt.CREATE_RETRY, view=_retry_view())
         return
-    await interaction.response.send_modal(intro_modal(c.cid("in", "new"), title=txt.MODAL_TITLE, ask_name=True,
+    await interaction.response.send_modal(intro_modal(c.cid("in", "new"), title=txt.MODAL_TITLE, new=True,
                                                       name=_display(interaction)))
 
 
@@ -239,15 +279,11 @@ async def _finish(bot: MomentumBot, interaction: discord.Interaction, intro: Int
 
 @route("in", "new")
 async def intro_submit(bot, interaction, args) -> None:
-    v = c.modal_values(interaction)
-    about, work = _clean(v.get("about", "")), _clean(v.get("work", ""))
-    if not about or not work:
-        raise UserFacingError("Please fill in both parts of your intro.")
+    f = form(interaction)
     gid, uid = _gid(bot, interaction), interaction.user.id
     now = bot.clock.now()
     await bot.repos.members.ensure(gid, uid, now)
-    intro = await bot.repos.intros.save_text(gid, uid, now, about=about, working_on=work,
-                                             channel_name=" ".join(v.get("name", "").split()))
+    intro = await bot.repos.intros.save(gid, uid, now, channel_name=f["name"], **f)
     await _finish(bot, interaction, intro)
 
 
@@ -268,8 +304,8 @@ async def intro_edit(bot, interaction, args) -> None:
     intro = await bot.repos.intros.get(_gid(bot, interaction), uid)
     if intro is None:
         raise UserFacingError(txt.NO_INTRO_YET)
-    await interaction.response.send_modal(intro_modal(c.cid("in", "edm", uid), title=txt.EDIT_TITLE, ask_name=False,
-                                                      about=intro.about, working_on=intro.working_on))
+    await interaction.response.send_modal(intro_modal(c.cid("in", "edm", uid), title=txt.EDIT_TITLE, new=False,
+                                                      intro=intro, name=_display(interaction)))
 
 
 @route("in", "edm")
@@ -277,14 +313,11 @@ async def intro_edit_submit(bot, interaction, args) -> None:
     uid = int(args[0])
     if uid != interaction.user.id:
         raise UserFacingError(txt.NOT_YOURS)
-    v = c.modal_values(interaction)
-    about, work = _clean(v.get("about", "")), _clean(v.get("work", ""))
-    if not about or not work:
-        raise UserFacingError("Please fill in both parts of your intro.")
+    f = form(interaction)
     gid = _gid(bot, interaction)
     if await bot.repos.intros.get(gid, uid) is None:
         raise UserFacingError(txt.NO_INTRO_YET)
-    intro = await bot.repos.intros.save_text(gid, uid, bot.clock.now(), about=about, working_on=work)
+    intro = await bot.repos.intros.save(gid, uid, bot.clock.now(), **f)
     await refresh_cards(bot, intro, _display(interaction))
     await reply(interaction, txt.EDIT_SAVED)
 
@@ -292,13 +325,10 @@ async def intro_edit_submit(bot, interaction, args) -> None:
 @route("in", "add")
 async def intro_add_submit(bot, interaction, args) -> None:
     """/intro for a member who already has a channel: post the cards (no main-board welcome: not new)."""
-    v = c.modal_values(interaction)
-    about, work = _clean(v.get("about", "")), _clean(v.get("work", ""))
-    if not about or not work:
-        raise UserFacingError("Please fill in both parts of your intro.")
+    f = form(interaction)
     gid, uid, now = _gid(bot, interaction), interaction.user.id, bot.clock.now()
     await bot.repos.members.ensure(gid, uid, now)
-    intro = await bot.repos.intros.save_text(gid, uid, now, about=about, working_on=work)
+    intro = await bot.repos.intros.save(gid, uid, now, **f)
     await post_cards(bot, intro, _display(interaction), welcome=False)
     await reply(interaction, txt.EDIT_SAVED)
 
@@ -315,12 +345,11 @@ def register(bot: MomentumBot) -> None:
         member = await bot.repos.members.get(gid, uid)
         if intro is not None and member is not None and member.personal_channel_id:
             await interaction.response.send_modal(intro_modal(c.cid("in", "edm", uid), title=txt.EDIT_TITLE,
-                                                              ask_name=False, about=intro.about,
-                                                              working_on=intro.working_on))
+                                                              new=False, intro=intro, name=_display(interaction)))
         elif member is None or not member.personal_channel_id:
             await start_intro(bot, interaction)
         else:
             await interaction.response.send_modal(intro_modal(c.cid("in", "add"), title=txt.MODAL_TITLE,
-                                                              ask_name=False))
+                                                              new=False, name=_display(interaction)))
 
     bot.tree.add_command(intro_cmd, guild=bot.guild_obj)

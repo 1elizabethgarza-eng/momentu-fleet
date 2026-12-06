@@ -7,7 +7,7 @@ import pytest
 from test_buddy_flows import ALERT, SUN_9AM, A, MentionChannel, make_bot
 from test_flows import GUILD, FakeInteraction, ids
 
-from momentum_fleet.domain.intros import channel_slug, unique_name
+from momentum_fleet.domain.intros import FALLBACK_EMOJI, channel_slug, unique_name
 from momentum_fleet.texts import intros as txt
 from momentum_fleet.ui.router import dispatch
 
@@ -59,9 +59,23 @@ async def press(bot, custom_id, user=NEW, name="Liz", **kw):
     return i
 
 
-async def submit_intro(bot, user=NEW, name="Liz G!!", display="lizzy_2024"):
-    return await press(bot, "mf:in:new", user=user, name=display, modal=True,
-                       fields={"name": name, "about": "Mom of two  from Texas.", "work": "Gym and reading."})
+FIELDS = {"where": "Houston,  Texas, 38", "goal": "Gym and reading.", "extra": "Mom of two."}
+
+
+async def press_form(bot, custom_id, *, user=NEW, display="Liz", hopes=("accountability", "friends"), **fields):
+    i = FakeInteraction(custom_id, user=user, modal=True, fields={**FIELDS, **fields})
+    i.data["components"].append({"type": 18, "component": {"type": 3, "custom_id": "hopes", "values": list(hopes)}})
+    i.user.display_name = display
+    assert await dispatch(bot, i)
+    return i
+
+
+async def submit_intro(bot, user=NEW, name="Liz G!!", display="lizzy_2024", **fields):
+    return await press_form(bot, "mf:in:new", user=user, display=display, name=name, **fields)
+
+
+def field_ids(modal):
+    return [getattr(f, "custom_id", None) or f.component.custom_id for f in modal.children]
 
 
 def msgs(bot, cid):
@@ -80,7 +94,10 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
     i = await press(bot, "mf:gs:open")
     kind, kw = i.response.calls[0]
     assert kind == "modal" and kw["modal"].custom_id == "mf:in:new"
-    assert [f.custom_id for f in kw["modal"].children] == ["name", "about", "work"]
+    assert field_ids(kw["modal"]) == ["name", "where", "goal", "hopes", "extra"]
+    assert [f.required for f in kw["modal"].children if hasattr(f, "required")] == [True, False, False, False]
+    assert [o.value for o in kw["modal"].children[3].component.options] == [
+        "accountability", "consistency", "motivation", "friends", "back_on_track"]
     assert kw["modal"].children[0].default == "Liz"                 # pre-filled with their Discord name
     assert kw["modal"].children[0].placeholder == txt.NAME_PLACEHOLDER
 
@@ -91,8 +108,11 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
     assert "Your channel" in i.last() and ids(i.followups[-1]["view"]) == ["mf:gs:open"]
 
     (card,) = msgs(bot, ch.id)
-    assert card.pinned and card.embed.title == "👋 Meet Liz G!!" and ids(card.view) == [f"mf:in:ed:{NEW}"]
-    assert "Mom of two from Texas." in card.embed.description and f"<#{ch.id}>" in card.embed.description
+    assert card.pinned and card.embed.title == "🇺🇸 Meet Liz G!!" and ids(card.view) == [f"mf:in:ed:{NEW}"]
+    assert card.embed.description.splitlines() == [
+        "📍 **From:** Houston, Texas, 38", "🎯 **Main goal:** Gym and reading.",
+        "🙌 **Here for:** 🤝 Accountability, 💬 Making friends", "💬 **More about me:** Mom of two.",
+        f"🏠 **Goals channel:** <#{ch.id}>"]
     assert card.allowed_mentions.users is False and not card.allowed_mentions.everyone    # name shows, no ping
     (copy,) = msgs(bot, INTROS)
     assert copy.embed.description == card.embed.description and not copy.pinned
@@ -105,11 +125,19 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
     assert ids(i.view()) == ["mf:gs:tzs", "mf:gs:other"]
 
 
-async def test_same_name_gets_a_number_and_empty_name_uses_display_name(bot):
+async def test_same_name_gets_a_number_and_name_is_required(bot):
     await submit_intro(bot, NEW, "liz goals")
     await submit_intro(bot, OTHER, "Liz-Goals", display="Liz B")
-    await submit_intro(bot, 62, "", display="Sam Rivera")
-    assert [c.name for c in bot.guild.created] == ["liz-goals", "liz-goals-2", "sam-rivera"]
+    i = await submit_intro(bot, 62, "  ", display="Sam Rivera")
+    assert "tell us your name" in i.last()
+    assert [c.name for c in bot.guild.created] == ["liz-goals", "liz-goals-2"]
+
+
+async def test_optional_fields_can_be_skipped_and_header_falls_back_to_an_emoji(bot):
+    await submit_intro(bot, name="Sam", where="", goal="", extra="", hopes=())
+    card = msgs(bot, bot.guild.created[0].id)[0]
+    assert card.embed.title in {f"{e} Meet Sam" for e in FALLBACK_EMOJI}
+    assert card.embed.description == f"🏠 **Goals channel:** <#{bot.guild.created[0].id}>"
 
 
 async def test_only_the_member_can_edit_and_both_cards_update(bot):
@@ -118,14 +146,16 @@ async def test_only_the_member_can_edit_and_both_cards_update(bot):
     assert i.last() == txt.NOT_YOURS
     i = await press(bot, f"mf:in:ed:{NEW}")
     modal = i.response.calls[0][1]["modal"]
-    assert modal.custom_id == f"mf:in:edm:{NEW}" and [f.custom_id for f in modal.children] == ["about", "work"]
-    assert modal.children[0].default == "Mom of two from Texas."
-    i = await press(bot, f"mf:in:edm:{NEW}", modal=True, fields={"about": "Mom of two.", "work": "Running a 10K."})
+    assert modal.custom_id == f"mf:in:edm:{NEW}" and field_ids(modal) == ["name", "where", "goal", "hopes", "extra"]
+    assert modal.children[0].default == "Liz G!!" and modal.children[1].default == "Houston, Texas, 38"
+    assert [o.default for o in modal.children[3].component.options] == [True, False, False, True, False]
+    i = await press_form(bot, f"mf:in:edm:{NEW}", name="Liz G!!", where="Monterrey, México", goal="Running a 10K.")
     assert i.last() == txt.EDIT_SAVED
     card = msgs(bot, bot.guild.created[0].id)[0]
     copy = msgs(bot, INTROS)[0]
     assert "Running a 10K." in card.embed.description and "Running a 10K." in copy.embed.description
-    assert card.embed.title == copy.embed.title == "👋 Meet Liz G!!"     # keeps the chosen name
+    assert card.embed.title == copy.embed.title == "🇲🇽 Meet Liz G!!"     # new country, new flag
+    assert bot.guild.created[0].name == "liz-g"                       # the channel keeps its name
     assert len(msgs(bot, BOARD)) == 1                                # editing never re-welcomes
 
 
@@ -147,9 +177,9 @@ async def test_existing_member_skips_intro_and_can_add_one_without_welcome(bot):
     await bot.repos.db.execute_rowcount("DELETE FROM member_prefs_history WHERE user_id = ?", (A,))
     i = await press(bot, "mf:gs:open", user=A)                       # A already has a channel
     assert ids(i.view()) == ["mf:gs:tzs", "mf:gs:other"]
-    await press(bot, "mf:in:add", user=A, modal=True, fields={"about": "Founder.", "work": "Everything."})
+    await press_form(bot, "mf:in:add", user=A, name="Liz", where="Chicago, USA", goal="Everything.")
     card = msgs(bot, 500 + A)[-1]
-    assert card.pinned and card.embed.title == "👋 Meet Liz"
+    assert card.pinned and card.embed.title == "🇺🇸 Meet Liz"
     assert len(msgs(bot, INTROS)) == 1 and msgs(bot, BOARD) == [] and not bot.guild.created
 
 
@@ -157,7 +187,8 @@ async def test_data_deletion_removes_intro_and_cards(bot):
     await submit_intro(bot)
     ch = bot.guild.created[0].id
     data = await bot.privacy_svc.export(NEW, SUN_9AM)
-    assert data["introduction"][0]["working_on"] == "Gym and reading."
+    assert data["introduction"][0]["main_goal"] == "Gym and reading."
+    assert data["introduction"][0]["hopes"] == "accountability,friends"
     rid = await bot.privacy_svc.request_deletion(NEW, SUN_9AM)
     await press(bot, f"mf:dr:ok:{rid}:delete", user=1)
     assert await bot.repos.intros.get(GUILD, NEW) is None
