@@ -114,6 +114,15 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] `/admin voice-notes` lists everyone's notes and attaches only the ones members agreed to share.
 - [ ] `/mydata` → Download includes your voice note file; an approved deletion removes it.
 
+## Podcast thread answers (migration 0012)
+- [ ] Developer Portal → Bot → turn on **Message Content Intent**. Then set `voice_thread = true` in config.toml and restart.
+- [ ] weekly-leaderboard: the bot has **Create Public Threads** and **Send Messages in Threads**.
+- [ ] `/admin post-voice-call`: the call shows the question and a thread "🎙️ Drop your voice note here" opens with the 1️⃣ 2️⃣ 3️⃣ steps.
+- [ ] In the thread, hold the mic and send a voice message: ✅ appears; `/admin voice-notes` attaches it.
+- [ ] Send a text answer: ✅ appears and it replaces the voice one; `/admin voice-notes` shows the text.
+- [ ] A 151-word text or a long recording gets a friendly reply and isn't saved; a Reply to someone gets no ✅.
+- [ ] Delete your message: the answer disappears from `/admin voice-notes`.
+
 ## Intro cards as labelled lines (migration 0011)
 - [ ] New member: the intro form has Name (required), City/country/age, Main goal, a "What do you hope to get out of this group?" pick list (up to 3) and Anything else.
 - [ ] The card header shows the country flag (try "Austin, TX", "Monterrey, México", "UK"); with no country it shows a friendly emoji instead of 👋.

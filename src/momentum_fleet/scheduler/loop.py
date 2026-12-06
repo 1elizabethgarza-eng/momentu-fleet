@@ -108,13 +108,10 @@ class Worker:
                 not_after=at + ANNOUNCEMENT_GRACE)
         call = voice_call_due(s.announcement_timezone, now) if s.channel("podcast") else None
         if call:   # podcast: Thursday call for voice notes (only once a podcast channel is configured)
-            from ..ui.podcast_ui import call_buttons, call_text
             week, at = call
             await outbox.enqueue(
-                dedupe_key=f"voicecall:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
-                payload={"channel_key": "podcast", "content": call_text(week),
-                         "buttons": call_buttons()},
-                not_after=at + ANNOUNCEMENT_GRACE)
+                dedupe_key=f"voicecall:{s.guild_id}:{week}", kind="voice_call", guild_id=s.guild_id, due=at, now=now,
+                payload={"week": str(week)}, not_after=at + ANNOUNCEMENT_GRACE)
         recap = recap_due(s.announcement_timezone, now)
         if recap and not self.bot.dry_run:   # DRY_RUN: preview with /admin preview-recap instead
             week, at = recap
@@ -178,7 +175,7 @@ class Worker:
         handlers = {
             "tracker_publish": self._tracker, "setup_panel": self._setup_panel, "dm": self._dm, "post": self._post,
             "pause_return": self._pause_return, "board_create": self._board_create,
-            "leaderboard_post": self._leaderboard_post, "buddy": self._buddy,
+            "leaderboard_post": self._leaderboard_post, "buddy": self._buddy, "voice_call": self._voice_call,
         }
         try:
             handler = handlers.get(item.kind)
@@ -239,6 +236,10 @@ class Worker:
         await self._check_conditions(item.payload)
         return await notify.post(self.bot, item.payload["channel_key"], item.payload["content"],
                                  item.payload.get("mention_user_id"), item.payload.get("buttons", []))
+
+    async def _voice_call(self, item: OutboxItem) -> int:
+        from ..ui.podcast_ui import post_call
+        return await post_call(self.bot, WeekId.parse(item.payload["week"]))
 
     async def _tracker(self, item: OutboxItem) -> int:
         eid = int(item.payload["enrollment_id"])

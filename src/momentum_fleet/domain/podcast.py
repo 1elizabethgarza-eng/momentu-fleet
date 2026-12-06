@@ -44,3 +44,11 @@ def safe_suffix(filename: str) -> str:
 def prompt_index(week: WeekId, count: int) -> int:
     """Rotating weekly question: consecutive weeks get the next one, across year ends too."""
     return (week.monday.toordinal() // 7) % count
+
+
+TEXT_MAX_WORDS = 150              # about a minute read aloud, like a voice note
+THREAD_ARCHIVE_MINUTES = 10080    # the thread stays open a week (Discord's longest auto-archive)
+
+
+def word_count(text: str) -> int:
+    return len((text or "").split())

@@ -315,18 +315,19 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
     @app_commands.check(admin_check)
     async def post_voice_call(interaction: discord.Interaction) -> None:
         from ..domain.podcast import episode_week
-        from . import notify
-        from .podcast_ui import call_buttons, call_text
+        from .podcast_ui import post_call
         s = await bot.repos.guilds.get(interaction.guild_id)
         if not s or not s.channel("podcast"):
             await interaction.response.send_message(
                 "Set up the podcast channel first: `/admin configure role:podcast channel:#your-channel`.", ephemeral=True)
             return
         week = episode_week(bot.clock.now())
-        await notify.post(bot, "podcast", call_text(week), buttons=call_buttons())
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        await post_call(bot, week)
         await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
                                      action="post-voice-call", target=str(week), now=bot.clock.now())
-        await interaction.response.send_message("Call for voice notes posted.", ephemeral=True)
+        how = " with the “Drop your voice note here” thread" if bot.cfg.voice_thread else ""
+        await interaction.followup.send(f"Call for voice notes posted{how}.", ephemeral=True)
 
     @group.command(name="voice-notes", description="Listen to the podcast voice notes members shared")
     @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: the episode being collected now)")
@@ -351,10 +352,19 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
             secs = f" · {round(n.duration_secs)} s" if n.duration_secs else ""
             topic = f" · “{n.topic}”" if n.topic else ""
             lines.append(f"• <@{n.user_id}> · {label[n.status]}{secs}{topic}")
-            if n.status != "draft" and Path(n.file_path).exists() and len(files) < 10:
+            if n.kind == "text":
+                lines.append(f"  ✍️ {n.text_body}")
+            elif n.status != "draft" and n.file_path and Path(n.file_path).exists() and len(files) < 10:
                 files.append(discord.File(n.file_path, filename=f"{n.user_id}_{Path(n.file_path).name}"))
-        await interaction.response.send_message("\n".join(lines), files=files, ephemeral=True,
+        chunks = [""]
+        for line in lines:   # text answers can be long: keep each message under Discord's 2000 characters
+            if len(chunks[-1]) + len(line) + 1 > 1900:
+                chunks.append("")
+            chunks[-1] += line + "\n"
+        await interaction.response.send_message(chunks[0], files=files, ephemeral=True,
                                                 allowed_mentions=discord.AllowedMentions.none())
+        for chunk in chunks[1:]:
+            await interaction.followup.send(chunk, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
 
     @group.command(name="dry-run", description="Recent strike decisions (what would have been sent)")
     @app_commands.check(admin_check)

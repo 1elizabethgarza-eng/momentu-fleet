@@ -25,12 +25,15 @@ class VoiceNote:
     status: str
     consent_at: str | None
     created_at: str
+    kind: str = "audio"            # 'audio' (a recording) or 'text' (read aloud by the host)
+    text_body: str = ""
+    message_id: int | None = None  # the member's message in the podcast thread, if it came from there
 
 
 def _note(r) -> VoiceNote:
     return VoiceNote(r["id"], r["guild_id"], r["user_id"], WeekId.parse(r["iso_week"]), r["file_path"], r["filename"],
                      r["content_type"], r["size_bytes"], r["duration_secs"], r["topic"], r["status"], r["consent_at"],
-                     r["created_at"])
+                     r["created_at"], r["kind"], r["text_body"], r["message_id"])
 
 
 class VoiceNoteRepo:
@@ -69,12 +72,39 @@ class VoiceNoteRepo:
                 "ON CONFLICT(guild_id, user_id, iso_week) DO UPDATE SET file_path = excluded.file_path, "
                 "filename = excluded.filename, content_type = excluded.content_type, size_bytes = excluded.size_bytes, "
                 "duration_secs = excluded.duration_secs, topic = excluded.topic, status = 'draft', consent_at = NULL, "
-                "updated_at = excluded.updated_at",
+                "updated_at = excluded.updated_at, kind = 'audio', text_body = '', message_id = NULL",
                 (guild_id, user_id, str(week), file_path, filename, content_type, size_bytes, duration_secs, topic,
                  ts(now), ts(now)))
         note = await self.for_member_week(guild_id, user_id, week)
         assert note is not None
-        return note, (old.file_path if old and old.file_path != file_path else None)
+        return note, (old.file_path if old and old.file_path and old.file_path != file_path else None)
+
+    async def save_from_thread(self, guild_id: int, user_id: int, week: WeekId, now: datetime, *, message_id: int,
+                               kind: str, text_body: str = "", file_path: str = "", filename: str = "",
+                               content_type: str = "", size_bytes: int = 0, duration_secs: float | None = None
+                               ) -> str | None:
+        """An answer posted in the thread (posting there = agreeing to share; the thread says so). The member's
+        latest answer replaces an earlier one. Returns the replaced audio file path, if any."""
+        old = await self.for_member_week(guild_id, user_id, week)
+        if old and old.status == "used":
+            raise ValueError("That episode is already out.")
+        async with self.db.transaction():
+            await self.db.execute(
+                "INSERT INTO voice_note (guild_id, user_id, iso_week, file_path, filename, content_type, size_bytes, "
+                "duration_secs, topic, status, consent_at, created_at, updated_at, kind, text_body, message_id) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', 'shared', ?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(guild_id, user_id, iso_week) DO UPDATE SET file_path = excluded.file_path, "
+                "filename = excluded.filename, content_type = excluded.content_type, size_bytes = excluded.size_bytes, "
+                "duration_secs = excluded.duration_secs, topic = '', status = 'shared', "
+                "consent_at = excluded.consent_at, updated_at = excluded.updated_at, kind = excluded.kind, "
+                "text_body = excluded.text_body, message_id = excluded.message_id",
+                (guild_id, user_id, str(week), file_path, filename, content_type, size_bytes, duration_secs,
+                 ts(now), ts(now), ts(now), kind, text_body, message_id))
+        return old.file_path if old and old.file_path and old.file_path != file_path else None
+
+    async def by_message(self, message_id: int) -> VoiceNote | None:
+        r = await self.db.fetchone("SELECT * FROM voice_note WHERE message_id = ?", (message_id,))
+        return _note(r) if r else None
 
     async def share(self, note_id: int, now: datetime) -> None:
         async with self.db.transaction():
@@ -97,7 +127,8 @@ class VoiceNoteRepo:
         return note.file_path
 
     async def paths_for(self, guild_id: int, user_id: int) -> list[str]:
-        rows = await self.db.fetchall("SELECT file_path FROM voice_note WHERE guild_id = ? AND user_id = ?",
+        rows = await self.db.fetchall("SELECT file_path FROM voice_note WHERE guild_id = ? AND user_id = ? "
+                                      "AND file_path != ''",
                                       (guild_id, user_id))
         return [r["file_path"] for r in rows]
 

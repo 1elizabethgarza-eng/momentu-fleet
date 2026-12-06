@@ -70,6 +70,13 @@ in chat or in git.
   voice notes posts there, and the approved episode is posted as a **reply under that week's leaderboard**, so
   people see the results and press play in one place. The leaderboard keeps naming who didn't complete (that's
   the push); the episode stays encouraging and doesn't name them.
+- **Thread answers (2026-12-06, migration 0012, `voice_thread` in config.toml):** the Thursday call opens a thread
+  "🎙️ Drop your voice note here" with step-by-step instructions and the weekly question. Members answer with a
+  Discord voice message (hold the mic, up to 60 s) or text up to 150 words (the host reads it out). Posting there
+  is the consent (the thread says so); the bot reacts ✅ when saved; a new post replaces the earlier one; deleting
+  the message takes it back. Replies to other members are treated as chat. The upload button stays as a fallback.
+  Needs the privileged **Message Content** intent (Developer Portal first, then `voice_thread = true`) and the bot
+  needs **Create Public Threads** and **Send Messages in Threads** in the channel.
 
 ## Still to decide
 

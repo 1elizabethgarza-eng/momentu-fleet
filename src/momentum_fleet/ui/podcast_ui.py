@@ -20,6 +20,7 @@ from ..domain import podcast as rules
 from ..domain.calendar import WeekId
 from ..texts import podcast as txt
 from . import components as c
+from . import notify
 from .router import UserFacingError, reply, route
 
 if TYPE_CHECKING:
@@ -164,3 +165,115 @@ async def remove(bot: MomentumBot, interaction: discord.Interaction, args: list[
         raise UserFacingError(txt.EXISTING["used"].format(week=note.week.short))
     remove_file(await bot.repos.voice_notes.delete(note.id))
     await reply(interaction, txt.REMOVED)
+
+
+# ------------------------------------------------------------------ the "Drop your voice note here" thread
+VOICE_THREAD_KIND = "voice_thread"   # message_ref kind; scope "<week>:<thread id>", channel = the thread
+
+
+def call_prompt(week: WeekId) -> str:
+    return txt.PROMPTS[rules.prompt_index(week, len(txt.PROMPTS))]
+
+
+async def post_call(bot: MomentumBot, week: WeekId) -> int:
+    """Post the Thursday call. With voice_thread on, open the "Drop your voice note here" thread under it, with
+    step-by-step instructions. The upload button stays as a fallback (e.g. if the thread can't be opened)."""
+    if not bot.cfg.voice_thread:
+        return await notify.post(bot, "podcast", call_text(week), buttons=call_buttons())
+    gid = bot.cfg.guild.guild_id
+    prompt = call_prompt(week)
+    channel = await notify.channel_for(bot, "podcast")
+    msg = await channel.send(txt.VOICE_CALL_THREAD.format(week=week.short, prompt=prompt),
+                             allowed_mentions=notify.NO_MENTIONS, view=notify.buttons_view(call_buttons()))
+    try:
+        thread = await msg.create_thread(name=txt.THREAD_NAME, auto_archive_duration=rules.THREAD_ARCHIVE_MINUTES)
+        await bot.repos.messages.put(gid, VOICE_THREAD_KIND, f"{week}:{thread.id}", thread.id, msg.id,
+                                     bot.clock.now())
+        await thread.send(txt.THREAD_HOWTO.format(prompt=prompt), allowed_mentions=notify.NO_MENTIONS)
+    except discord.HTTPException as exc:
+        log.warning("Podcast thread not opened: %s", exc)
+        s = await bot.repos.guilds.get(gid)
+        if s and s.alert_channel_id:
+            try:
+                await notify.post_to_id(bot, s.alert_channel_id, txt.THREAD_FAILED_ADMIN.format(error=exc.text or exc))
+            except discord.HTTPException:
+                log.warning("Admin alert not posted", exc_info=True)
+    return msg.id
+
+
+async def _answer(message: discord.Message, text: str) -> None:
+    try:
+        await message.reply(text, allowed_mentions=discord.AllowedMentions(
+            everyone=False, roles=False, users=[message.author], replied_user=True))
+    except discord.HTTPException:
+        log.warning("Could not reply in the podcast thread", exc_info=True)
+
+
+async def on_thread_message(bot: MomentumBot, message: discord.Message) -> None:
+    """A member's answer in the thread: a voice message (or audio file) or text of up to 150 words.
+    Posting there is agreeing to share (the thread says so); their latest answer replaces an earlier one."""
+    if message.author.bot or message.guild is None or message.guild.id != bot.cfg.guild.guild_id:
+        return
+    gid, uid = message.guild.id, message.author.id
+    scope = await bot.repos.messages.scope_for_channel(gid, VOICE_THREAD_KIND, message.channel.id)
+    if scope is None:
+        return                                   # not a podcast thread
+    if message.reference is not None and not message.attachments:
+        return                                   # a reply to someone = chatting, not an answer
+    week, now, who = WeekId.parse(scope.split(":")[0]), bot.clock.now(), message.author.mention
+    old = await bot.repos.voice_notes.for_member_week(gid, uid, week)
+    if week != rules.episode_week(now) or (old is not None and old.status == "used"):
+        await _answer(message, txt.THREAD_CLOSED.format(member=who))
+        return
+    audio = [a for a in message.attachments if rules.is_audio(a.filename, a.content_type or "")]
+    if message.attachments and not audio:
+        await _answer(message, txt.THREAD_NOT_AUDIO.format(member=who))
+        return
+    await bot.repos.members.ensure(gid, uid, now)
+    path = None
+    try:
+        if audio:
+            a = audio[0]
+            secs = a.duration
+            if (secs is not None and secs > rules.MAX_SECONDS + 1) or a.size > rules.MAX_BYTES:
+                await _answer(message, txt.THREAD_TOO_LONG_VOICE.format(member=who, secs=round(secs or 0) or "over 60"))
+                return
+            data = await a.read()
+            folder = voice_dir(bot)
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"{week}_{uid}_{int(now.timestamp())}{rules.safe_suffix(a.filename)}"
+            path.write_bytes(data)
+            replaced = await bot.repos.voice_notes.save_from_thread(
+                gid, uid, week, now, message_id=message.id, kind="audio", file_path=str(path),
+                filename=a.filename[:100], content_type=(a.content_type or "")[:50], size_bytes=len(data),
+                duration_secs=float(secs) if secs is not None else None)
+        else:
+            text = (message.content or "").strip()
+            if not text:
+                return
+            words = rules.word_count(text)
+            if words > rules.TEXT_MAX_WORDS:
+                await _answer(message, txt.THREAD_TOO_LONG_TEXT.format(member=who, words=words))
+                return
+            replaced = await bot.repos.voice_notes.save_from_thread(
+                gid, uid, week, now, message_id=message.id, kind="text", text_body=text)
+    except ValueError:                           # the episode went out meanwhile
+        remove_file(str(path) if path else None)
+        await _answer(message, txt.THREAD_CLOSED.format(member=who))
+        return
+    except (discord.HTTPException, OSError):
+        log.warning("Podcast thread answer not saved for %s", uid, exc_info=True)
+        remove_file(str(path) if path else None)
+        return
+    remove_file(replaced)
+    try:
+        await message.add_reaction(txt.THREAD_SAVED_REACTION)
+    except discord.HTTPException:
+        log.info("Could not react to the podcast answer %s", message.id)
+
+
+async def on_thread_message_deleted(bot: MomentumBot, message_id: int) -> None:
+    """Deleting the thread message takes the answer back (until the episode is out)."""
+    note = await bot.repos.voice_notes.by_message(message_id)
+    if note is not None and note.status != "used":
+        remove_file(await bot.repos.voice_notes.delete(note.id))

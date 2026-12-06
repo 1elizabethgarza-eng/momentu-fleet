@@ -32,6 +32,7 @@ class AppConfig:
     warnings: tuple[str, ...] = ()
     proof_latest_post: bool = False   # proof option A; needs the privileged Message Content intent (owner approval)
     themes_path: Path = Path("themes.toml")
+    voice_thread: bool = False        # podcast answers in a thread; needs the Message Content intent too
 
     @property
     def is_production(self) -> bool:
@@ -183,7 +184,11 @@ def load(base_dir: Path | None = None, environ: dict[str, str] | None = None) ->
     proof_latest_post = bool(features.get("proof_latest_post", False))
     if proof_latest_post:
         warnings.append("proof_latest_post is ON: enable the Message Content intent for this bot in the Developer Portal.")
+    voice_thread = bool(features.get("voice_thread", False))
+    if voice_thread:
+        warnings.append("voice_thread is ON: enable the Message Content intent for this bot in the Developer Portal.")
     themes_path = Path(get("THEMES_PATH", "themes.toml"))
     if not themes_path.is_absolute():
         themes_path = base / themes_path
-    return AppConfig(token, env, db_path, dry_run, guild, tuple(warnings), proof_latest_post, themes_path)
+    return AppConfig(token, env, db_path, dry_run, guild, tuple(warnings), proof_latest_post, themes_path,
+                     voice_thread)

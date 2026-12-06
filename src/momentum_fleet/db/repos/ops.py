@@ -130,6 +130,13 @@ class MessageRefRepo:
         )
         return (row["channel_id"], row["message_id"]) if row else None
 
+    async def scope_for_channel(self, guild_id: int, kind: str, channel_id: int) -> str | None:
+        """Reverse lookup: which scope (e.g. week) a stored channel (e.g. a thread) belongs to."""
+        row = await self.db.fetchone(
+            "SELECT scope_key FROM message_ref WHERE guild_id = ? AND kind = ? AND channel_id = ?",
+            (guild_id, kind, channel_id))
+        return row["scope_key"] if row else None
+
 
 class AuditRepo:
     def __init__(self, db: Database) -> None:

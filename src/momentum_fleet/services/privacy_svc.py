@@ -103,7 +103,8 @@ class PrivacyService:
             "introduction": await self._rows("SELECT channel_name, name, location, main_goal, hopes, extra, "
                                              "created_at, updated_at "
                                              "FROM member_intro WHERE guild_id = ? AND user_id = ?", (g, u)),
-            "voice_notes": await self._rows("SELECT iso_week, filename, topic, status, consent_at, created_at "
+            "voice_notes": await self._rows("SELECT iso_week, kind, filename, text_body, topic, status, consent_at, "
+                                            "created_at "
                                             "FROM voice_note WHERE guild_id = ? AND user_id = ? ORDER BY iso_week",
                                             (g, u)),
             "buddy_reports_made": await self._rows("SELECT iso_week, note, status, created_at FROM buddy_report "

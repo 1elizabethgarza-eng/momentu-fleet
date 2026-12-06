@@ -49,3 +49,33 @@ NOT_YOURS = "That voice note belongs to someone else. 🙂"
 GONE = "That voice note isn't there anymore. Tap **Add my voice note** to upload one."
 NO_FILE = "Attach your voice note (a voice memo from your phone) and try again."
 SAVE_FAILED = "Sorry, the voice note couldn't be saved. Please try again in a minute."
+
+# ------------------------------------------------------------------ the "Drop your voice note here" thread
+VOICE_CALL_THREAD = (
+    "🎙️ **MOMENTUM FLEET PODCAST · voices for {week}**\n"
+    "This week's episode is open for your voice!\n\n"
+    "💬 **This week's question:** {prompt}\n"
+    "_(Or just tell us how your week is going.)_\n\n"
+    "👇 **Answer in the thread below: “Drop your voice note here”.**"
+)
+THREAD_NAME = "🎙️ Drop your voice note here"
+THREAD_HOWTO = (
+    "**How to answer (1 minute):**\n"
+    "1️⃣ This week's question: **{prompt}** _(or tell us how your week is going)_\n"
+    "2️⃣ 🎤 **Voice:** press and hold the **mic** button next to the message box, talk (up to **60 seconds**), "
+    "then let go.\n"
+    "    ✍️ **Or text:** type your answer here (up to **150 words**).\n"
+    "3️⃣ Done! You'll see ✅ when it's saved for the episode.\n\n"
+    "💬 Cheering someone on? Use Discord's **Reply** on their message, so it stays a chat and isn't your answer.\n"
+    "_Posting here means it may be played or read in this week's podcast. Changed your mind? Delete your message. "
+    "Post again to replace it._"
+)
+THREAD_SAVED_REACTION = "✅"
+THREAD_TOO_LONG_TEXT = ("{member} that's {words} words. Please keep it to **150 words** so the host can read it "
+                        "out, then post it again. 🙂")
+THREAD_TOO_LONG_VOICE = ("{member} that voice message is {secs} seconds. Please keep it to **60 seconds** and "
+                         "post it again. 🙂")
+THREAD_NOT_AUDIO = "{member} only voice messages or text are used in the podcast. Hold the 🎤 mic button to record."
+THREAD_CLOSED = "{member} this thread is closed: that episode is already being made. Watch for Thursday's new thread!"
+THREAD_FAILED_ADMIN = ("⚠️ I couldn't open the podcast thread ({error}). Give the bot **Create Public Threads** and "
+                       "**Send Messages in Threads** in the podcast channel. Members can still use the upload button.")

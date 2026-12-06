@@ -38,3 +38,7 @@ reflection_prompts = false              # Optional Mon/Wed/Sun theme prompts (of
 # Proof option A ("Use My Photo Post" button). Needs the privileged Message Content intent, which the
 # owner must approve and enable in the Discord Developer Portal. Keep false unless that is done.
 proof_latest_post = false
+
+# Podcast answers in a "Drop your voice note here" thread (Discord voice messages or text). Needs the privileged
+# Message Content intent: switch it on in the Discord Developer Portal FIRST, then set this to true and restart.
+voice_thread = false

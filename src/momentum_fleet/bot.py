@@ -30,11 +30,12 @@ log = logging.getLogger(__name__)
 OUTAGE_THRESHOLD = timedelta(minutes=10)
 
 
-def make_intents(proof_latest_post: bool = False) -> discord.Intents:
-    """Minimal intents. No privileged intents unless the owner turned on proof option A (Message Content)."""
+def make_intents(proof_latest_post: bool = False, voice_thread: bool = False) -> discord.Intents:
+    """Minimal intents. No privileged intents unless the owner turned on proof option A or the podcast thread
+    (both need Message Content, switched on in the Discord Developer Portal first)."""
     intents = discord.Intents.none()
     intents.guilds = True
-    if proof_latest_post:
+    if proof_latest_post or voice_thread:
         intents.guild_messages = True
         intents.message_content = True
     return intents
@@ -44,7 +45,7 @@ class MomentumBot(commands.Bot):
     def __init__(self, cfg: AppConfig, clock: Clock | None = None) -> None:
         super().__init__(
             command_prefix=commands.when_mentioned,
-            intents=make_intents(cfg.proof_latest_post),
+            intents=make_intents(cfg.proof_latest_post, cfg.voice_thread),
             allowed_mentions=discord.AllowedMentions.none(),
             help_command=None,
         )
@@ -126,6 +127,16 @@ class MomentumBot(commands.Bot):
     async def on_interaction(self, interaction: discord.Interaction) -> None:
         from .ui.router import dispatch
         await dispatch(self, interaction)
+
+    async def on_message(self, message: discord.Message) -> None:
+        if self.cfg.voice_thread:   # podcast answers in the "Drop your voice note here" thread
+            from .ui.podcast_ui import on_thread_message
+            await on_thread_message(self, message)
+
+    async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
+        if self.cfg.voice_thread:
+            from .ui.podcast_ui import on_thread_message_deleted
+            await on_thread_message_deleted(self, payload.message_id)
 
     async def on_ready(self) -> None:
         if self._ready_once:  # on_ready fires again after reconnects
