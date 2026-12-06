@@ -22,6 +22,7 @@ MODE_LABELS = {
 
 REMINDER_LABELS = {"18:00": "6:00 PM", "19:00": "7:00 PM", "20:00": "8:00 PM (default)", "21:00": "9:00 PM",
                    "22:00": "10:00 PM", "off": "Off"}
+WHERE_LABELS = {"dm": "Direct message (default)", "channel": "My goals channel"}
 
 
 async def timezone_autocomplete(_: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
@@ -67,19 +68,28 @@ def register(bot: MomentumBot) -> None:
             return
         await interaction.response.send_message(describe(res, res.timezone), ephemeral=True)
 
-    @app_commands.command(name="reminders", description="Pick the time of your daily check-in reminder, or turn it off")
-    @app_commands.describe(time="When to remind you, your local time (only if you haven't checked in yet)")
-    @app_commands.choices(time=[app_commands.Choice(name=label, value=value) for value, label in REMINDER_LABELS.items()])
+    @app_commands.command(name="reminders", description="Your daily check-in reminder: time, off, and DM or your channel")
+    @app_commands.describe(time="When to remind you, your local time (only if you haven't checked in yet)",
+                           where="Where reminders and check-in notices go")
+    @app_commands.choices(time=[app_commands.Choice(name=label, value=value) for value, label in REMINDER_LABELS.items()],
+                          where=[app_commands.Choice(name=label, value=value) for value, label in WHERE_LABELS.items()])
     @app_commands.guild_only()
-    async def reminders_cmd(interaction: discord.Interaction, time: app_commands.Choice[str] | None = None) -> None:
+    async def reminders_cmd(interaction: discord.Interaction, time: app_commands.Choice[str] | None = None,
+                            where: app_commands.Choice[str] | None = None) -> None:
         from ..texts import messages
         gid = interaction.guild_id or bot.cfg.guild.guild_id
+        now = bot.clock.now()
         if time is not None:
             await bot.repos.members.set_reminder_time(gid, interaction.user.id,
-                                                      None if time.value == "20:00" else time.value, bot.clock.now())
+                                                      None if time.value == "20:00" else time.value, now)
+        if where is not None:
+            await bot.repos.members.set_reminder_where(gid, interaction.user.id, where.value, now)
         current = await bot.repos.members.reminder_time(gid, interaction.user.id) or "20:00"
         text = messages.REMINDER_OFF if current == "off" else messages.REMINDER_AT.format(time=REMINDER_LABELS[current])
-        await interaction.response.send_message(("✅ Saved. " if time is not None else "") + text, ephemeral=True)
+        place = await bot.repos.members.reminder_where(gid, interaction.user.id)
+        text += "\n" + (messages.REMINDER_WHERE_CHANNEL if place == "channel" else messages.REMINDER_WHERE_DM)
+        saved = time is not None or where is not None
+        await interaction.response.send_message(("✅ Saved. " if saved else "") + text, ephemeral=True)
 
     @app_commands.command(name="help", description="How Momentum Fleet works")
     @app_commands.guild_only()
@@ -90,8 +100,8 @@ def register(bot: MomentumBot) -> None:
         await interaction.response.send_message(
             "**Momentum Fleet**\n"
             "• `/setup`: set your time zone and Proof/Honor mode.\n"
-            "• `/timezone`: change your time zone for future weeks. `/reminders`: move or turn off your daily "
-            "reminder.\n"
+            "• `/timezone`: change your time zone for future weeks. `/reminders`: move, turn off or redirect your "
+            "daily reminder (DM or your goals channel).\n"
             "• `/weekly-setup`: set your goals for the week. `/checkin`: report a day. `/tracker`, `/history`.\n"
             "• Proof photos: post them in your channel, then long-press the post → Apps → **Use as Proof**.\n"
             "• Join each week from Sunday 12:00 AM until Monday 11:59 AM, your local time.\n"

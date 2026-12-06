@@ -103,3 +103,4 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] `/reminders` with no choice shows the current time; pick 6 PM and the next reminder comes at 6 PM your time; pick Off and no daily reminder comes.
 - [ ] After two full weeks in a row, your tracker shows 🔥 2-week check-in streak and 🏆 Best so far; a 100% week shows ✨ Perfect week!
 - [ ] Tuesday: `/admin preview-recap` shows Momentum Weekly for last week (counts, top progress, Strong Comebacks, Mindset Minute). With DRY_RUN off it posts once at 9 AM Central in the leaderboard channel, without pinging anyone.
+- [ ] (Migration 0009) `/reminders where: My goals channel`: the next reminder lands in your goals channel, pinging only you. Switch back to Direct message; then, with a test account whose DMs from server members are off, its reminder still shows up in its goals channel.

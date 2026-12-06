@@ -115,6 +115,9 @@ REMINDER_AT = ("⏰ Your daily reminder comes at **{time}** your local time, onl
                "Warnings and the 11:59 PM deadline stay the same for everyone.")
 REMINDER_OFF = ("⏰ Your daily reminder is **off**. Check-ins are still due by 11:59 PM, and missed-check-in "
                 "warnings still come. Turn it back on any time with **/reminders**.")
+REMINDER_WHERE_DM = ("📬 Reminders and check-in notices come by **direct message**. If your DMs are closed, "
+                     "they go to your goals channel instead. Change it with **/reminders**.")
+REMINDER_WHERE_CHANNEL = "📌 Reminders and check-in notices go to **your goals channel** (only you are pinged)."
 
 # ---------------------------------------- Momentum Weekly (Tuesday written recap; NOT approved copy)
 RECAP_TITLE = "📰 **MOMENTUM WEEKLY · {week}** · {square} {name} week"

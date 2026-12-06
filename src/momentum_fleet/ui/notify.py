@@ -57,7 +57,29 @@ async def send_buddy(bot: MomentumBot, user_id: int, content: str, buttons: Sequ
             return mid
         except discord.Forbidden:
             await bot.repos.buddies.update_profile(gid, user_id, bot.clock.now(), dm_blocked=True)
-    channel = await bot.publisher.personal_channel(gid, user_id)
+    return await to_goals_channel(bot, user_id, content, buttons)
+
+
+async def send_private(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = (), *,
+                       private_only: bool = False) -> int:
+    """Reminders and notices: by DM, or the goals channel if the member chose it in /reminders.
+
+    If DMs are closed the notice goes to the goals channel instead, so it's never lost. ``private_only`` notices
+    (data deletion) are only ever sent by DM.
+    """
+    where = "dm" if private_only else await bot.repos.members.reminder_where(bot.cfg.guild.guild_id, user_id)
+    if where == "dm":
+        try:
+            return await send_dm(bot, user_id, content, buttons)
+        except discord.Forbidden:
+            if private_only:
+                raise
+    return await to_goals_channel(bot, user_id, content, buttons)
+
+
+async def to_goals_channel(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = ()) -> int:
+    """Post in the member's own goals channel, pinging only them. Buttons check who presses them."""
+    channel = await bot.publisher.personal_channel(bot.cfg.guild.guild_id, user_id)
     view = buttons_view(buttons)
     kwargs = {"allowed_mentions": discord.AllowedMentions(everyone=False, roles=False,
                                                           users=[discord.Object(id=user_id)])}

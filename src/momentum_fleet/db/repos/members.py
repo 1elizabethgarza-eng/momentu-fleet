@@ -68,6 +68,20 @@ class MemberRepo:
             await self.db.execute("UPDATE members SET reminder_time = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
                                   (value, ts(now), guild_id, user_id))
 
+    async def reminder_where(self, guild_id: int, user_id: int) -> str:
+        """Where private notices go: 'dm' (default, falls back to the goals channel) or 'channel'."""
+        row = await self.db.fetchone("SELECT reminder_where FROM members WHERE guild_id = ? AND user_id = ?",
+                                     (guild_id, user_id))
+        return (row["reminder_where"] if row else None) or "dm"
+
+    async def set_reminder_where(self, guild_id: int, user_id: int, where: str, now: datetime) -> None:
+        if where not in ("dm", "channel"):
+            raise ValueError(where)
+        await self.ensure(guild_id, user_id, now)
+        async with self.db.transaction():
+            await self.db.execute("UPDATE members SET reminder_where = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
+                                  (None if where == "dm" else where, ts(now), guild_id, user_id))
+
     async def bind_channel(self, guild_id: int, user_id: int, channel_id: int, now: datetime) -> Member | None:
         """Map a personal channel to a member. Returns the previous owner if the channel was moved."""
         async with self.db.transaction():

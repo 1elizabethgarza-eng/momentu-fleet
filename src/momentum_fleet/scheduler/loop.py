@@ -222,8 +222,9 @@ class Worker:
 
     async def _dm(self, item: OutboxItem) -> int:
         await self._check_conditions(item.payload)
-        return await notify.send_dm(self.bot, int(item.payload["user_id"]), item.payload["content"],
-                                    item.payload.get("buttons", []))
+        return await notify.send_private(self.bot, int(item.payload["user_id"]), item.payload["content"],
+                                         item.payload.get("buttons", []),
+                                         private_only=bool(item.payload.get("private_only")))
 
     async def _post(self, item: OutboxItem) -> int:
         await self._check_conditions(item.payload)

@@ -294,7 +294,8 @@ async def data_confirm(bot, interaction, args) -> None:
     await delete_cards(bot, intro)   # their own words: the intro cards go too (the welcome post stays)
     key = f"data_request:{rid}"
     await bot.repos.outbox.enqueue(dedupe_key=key, kind="dm", guild_id=_gid(bot, interaction), now=now, due=now,
-                                   payload={"user_id": uid, "content": txt.DELETION_DONE[action], "buttons": []})
+                                   payload={"user_id": uid, "content": txt.DELETION_DONE[action], "buttons": [],
+                                            "private_only": True})
     await bot.worker.deliver(key)
     await _edit_or_reply(interaction, f"Request #{rid}: **{action}** done. The member was notified privately.")
 
