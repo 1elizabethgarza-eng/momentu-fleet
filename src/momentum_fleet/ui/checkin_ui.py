@@ -9,11 +9,12 @@ from typing import TYPE_CHECKING
 
 import discord
 
-from ..domain.calendar import format_date, format_deadline
+from ..domain.calendar import checkin_deadline, format_date, format_deadline
 from ..domain.checkin import EntryStatus
 from ..domain.goals import format_amount, parse_amount
 from ..render.layout import EMBED_DESCRIPTION_MAX, clamp_page, pages, truncate
 from ..services.checkin_svc import Attachment, CheckinError, Editor
+from ..texts import messages
 from . import components as c
 from .router import UserFacingError, route
 
@@ -122,6 +123,10 @@ async def show_editor(bot: MomentumBot, interaction: discord.Interaction, eid: i
         await bot.checkin_svc.save(ed)
     p = clamp_page(ed.draft.page, -(-len(ed.eligible) // PAGE) or 1)
     text = editor_text(ed, p)
+    behind = [d for d in await missing_days(bot, ed) if d != ed.day]
+    if behind:   # a gentle pointer to days that can still be caught up (late, but they count)
+        notice = "\n".join(x for x in (notice, messages.CATCH_UP_HINT.format(
+            days=", ".join(format_date(d) for d in behind))) if x)
     if notice:
         text = truncate(f"{notice}\n\n{text}", EMBED_DESCRIPTION_MAX)
     embed = discord.Embed(title=f"Check-in · {format_date(ed.day)} · {ed.week.short}", description=text)
@@ -276,13 +281,34 @@ async def remaining_confirm(bot, interaction, args) -> None:
     await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed, notice=_problems(notes))
 
 
+def day_status(mw, d: date, now) -> tuple[str, str]:
+    """(emoji, words) for one date of the member's week, as shown when catching up on missed days."""
+    if d in mw.reports:
+        return ("✅", "done" if mw.reports[d] or d not in mw.required else "done (late)")
+    if d in mw.required:
+        if checkin_deadline(d, mw.tz) <= now:
+            return ("❌", "needs check-in")
+        return ("⏳", "due today by 11:59 PM")
+    return ("⏸️", "paused") if d in mw.exempt else ("💤", "rest day")
+
+
+async def missing_days(bot: MomentumBot, ed: Editor) -> list[date]:
+    """Required dates of this week whose deadline passed with no check-in yet (oldest first)."""
+    mw = await bot.accountability.member_week(ed.enrollment)
+    now = bot.clock.now()
+    return [d for d in mw.required if d not in mw.reports and checkin_deadline(d, mw.tz) <= now]
+
+
 @route("ci", "date")
 async def change_date(bot, interaction, args) -> None:
     from ..services.checkin_svc import reportable_dates
     ed = await _ed(bot, interaction, args)
-    reported = {r.local_date for r in await bot.repos.checkins.reports(ed.enrollment.id)}
-    opts = [(format_date(d), d.isoformat(), "published" if d in reported else "") for d in
-            reversed(reportable_dates(ed.enrollment, bot.clock.now()))]
+    mw = await bot.accountability.member_week(ed.enrollment)
+    now = bot.clock.now()
+    opts = []
+    for d in reversed(reportable_dates(ed.enrollment, now)):
+        emoji, words = day_status(mw, d, now)
+        opts.append((f"{emoji} {format_date(d)}", d.isoformat(), words))
     v = c.view()
     c.select(v, c.cid("ci", "dsel", ed.enrollment.id), opts, placeholder="Which date are you reporting?")
     c.button(v, "Back", c.cid("ci", "open", *args))
@@ -426,4 +452,12 @@ async def publish(bot, interaction, args) -> None:
         text += f"\n[See your daily summary]({receipt_url})"
     else:
         text += "\nYour check-in is saved. The summary post will be retried; an admin can see it in /admin status."
-    await interaction.edit_original_response(embed=discord.Embed(description=text), view=None)
+    view = None
+    behind = await missing_days(bot, ed)
+    if behind:   # catching up: go straight to the next day that still needs a check-in
+        text += "\n\n" + messages.CATCH_UP_NEXT.format(count=len(behind), days=", ".join(format_date(d) for d in behind))
+        view = c.view()
+        c.button(view, f"Next missing day: {format_date(behind[0])}", c.cid("ci", "open", ed.enrollment.id,
+                                                                            behind[0].isoformat()),
+                 style=discord.ButtonStyle.primary, emoji="▶️")
+    await interaction.edit_original_response(embed=discord.Embed(description=text), view=view)
