@@ -50,6 +50,10 @@ class FakeMessage:
     async def unpin(self, reason=None):
         self.pinned = False
 
+    async def delete(self):
+        self.channel.messages.pop(self.id, None)
+        self.pinned = False
+
     async def edit(self, **kw):
         self.edits.append(kw)
         for k in ("content", "embed"):
@@ -245,7 +249,12 @@ async def test_full_week_flow(bot):
     assert "Check-in published" in i.last() and "on time" in i.last()
     receipt = [m for m in personal.messages.values() if m.content and "Check-in · Mon, Jan 4" in m.content][0]
     assert "✅ On time" in receipt.content and "[Photo post]" in receipt.content
-    assert tracker.edits and "🟧" in tracker.embed.description
+    # the tracker moved to the bottom: a new pinned post below the summary; the old one is deleted
+    assert tracker.id not in personal.messages
+    bottom = list(personal.messages.values())[-1]
+    assert bottom.embed is not None and bottom.pinned and "🟧" in bottom.embed.description
+    assert bottom.id > receipt.id and bottom.id > photo_post.id
+    assert (await bot.repos.messages.get(GUILD, "tracker", str(eid)))[1] == bottom.id
 
     # correction edits the same receipt instead of posting a new one
     i = await press(bot, f"mf:ci:open:{eid}:{d}", ephemeral=False)
@@ -254,6 +263,7 @@ async def test_full_week_flow(bot):
     assert "Correction saved" in i.last()
     receipts = [m for m in personal.messages.values() if m.content and "Check-in ·" in m.content]
     assert len(receipts) == 1 and "corrected" in receipts[0].content and "+60 pages" in receipts[0].content
+    assert list(personal.messages.values())[-1] is bottom and bottom.edits    # corrections edit it in place
 
     i = await press(bot, f"mf:trk:det:{eid}:0", user=OTHER, ephemeral=False)
     assert "Daily: Mon 60" in i.last()

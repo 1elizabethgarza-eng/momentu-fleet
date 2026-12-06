@@ -412,7 +412,10 @@ async def publish(bot, interaction, args) -> None:
     receipt_url = None
     try:
         receipt_url = await bot.publisher.post_receipt(ed.enrollment.id, ed.day, corrected=not result.created)
-        await bot.publisher.refresh_tracker(ed.enrollment.id)
+        if result.created:   # new check-in: the tracker moves below the day's photos and summary
+            await bot.publisher.move_tracker_to_bottom(ed.enrollment.id)
+        else:
+            await bot.publisher.refresh_tracker(ed.enrollment.id)
     except Exception:
         log.exception("Check-in %s/%s saved but the Discord update failed", ed.enrollment.id, ed.day)
     timing = ("voluntary rest-day report" if not result.report.required else

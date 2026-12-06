@@ -92,6 +92,33 @@ class Publisher:
         except discord.HTTPException as exc:
             log.info("Previous tracker %s not unpinned: %s", prev.id, exc)
 
+    async def move_tracker_to_bottom(self, enrollment_id: int) -> bool:
+        """After a check-in, re-post the tracker at the bottom of the member's channel (owner decision 2026-12-06),
+        so it isn't buried under photos and daily summaries. The new post is pinned first, then the old one is
+        deleted. Only the member's current week moves; an older week's tracker is just refreshed in place."""
+        wd = await self.bot.tracker_svc.week_data(enrollment_id, self.bot.clock.now())
+        e = wd.enrollment
+        latest = await self.bot.repos.enrollments.for_member(e.guild_id, e.user_id, limit=1)
+        ref = await self.bot.repos.messages.get(e.guild_id, "tracker", str(e.id))
+        if ref is None or not latest or latest[0].id != e.id:
+            return await self.refresh_tracker(enrollment_id)
+        channel = await self.personal_channel(e.guild_id, e.user_id)
+        embed, v, _ = self.render(wd)
+        now = self.bot.clock.now()
+        msg = await channel.send(embed=embed, view=v, allowed_mentions=NO_MENTIONS)
+        await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now)
+        try:
+            await msg.pin(reason=f"Momentum Fleet tracker {e.week}")
+            await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now, pinned=True)
+        except discord.HTTPException as exc:
+            log.warning("Could not pin tracker %s: %s", e.id, exc)
+        try:
+            old = self.bot.get_channel(ref[0]) or await self.bot.fetch_channel(ref[0])
+            await old.get_partial_message(ref[1]).delete()  # type: ignore[union-attr]
+        except discord.HTTPException as exc:
+            log.info("Old tracker message %s not deleted: %s", ref[1], exc)
+        return True
+
     async def refresh_tracker(self, enrollment_id: int, page: int = 0) -> bool:
         wd = await self.bot.tracker_svc.week_data(enrollment_id, self.bot.clock.now())
         ref = await self.bot.repos.messages.get(wd.enrollment.guild_id, "tracker", str(enrollment_id))
