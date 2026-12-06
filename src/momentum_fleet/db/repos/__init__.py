@@ -15,6 +15,7 @@ from .intros import IntroRepo
 from .members import MemberRepo
 from .ops import AuditRepo, DraftRepo, HeartbeatRepo, MessageRefRepo, PauseRepo
 from .outbox import OutboxRepo
+from .voice_notes import VoiceNoteRepo
 
 
 @dataclass(frozen=True)
@@ -40,10 +41,12 @@ class Repos:
     renders: RenderStateRepo
     buddies: BuddyRepo
     intros: IntroRepo
+    voice_notes: VoiceNoteRepo
 
     @classmethod
     def of(cls, db: Database) -> Repos:
         return cls(db, GuildRepo(db), MemberRepo(db), EnrollmentRepo(db), CheckinRepo(db), OutboxRepo(db),
                    DraftRepo(db), PauseRepo(db), MessageRefRepo(db), AuditRepo(db), HeartbeatRepo(db),
                    EvidenceRepo(db), WeekThemeRepo(db), StrikeRepo(db), ExemptRepo(db), OutageRepo(db),
-                   SnapshotRepo(db), ExceptionRepo(db), RenderStateRepo(db), BuddyRepo(db), IntroRepo(db))
+                   SnapshotRepo(db), ExceptionRepo(db), RenderStateRepo(db), BuddyRepo(db), IntroRepo(db),
+                   VoiceNoteRepo(db))

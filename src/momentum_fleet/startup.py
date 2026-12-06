@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-from .db.repos.guilds import CHANNEL_KEYS, GuildSettings
+from .db.repos.guilds import ALL_CHANNEL_KEYS, CHANNEL_KEYS, GuildSettings
 from .domain import permissions as perms
 
 
@@ -24,8 +24,10 @@ def permission_report(guild: Any, settings: GuildSettings, personal_channel_ids:
     if guild is None:
         return [f"The bot is not in the configured server (guild ID {settings.guild_id})."]
     me = guild.me
-    for key in CHANNEL_KEYS:
+    for key in ALL_CHANNEL_KEYS:
         cid = settings.channel(key)
+        if not cid and key not in CHANNEL_KEYS:
+            continue   # optional feature, not set up
         if not cid:
             problems.append(f"{key}: not configured (use /admin configure channel).")
             continue

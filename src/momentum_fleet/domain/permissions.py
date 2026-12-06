@@ -19,6 +19,7 @@ REQUIRED: dict[str, frozenset[str]] = {
     "mindset_reset": BASE | {"pin_messages"},
     "personal": BASE | {"pin_messages", "attach_files"},
     "introductions": BASE,
+    "podcast": BASE | {"attach_files"},
 }
 REQUIRED["my_goals_category"] = REQUIRED["personal"] | {"manage_channels"}
 

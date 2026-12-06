@@ -102,6 +102,9 @@ class PrivacyService:
                 "WHERE bm.guild_id = ? AND bm.user_id = ? ORDER BY bm.iso_week", (g, u)),
             "introduction": await self._rows("SELECT channel_name, about, working_on, created_at, updated_at "
                                              "FROM member_intro WHERE guild_id = ? AND user_id = ?", (g, u)),
+            "voice_notes": await self._rows("SELECT iso_week, filename, topic, status, consent_at, created_at "
+                                            "FROM voice_note WHERE guild_id = ? AND user_id = ? ORDER BY iso_week",
+                                            (g, u)),
             "buddy_reports_made": await self._rows("SELECT iso_week, note, status, created_at FROM buddy_report "
                                                    "WHERE guild_id = ? AND reporter_id = ?", (g, u)),
             "not_stored": "Mindset Reset use, pause reasons, chat messages, photos and which cheers you sent are "
@@ -164,6 +167,7 @@ class PrivacyService:
         await ex("DELETE FROM member_prefs_history WHERE guild_id = ? AND user_id = ?", (g, uid))
         await self.r.buddies.forget(g, uid)
         await self.r.intros.forget(g, uid)
+        await self.r.voice_notes.forget(g, uid)   # audio files are deleted by the caller
         await ex("UPDATE outbox SET status = 'cancelled', last_error = 'member data removed' "
                  "WHERE guild_id = ? AND status = 'pending' AND (dedupe_key LIKE ? OR payload_json LIKE ? "
                  "OR payload_json LIKE ?)", (g, f"%:{uid}:%", f'%"user_id": {uid},%', f'%"user_id": {uid}}}%'))

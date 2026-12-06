@@ -21,7 +21,8 @@
 8. **Fell behind?** Missed days show ❌ in the check-in date list, with a **Next missing day** button. Strike warnings carry 🔥 **Full Comeback**, 🎯 **One Thing** and 💭 **Mindset Reset** buttons. Finish strong after a miss (on time for 3+ remaining days) and you're listed under 🔥 **Strong Comebacks** (recognition only, no points).
 9. **Reminders:** a reminder comes at 8 PM your time if you haven't checked in. `/reminders` moves it (6–10 PM) or turns it off (strike warnings still come), and lets you get reminders and check-in notices by DM or in your goals channel. If your DMs are closed, they go to your goals channel automatically.
 10. **Badges** on your own tracker: 🔥 check-in streak (2+ full weeks in a row), 🏆 personal best, ✨ perfect week. Every Tuesday morning **Momentum Weekly** sums up last week in the leaderboard channel.
-11. **Your data:** `/mydata` lets you download it or ask for it to be removed.
+11. **Podcast voices 🎙️** Every Thursday the podcast channel asks for voice notes (up to 60 seconds) about your week or a tip. Nothing is shared until you tap **I agree**, and you can replace or remove it until the episode is out.
+12. **Your data:** `/mydata` lets you download it (including any voice notes) or ask for it to be removed.
 
 **New here?** Tap **Get Started** in read-rules: write a short intro and name your channel. The bot creates your goals channel, pins your intro there and in introductions, and welcomes you on main-board. Edit your intro any time with **Edit intro** or `/intro`.
 

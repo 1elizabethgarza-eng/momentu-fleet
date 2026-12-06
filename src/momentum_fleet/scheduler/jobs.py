@@ -56,3 +56,19 @@ def recap_due(tz_name: str, now: datetime) -> tuple[WeekId, datetime] | None:
     if not at <= now < at + ANNOUNCEMENT_GRACE:
         return None
     return WeekId.of(today).prev(), at
+
+
+VOICE_CALL_WEEKDAY = 3     # Thursday
+VOICE_CALL_TIME = time(9, 0)
+
+
+def voice_call_due(tz_name: str, now: datetime) -> tuple[WeekId, datetime] | None:
+    """(this week, instant) when the podcast's call for voice notes is due: Thursday 09:00, same 6-hour grace."""
+    tz = get_zone(tz_name)
+    today = now.astimezone(tz).date()
+    if today.weekday() != VOICE_CALL_WEEKDAY:
+        return None
+    at = local_instant(today, VOICE_CALL_TIME, tz)
+    if not at <= now < at + ANNOUNCEMENT_GRACE:
+        return None
+    return WeekId.of(today), at

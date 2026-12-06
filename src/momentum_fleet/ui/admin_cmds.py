@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import discord
 from discord import app_commands
 
-from ..db.repos.guilds import CHANNEL_KEYS
+from ..db.repos.guilds import ALL_CHANNEL_KEYS
 from ..domain import permissions as perms
 from ..services.admin_svc import EDITABLE_SETTINGS, NotConfiguredError
 
@@ -56,7 +56,7 @@ def register(bot: MomentumBot) -> None:
 
     @group.command(name="configure", description="Map a Momentum Fleet channel role to a Discord channel")
     @app_commands.describe(role="Which bot channel this is", channel="The channel (or category for My Goals)")
-    @app_commands.choices(role=[app_commands.Choice(name=k, value=k) for k in CHANNEL_KEYS])
+    @app_commands.choices(role=[app_commands.Choice(name=k, value=k) for k in ALL_CHANNEL_KEYS])
     @app_commands.check(admin_check)
     async def configure(interaction: discord.Interaction, role: app_commands.Choice[str],
                         channel: discord.TextChannel | discord.CategoryChannel, reason: str = "") -> None:
@@ -310,6 +310,52 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         await interaction.response.defer(ephemeral=True)
         await send_parts(interaction, f"**Momentum Weekly preview for {w}** (not posted):",
                          [await bot.worker.recap_text(w, preview=True)])
+
+    @group.command(name="post-voice-call", description="Post the podcast's call for voice notes in the podcast channel now")
+    @app_commands.check(admin_check)
+    async def post_voice_call(interaction: discord.Interaction) -> None:
+        from ..domain.podcast import episode_week
+        from ..texts import podcast as ptxt
+        from . import notify
+        from .podcast_ui import call_buttons
+        s = await bot.repos.guilds.get(interaction.guild_id)
+        if not s or not s.channel("podcast"):
+            await interaction.response.send_message(
+                "Set up the podcast channel first: `/admin configure role:podcast channel:#your-channel`.", ephemeral=True)
+            return
+        week = episode_week(bot.clock.now())
+        await notify.post(bot, "podcast", ptxt.VOICE_CALL.format(week=week.short), buttons=call_buttons())
+        await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
+                                     action="post-voice-call", target=str(week), now=bot.clock.now())
+        await interaction.response.send_message("Call for voice notes posted.", ephemeral=True)
+
+    @group.command(name="voice-notes", description="Listen to the podcast voice notes members shared")
+    @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: the episode being collected now)")
+    @app_commands.check(admin_check)
+    async def voice_notes(interaction: discord.Interaction, week: str | None = None) -> None:
+        from pathlib import Path
+
+        from ..domain.podcast import MAX_NOTES_PER_EPISODE, episode_week
+        try:
+            w = _parse_week(week, episode_week(bot.clock.now()))
+        except ValueError as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+            return
+        notes = await bot.repos.voice_notes.for_week(interaction.guild_id, w, ("draft", "shared", "used"))
+        if not notes:
+            await interaction.response.send_message(f"No voice notes for {w} yet.", ephemeral=True)
+            return
+        label = {"draft": "uploaded, not agreed to share yet", "shared": "shared ✅", "used": "in the episode 🎙️"}
+        lines = [f"**Voice notes for {w}** ({len(notes)}; the episode uses up to {MAX_NOTES_PER_EPISODE}):"]
+        files = []
+        for n in notes:
+            secs = f" · {round(n.duration_secs)} s" if n.duration_secs else ""
+            topic = f" · “{n.topic}”" if n.topic else ""
+            lines.append(f"• <@{n.user_id}> · {label[n.status]}{secs}{topic}")
+            if n.status != "draft" and Path(n.file_path).exists() and len(files) < 10:
+                files.append(discord.File(n.file_path, filename=f"{n.user_id}_{Path(n.file_path).name}"))
+        await interaction.response.send_message("\n".join(lines), files=files, ephemeral=True,
+                                                allowed_mentions=discord.AllowedMentions.none())
 
     @group.command(name="dry-run", description="Recent strike decisions (what would have been sent)")
     @app_commands.check(admin_check)

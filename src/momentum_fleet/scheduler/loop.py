@@ -30,7 +30,7 @@ from ..render.theme_post import render_reflection, render_theme_post
 from ..texts import messages
 from ..ui import notify
 from ..ui.publisher import NoChannelError
-from .jobs import ANNOUNCEMENT_GRACE, announcement_due, recap_due, reflection_due
+from .jobs import ANNOUNCEMENT_GRACE, announcement_due, recap_due, reflection_due, voice_call_due
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
@@ -105,6 +105,16 @@ class Worker:
             await outbox.enqueue(
                 dedupe_key=f"theme:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
                 payload={"channel_key": "main_board", "content": render_theme_post(week, theme)},
+                not_after=at + ANNOUNCEMENT_GRACE)
+        call = voice_call_due(s.announcement_timezone, now) if s.channel("podcast") else None
+        if call:   # podcast: Thursday call for voice notes (only once a podcast channel is configured)
+            from ..texts import podcast as podcast_txt
+            from ..ui.podcast_ui import call_buttons
+            week, at = call
+            await outbox.enqueue(
+                dedupe_key=f"voicecall:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
+                payload={"channel_key": "podcast", "content": podcast_txt.VOICE_CALL.format(week=week.short),
+                         "buttons": call_buttons()},
                 not_after=at + ANNOUNCEMENT_GRACE)
         recap = recap_due(s.announcement_timezone, now)
         if recap and not self.bot.dry_run:   # DRY_RUN: preview with /admin preview-recap instead

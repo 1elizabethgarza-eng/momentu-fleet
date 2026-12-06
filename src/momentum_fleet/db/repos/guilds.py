@@ -12,6 +12,8 @@ CHANNEL_KEYS = (
     "main_board", "read_rules", "pause_vacation", "daily_status", "new_week_goals",
     "weekly_leaderboard", "mindset_reset", "my_goals_category", "introductions",
 )
+OPTIONAL_CHANNEL_KEYS = ("podcast",)   # features that stay off until their channel is configured
+ALL_CHANNEL_KEYS = CHANNEL_KEYS + OPTIONAL_CHANNEL_KEYS
 
 SETTING_COLUMNS = (
     "announcement_weekday", "announcement_time", "announcement_timezone", "board_timezone",
@@ -67,7 +69,7 @@ class GuildRepo:
 
     async def save(self, s: GuildSettings, now: datetime) -> None:
         """Insert or fully replace a guild's settings, channel map and admin list."""
-        unknown = set(s.channels) - set(CHANNEL_KEYS)
+        unknown = set(s.channels) - set(ALL_CHANNEL_KEYS)
         if unknown:
             raise ValueError(f"Unknown channel keys: {sorted(unknown)}")
         values = [getattr(s, c) for c in SETTING_COLUMNS]

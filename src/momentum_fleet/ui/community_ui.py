@@ -227,8 +227,16 @@ async def mydata_screen(bot: MomentumBot, interaction: discord.Interaction) -> N
 async def mydata_export(bot, interaction, args) -> None:
     now = bot.clock.now()
     data = await bot.privacy_svc.export(interaction.user.id, now)
-    await interaction.response.send_message("Here's your data (only you can see this).",
-                                            file=export_file(data, now.date().isoformat()), ephemeral=True)
+    json_file = export_file(data, now.date().isoformat())
+    from pathlib import Path
+    audio = [p for p in await bot.repos.voice_notes.paths_for(_gid(bot, interaction), interaction.user.id)
+             if Path(p).exists()][:9]   # your podcast voice notes, too (Discord allows 10 files per message)
+    if audio:
+        await interaction.response.send_message(
+            "Here's your data and your podcast voice notes (only you can see this).", ephemeral=True,
+            files=[json_file, *(discord.File(p, filename=Path(p).name) for p in audio)])
+        return
+    await interaction.response.send_message("Here's your data (only you can see this).", file=json_file, ephemeral=True)
 
 
 @route("md", "del")
@@ -286,12 +294,16 @@ async def data_confirm(bot, interaction, args) -> None:
     now = bot.clock.now()
     req = await bot.privacy_svc.get(rid)
     intro = await bot.repos.intros.get(req.guild_id, req.user_id) if req and action != "deny" else None
+    voice_files = await bot.repos.voice_notes.paths_for(req.guild_id, req.user_id) if req and action != "deny" else []
     try:
         uid = await bot.privacy_svc.decide(rid, action, interaction.user.id, now)
     except PrivacyError as exc:
         raise UserFacingError(str(exc)) from None
     from .intro_ui import delete_cards
     await delete_cards(bot, intro)   # their own words: the intro cards go too (the welcome post stays)
+    from .podcast_ui import remove_file
+    for path in voice_files:         # and their recorded voice
+        remove_file(path)
     key = f"data_request:{rid}"
     await bot.repos.outbox.enqueue(dedupe_key=key, kind="dm", guild_id=_gid(bot, interaction), now=now, due=now,
                                    payload={"user_id": uid, "content": txt.DELETION_DONE[action], "buttons": [],

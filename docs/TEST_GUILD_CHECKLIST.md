@@ -104,3 +104,12 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] After two full weeks in a row, your tracker shows 🔥 2-week check-in streak and 🏆 Best so far; a 100% week shows ✨ Perfect week!
 - [ ] Tuesday: `/admin preview-recap` shows Momentum Weekly for last week (counts, top progress, Strong Comebacks, Mindset Minute). With DRY_RUN off it posts once at 9 AM Central in the leaderboard channel, without pinging anyone.
 - [ ] (Migration 0009) `/reminders where: My goals channel`: the next reminder lands in your goals channel, pinging only you. Switch back to Direct message; then, with a test account whose DMs from server members are off, its reminder still shows up in its goals channel.
+
+## Podcast voice notes (step 1, migration 0010)
+- [ ] Create a **momentum-podcast** text channel (bot needs View, Send, Embed Links, Attach Files, Read History). Run `/admin configure role:podcast channel:#momentum-podcast`.
+- [ ] `/admin post-voice-call` posts the call with **Add my voice note** (it also posts by itself Thursday 9 AM Central).
+- [ ] On your phone: record a voice memo, tap the button, attach it. You see "saved … isn't shared yet" with **I agree, share it**, **Replace**, **Remove**.
+- [ ] Tap **I agree**; tap **Add my voice note** again: it shows your note with Replace / Remove (no new form).
+- [ ] A PDF or a 2-minute recording is refused with a friendly message.
+- [ ] `/admin voice-notes` lists everyone's notes and attaches only the ones members agreed to share.
+- [ ] `/mydata` → Download includes your voice note file; an approved deletion removes it.

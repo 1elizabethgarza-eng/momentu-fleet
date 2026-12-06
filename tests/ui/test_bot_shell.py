@@ -79,7 +79,8 @@ async def test_commands_registered_to_guild_only(bot):
                                                 "preview-board", "preview-weekly", "preview-recap", "dry-run",
                                                 "backup-status",
                                                 "post-rules", "post-mindset-panel", "theme", "data-requests",
-                                                "correct-report", "pairs", "pairs-swap", "pairs-move", "pairs-run"}
+                                                "correct-report", "pairs", "pairs-swap", "pairs-move", "pairs-run",
+                                                "post-voice-call", "voice-notes"}
 
 
 async def test_setup_command_saves_prefs(bot):

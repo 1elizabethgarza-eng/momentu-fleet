@@ -6,7 +6,7 @@ from dataclasses import asdict
 from datetime import datetime
 
 from ..db.repos import Repos
-from ..db.repos.guilds import CHANNEL_KEYS, GuildSettings
+from ..db.repos.guilds import ALL_CHANNEL_KEYS, GuildSettings
 from ..domain.calendar import is_valid_timezone
 
 
@@ -58,7 +58,7 @@ class AdminService:
 
     async def set_channel(self, guild_id: int, actor_id: int, key: str, channel_id: int, now: datetime,
                           reason: str = "") -> GuildSettings:
-        if key not in CHANNEL_KEYS:
+        if key not in ALL_CHANNEL_KEYS:
             raise ValueError(f"Unknown channel role {key!r}.")
         s = await self.settings(guild_id)
         before = _snapshot(s)
