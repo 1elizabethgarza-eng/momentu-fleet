@@ -33,6 +33,31 @@ GET_STARTED_DONE = (
     "✅ **You're set up.** Time zone: **{timezone}** · Mode: **{mode}**.\n"
     "Next: join this week's challenge with **Set Up My Week**. You can change these any time with **/setup**."
 )
+GET_STARTED_PICK_ZONE = (
+    "🕒 **What's your time zone?** Pick the one that shows your current time. Not listed? Tap "
+    "**Other (type a city)**."
+)
+# (label, IANA zone) for the Get Started pick list. At most 25 (a Discord select limit).
+COMMON_ZONES = (
+    ("Pacific Time (Los Angeles, San Diego, Seattle)", "America/Los_Angeles"),
+    ("Mountain Time (Denver, Salt Lake City)", "America/Denver"),
+    ("Arizona (Phoenix)", "America/Phoenix"),
+    ("Central Time (Chicago, Dallas, Houston, San Antonio)", "America/Chicago"),
+    ("Eastern Time (New York, Miami, Atlanta)", "America/New_York"),
+    ("Alaska (Anchorage)", "America/Anchorage"),
+    ("Hawaii (Honolulu)", "Pacific/Honolulu"),
+    ("Mexico (Mexico City, Monterrey, Guadalajara)", "America/Mexico_City"),
+    ("Tijuana / Baja California", "America/Tijuana"),
+    ("Puerto Rico", "America/Puerto_Rico"),
+    ("Colombia / Peru (Bogotá, Lima)", "America/Bogota"),
+    ("Argentina (Buenos Aires)", "America/Argentina/Buenos_Aires"),
+    ("Brazil (São Paulo)", "America/Sao_Paulo"),
+    ("UK / Ireland (London)", "Europe/London"),
+    ("Spain / Central Europe (Madrid, Paris, Berlin)", "Europe/Madrid"),
+    ("India (Delhi, Mumbai)", "Asia/Kolkata"),
+    ("Philippines (Manila)", "Asia/Manila"),
+    ("Australia East (Sydney, Melbourne)", "Australia/Sydney"),
+)
 GET_STARTED_UNKNOWN_ZONE = (
     "I couldn't find the time zone **{text}**. Use a city-based name like `America/Chicago`, `Europe/London` "
     "or `Asia/Kolkata`.{suggestions}"

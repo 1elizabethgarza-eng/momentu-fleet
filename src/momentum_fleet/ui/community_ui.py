@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 import discord
 from discord import app_commands
 
-from ..domain.calendar import is_valid_timezone, search_timezones
+from ..domain.calendar import format_local, get_zone, is_valid_timezone, search_timezones
 from ..domain.enrollment import Mode
 from ..services.privacy_svc import PrivacyError
 from ..texts import community as txt
@@ -106,8 +106,39 @@ async def get_started(bot, interaction, args) -> None:
         from .intro_ui import start_intro
         await start_intro(bot, interaction)
         return
-    await interaction.response.send_modal(c.modal("Get Started", c.cid("gs", "tz"), [
-        c.text_input("Your time zone (city based)", "tz", max_length=60, placeholder="America/Chicago")]))
+    await reply(interaction, txt.GET_STARTED_PICK_ZONE, view=zone_view(bot.clock.now()))
+
+
+def zone_view(now) -> discord.ui.View:
+    """A pick list of common zones, each showing its current local time so members recognize theirs."""
+    v = c.view()
+    options = [(label, zone, f"Now: {format_local(now, get_zone(zone), with_date=False)}")
+               for label, zone in txt.COMMON_ZONES]
+    c.select(v, c.cid("gs", "tzs"), options, placeholder="Pick your time zone", row=0)
+    c.button(v, "Other (type a city)", c.cid("gs", "other"), row=1, emoji="🌍")
+    return v
+
+
+def _mode_view(tz: str) -> discord.ui.View:
+    v = c.view()
+    c.button(v, "Proof mode", c.cid("gs", "mode", "proof", tz), style=P, emoji="📸")
+    c.button(v, "Honor mode", c.cid("gs", "mode", "honor", tz), style=P, emoji="🤝")
+    return v
+
+
+@route("gs", "tzs")
+async def get_started_pick_zone(bot, interaction, args) -> None:
+    values = c.select_values(interaction)
+    tz = values[0] if values else ""
+    if not is_valid_timezone(tz):
+        raise UserFacingError("Please pick a time zone from the list.")
+    await _edit_or_reply(interaction, txt.GET_STARTED_PICK_MODE.format(timezone=tz), _mode_view(tz))
+
+
+@route("gs", "other")
+async def get_started_other_zone(bot, interaction, args) -> None:
+    await interaction.response.send_modal(c.modal("Your time zone", c.cid("gs", "tz"), [
+        c.text_input("Your city's time zone", "tz", max_length=60, placeholder="America/Chicago")]))
 
 
 @route("gs", "tz")
@@ -117,10 +148,7 @@ async def get_started_tz(bot, interaction, args) -> None:
         found = search_timezones(text.split("/")[-1] if text else "", limit=5) if text else []
         hint = ("\nDid you mean: " + ", ".join(f"`{z}`" for z in found) + "?") if found else ""
         raise UserFacingError(txt.GET_STARTED_UNKNOWN_ZONE.format(text=text or "(empty)", suggestions=hint))
-    v = c.view()
-    c.button(v, "Proof mode", c.cid("gs", "mode", "proof", text), style=P, emoji="📸")
-    c.button(v, "Honor mode", c.cid("gs", "mode", "honor", text), style=P, emoji="🤝")
-    await reply(interaction, txt.GET_STARTED_PICK_MODE.format(timezone=text), view=v)
+    await reply(interaction, txt.GET_STARTED_PICK_MODE.format(timezone=text), view=_mode_view(text))
 
 
 @route("gs", "mode")

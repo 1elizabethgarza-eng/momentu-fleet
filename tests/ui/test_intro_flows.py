@@ -101,8 +101,8 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
     assert [u.id for u in welcome.allowed_mentions.users] == [NEW]
     assert any("New member" in m.content and f"<#{ch.id}>" in m.content for m in msgs(bot, ALERT))
 
-    i = await press(bot, "mf:gs:open")                               # Continue → the usual time zone step
-    assert i.response.calls[0][1]["modal"].custom_id == "mf:gs:tz"
+    i = await press(bot, "mf:gs:open")                               # Continue → the time zone pick list
+    assert ids(i.view()) == ["mf:gs:tzs", "mf:gs:other"]
 
 
 async def test_same_name_gets_a_number_and_empty_name_uses_display_name(bot):
@@ -146,7 +146,7 @@ async def test_channel_creation_fails_then_retry_keeps_the_intro(bot):
 async def test_existing_member_skips_intro_and_can_add_one_without_welcome(bot):
     await bot.repos.db.execute_rowcount("DELETE FROM member_prefs_history WHERE user_id = ?", (A,))
     i = await press(bot, "mf:gs:open", user=A)                       # A already has a channel
-    assert i.response.calls[0][1]["modal"].custom_id == "mf:gs:tz"
+    assert ids(i.view()) == ["mf:gs:tzs", "mf:gs:other"]
     await press(bot, "mf:in:add", user=A, modal=True, fields={"about": "Founder.", "work": "Everything."})
     card = msgs(bot, 500 + A)[-1]
     assert card.pinned and card.embed.title == "👋 Meet Liz"

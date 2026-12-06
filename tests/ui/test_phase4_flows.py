@@ -84,8 +84,19 @@ async def test_rules_panel_is_pinned_and_replaced(bot):
 
 
 async def test_get_started_sets_timezone_and_mode(bot):
+    i = await press(bot, "mf:gs:open", user=NEWBIE, ephemeral=False)          # no channel yet: intro first
+    assert i.response.calls[0][1]["modal"].custom_id.startswith("mf:in:")
+    await bot.repos.members.bind_channel(GUILD, NEWBIE, 9077, bot.clock.now())
     i = await press(bot, "mf:gs:open", user=NEWBIE, ephemeral=False)
-    assert i.response.calls[0][0] == "modal"
+    assert ids(i.view()) == ["mf:gs:tzs", "mf:gs:other"]
+    zones = {o.value: o for o in i.view().children[0].options}
+    assert "America/Los_Angeles" in zones and "Pacific" in zones["America/Los_Angeles"].label
+    assert zones["America/Chicago"].description == "Now: 9:00 AM"          # FakeClock: Sunday 9 AM Chicago
+    i = await press(bot, "mf:gs:tzs", user=NEWBIE, values=["America/Chicago"])
+    assert "America/Chicago" in i.last()
+    assert ids(i.view()) == ["mf:gs:mode:proof:America/Chicago", "mf:gs:mode:honor:America/Chicago"]
+    i = await press(bot, "mf:gs:other", user=NEWBIE)                       # not listed: type a city
+    assert i.response.calls[0][1]["modal"].custom_id == "mf:gs:tz"
     i = await press(bot, "mf:gs:tz", user=NEWBIE, modal=True, fields={"tz": "Europe/Londres"})
     assert "couldn't find" in i.last()
     i = await press(bot, "mf:gs:tz", user=NEWBIE, modal=True, fields={"tz": "Europe/London"})
