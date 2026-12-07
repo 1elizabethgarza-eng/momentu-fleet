@@ -13,12 +13,10 @@ PROMPTS = (
 )
 
 VOICE_CALL = (
-    "🎙️ **MOMENTUM FLEET PODCAST · voices for {week}**\n"
-    "This week's episode is open for your voice! Up to **60 seconds**.\n\n"
-    "💬 **This week's question:** {prompt}\n"
-    "_(Or just tell us how your week is going.)_\n\n"
-    "Record a voice memo on your phone, then tap **Add my voice note**. Only admins hear it before the episode, "
-    "and you can replace or remove it until it's published."
+    "🎙️ **Momentum Podcast · {week}**\n"
+    "💬 **{prompt}**\n"
+    "🎧 Record a voice memo (⏱️ up to 60 sec), then tap **Add my voice note** 👇\n"
+    "🔒 Only admins hear it before the episode."
 )
 ADD_BUTTON = "🎙️ Add my voice note"
 
@@ -52,23 +50,18 @@ SAVE_FAILED = "Sorry, the voice note couldn't be saved. Please try again in a mi
 
 # ------------------------------------------------------------------ the "Drop your voice note here" thread
 VOICE_CALL_THREAD = (
-    "🎙️ **MOMENTUM FLEET PODCAST · voices for {week}**\n"
-    "This week's episode is open for your voice!\n\n"
-    "💬 **This week's question:** {prompt}\n"
-    "_(Or just tell us how your week is going.)_\n\n"
-    "👇 **Answer in the thread below: “Drop your voice note here”.**"
+    "🎙️ **Momentum Podcast · {week}**\n"
+    "💬 **{prompt}**\n"
+    "👇 Answer in the thread: 🎤 voice or ✍️ text"
 )
 THREAD_NAME = "🎙️ Drop your voice note here"
 THREAD_HOWTO = (
-    "**How to answer (1 minute):**\n"
-    "1️⃣ This week's question: **{prompt}** _(or tell us how your week is going)_\n"
-    "2️⃣ 🎤 **Voice:** press and hold the **mic** button next to the message box, talk (up to **60 seconds**), "
-    "then let go.\n"
-    "    ✍️ **Or text:** type your answer here (up to **150 words**).\n"
-    "3️⃣ Done! You'll see ✅ when it's saved for the episode.\n\n"
-    "💬 Cheering someone on? Use Discord's **Reply** on their message, so it stays a chat and isn't your answer.\n"
-    "_Posting here means it may be played or read in this week's podcast. Changed your mind? Delete your message. "
-    "Post again to replace it._"
+    "💬 **{prompt}**\n"
+    "1️⃣ 🎤 Hold the mic & talk (⏱️ 60 sec) or ✍️ type (📝 150 words)\n"
+    "2️⃣ ✅ = saved for the podcast!\n"
+    "3️⃣ 🔁 Post again to replace · 🗑️ Delete to take it back\n"
+    "↩️ Cheering someone on? Use **Reply**.\n"
+    "-# 🎧 Posting here = OK to use it in this week's podcast."
 )
 THREAD_SAVED_REACTION = "✅"
 THREAD_TOO_LONG_TEXT = ("{member} that's {words} words. Please keep it to **150 words** so the host can read it "

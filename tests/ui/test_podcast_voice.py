@@ -94,7 +94,7 @@ async def test_thursday_call_posted_once_with_the_button(bot):
     await tick_at(bot, chi(2027, 1, 7, 9, 1))
     await tick_at(bot, chi(2027, 1, 7, 9, 2))
     calls = posts(bot, PODCAST_CH)
-    assert len(calls) == 1 and "voices for W01" in calls[0].content
+    assert len(calls) == 1 and "Podcast · W01" in calls[0].content
     assert ids(calls[0].view) == ["mf:pod:add"]
 
 
@@ -149,5 +149,5 @@ def test_weekly_question_rotates_through_all_eight():
     picks = [rules.prompt_index(w, len(txt.PROMPTS)) for w in weeks]
     assert sorted(picks[:8]) == list(range(8)) and picks[8] == picks[0]       # all eight, then it starts over
     text = podcast_ui.call_text(W1)
-    assert "This week's question:** " + txt.PROMPTS[rules.prompt_index(W1, 8)] in text
-    assert "how your week is going" in text
+    assert "💬 **" + txt.PROMPTS[rules.prompt_index(W1, 8)] in text
+    assert "60 sec" in text

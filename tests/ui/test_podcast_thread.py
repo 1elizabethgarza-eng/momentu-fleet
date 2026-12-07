@@ -88,11 +88,11 @@ async def note(bot, user=USER, week=W1):
 async def test_call_opens_the_thread_with_step_by_step_instructions(bot):
     call, thread = await open_thread(bot)
     q = podcast_ui.call_prompt(W1)
-    assert "This week's question:** " + q in call.content and "Drop your voice note here" in call.content
+    assert q in call.content and "thread" in call.content and "🎤" in call.content
     assert thread.name == txt.THREAD_NAME and thread.archive == 10080
     howto = list(thread.messages.values())[0].content
     assert q in howto and "1️⃣" in howto and "2️⃣" in howto and "3️⃣" in howto
-    assert "150 words" in howto and "60 seconds" in howto and "mic" in howto
+    assert "150 words" in howto and "60 sec" in howto and "mic" in howto
     assert await bot.repos.messages.scope_for_channel(GUILD, "voice_thread", thread.id) == f"{W1}:{thread.id}"
 
 
