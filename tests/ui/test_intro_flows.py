@@ -159,6 +159,21 @@ async def test_only_the_member_can_edit_and_both_cards_update(bot):
     assert len(msgs(bot, BOARD)) == 1                                # editing never re-welcomes
 
 
+async def test_replaced_channel_gets_a_fresh_pinned_card_on_edit(bot):
+    await submit_intro(bot)
+    old = bot.guild.created[0]
+    del bot.channels[old.id]                                          # member deleted their channel
+    new = MentionChannel(990, "liz-new")
+    bot.channels[new.id] = new
+    await bot.repos.members.bind_channel(GUILD, NEW, new.id, SUN_9AM)  # /admin bind-member
+    await press_form(bot, f"mf:in:edm:{NEW}", name="Liz G!!")
+    (card,) = msgs(bot, new.id)
+    assert card.pinned and card.embed.title == "🇺🇸 Meet Liz G!!" and f"<#{new.id}>" in card.embed.description
+    assert len(msgs(bot, INTROS)) == 1 and len(msgs(bot, BOARD)) == 1   # no duplicate intro, no re-welcome
+    await press_form(bot, f"mf:in:edm:{NEW}", name="Liz G!!")
+    assert len(msgs(bot, new.id)) == 1                                # only once
+
+
 async def test_channel_creation_fails_then_retry_keeps_the_intro(bot):
     bot.guild.forbid = True
     i = await submit_intro(bot)
