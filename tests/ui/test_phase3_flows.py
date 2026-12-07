@@ -87,6 +87,11 @@ async def tick_at(bot, when):
     await bot.worker.tick()
 
 
+def leaderboards(bot):
+    """weekly-leaderboard posts other than the Sunday Who's In list."""
+    return [m for m in posts(bot, BOARD_CH) if not (m.content or "").startswith("🤝 **WHO'S IN")]
+
+
 def dms(bot):
     return [m.content for m in bot.fake_users[USER].dms]
 
@@ -138,7 +143,7 @@ async def test_dry_run_posts_nothing_public_and_sends_no_strike_dms(dry):
         await tick_at(dry, chi(2027, 1, day, 20))
         await tick_at(dry, chi(2027, 1, day + 1, 0))
     await tick_at(dry, chi(2027, 1, 11, 1))
-    assert posts(dry, STATUS_CH) == [] and posts(dry, BOARD_CH) == []
+    assert posts(dry, STATUS_CH) == [] and leaderboards(dry) == []
     assert all("THE CLOCK IS TICKING" in t for t in dms(dry)) and len(dms(dry)) == 2  # reminders only
     last = [m for m in posts(dry, PERSONAL) if m.content and "to stay in this week's challenge" in m.content]
     assert len(last) == 1 and "Wed, Jan 6" in last[0].content           # day 3: the final warning instead
@@ -170,9 +175,9 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
     for d in range(4, 9):
         await report(live, eid, W1.monday.replace(day=d), chi(2027, 1, d, 20))
     await tick_at(live, chi(2027, 1, 11, 0, 4))
-    assert posts(live, BOARD_CH) == []
+    assert leaderboards(live) == []
     await tick_at(live, chi(2027, 1, 11, 0, 5))
-    lb = posts(live, BOARD_CH)
+    lb = leaderboards(live)
     assert len(lb) == 1 and "WEEKLY LEADERBOARD — 2027-W01" in lb[0].content and f"<@{USER}>" in lb[0].content
     await tick_at(live, chi(2027, 1, 11, 0, 10))
     assert lb[0].edits == []  # only the timestamp would change: no edit
@@ -184,7 +189,7 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
                                       goal_ids={goal.lineage_key: goal.goal_id})
     await tick_at(live, chi(2027, 1, 11, 1, 1))
     assert len(lb[0].edits) == 1 and "Updated" in lb[0].content and "late update" in lb[0].content
-    assert len(posts(live, BOARD_CH)) == 1
+    assert len(leaderboards(live)) == 1
 
 
 # ------------------------------------------------------------------ pause

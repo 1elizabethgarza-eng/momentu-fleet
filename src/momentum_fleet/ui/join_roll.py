@@ -53,8 +53,50 @@ async def joined(bot: MomentumBot, week: WeekId) -> Joined:
     return out
 
 
+BOARD_REF = "whos_in_board"
+
+
+def board_text(week: WeekId, people: Joined) -> str:
+    """The Who's In list in weekly-leaderboard (owner request 2026-12-07): who joined this week's challenge, so
+    members can see who their buddy may be. Plain text, edited in place as people join."""
+    return "\n".join([f"🤝 **WHO'S IN THIS WEEK · {week.short}**",
+                      "Everyone who joined this week's challenge. Your accountability buddy comes from this list.",
+                      "", *lines(week, people)])
+
+
+async def refresh_board(bot: MomentumBot, week: WeekId) -> None:
+    """Post the week's Who's In list in weekly-leaderboard (silently) or edit it. Never raises."""
+    gid = bot.cfg.guild.guild_id
+    try:
+        async with _lock:
+            text = board_text(week, await joined(bot, week))
+            ref = await bot.repos.messages.get(gid, BOARD_REF, str(week))
+            if ref is not None:
+                try:
+                    channel = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
+                    await channel.get_partial_message(ref[1]).edit(content=text, allowed_mentions=NO_MENTIONS)
+                    return                   # an edit never notifies anyone
+                except (discord.NotFound, KeyError):
+                    pass                     # someone deleted it: post a new one
+            s = await bot.repos.guilds.get(gid)
+            cid = s.channel("weekly_leaderboard") if s else 0
+            if not cid:
+                return
+            channel = bot.get_channel(cid) or await bot.fetch_channel(cid)
+            msg = await channel.send(text, allowed_mentions=NO_MENTIONS, silent=True)
+            await bot.repos.messages.put(gid, BOARD_REF, str(week), channel.id, msg.id, bot.clock.now())
+    except (discord.HTTPException, KeyError, AttributeError):
+        log.warning("Who's-in list for %s in weekly-leaderboard not updated", week, exc_info=True)
+
+
 async def refresh(bot: MomentumBot, week: WeekId) -> None:
-    """Re-draw the week's setup card with the current list. Never raises: a failure here must not spoil a sign-up."""
+    """Re-draw the week's setup card and the weekly-leaderboard list. Never raises: a failure here must not spoil
+    a sign-up."""
+    await _refresh_card(bot, week)
+    await refresh_board(bot, week)
+
+
+async def _refresh_card(bot: MomentumBot, week: WeekId) -> None:
     from .panels import setup_panel_embed, setup_panel_view
     gid = bot.cfg.guild.guild_id
     try:

@@ -65,8 +65,9 @@ class FakeChannel:
     def __init__(self, cid, name):
         self.id, self.name, self.messages = cid, name, {}
 
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None):
+    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False):
         m = FakeMessage(self, content, embed, view)
+        m.silent = silent
         self.messages[m.id] = m
         return m
 

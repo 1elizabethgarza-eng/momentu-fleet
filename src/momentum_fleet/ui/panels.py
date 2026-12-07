@@ -48,4 +48,6 @@ async def post_setup_panel(bot: MomentumBot, week: WeekId) -> int:
                              view=setup_panel_view(),
                              allowed_mentions=NO_MENTIONS)
     await bot.repos.messages.put(s.guild_id, "setup_panel", str(week), msg.channel.id, msg.id, bot.clock.now())
+    from .join_roll import refresh_board
+    await refresh_board(bot, week)          # Sunday: the Who's In list appears in weekly-leaderboard too
     return msg.id

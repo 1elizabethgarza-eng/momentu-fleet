@@ -150,9 +150,7 @@ class QuickChannel(MentionChannel):
     """Remembers silent sends and its newest message, like Discord's channel.last_message_id."""
 
     async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False):
-        m = await super().send(content, embed=embed, view=view, allowed_mentions=allowed_mentions)
-        m.silent = silent
-        return m
+        return await super().send(content, embed=embed, view=view, allowed_mentions=allowed_mentions, silent=silent)
 
     @property
     def last_message_id(self):

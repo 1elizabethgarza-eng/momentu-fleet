@@ -1,7 +1,7 @@
 """Who's in: the weekly setup card shows, by name, who already joined (updated as people join)."""
 
 from test_flows import PERSONAL, SETUP_CH, USER, W1, enroll_via_ui
-from test_phase3_flows import make_bot, posts
+from test_phase3_flows import BOARD_CH, make_bot, posts
 
 from momentum_fleet.ui import join_roll
 from momentum_fleet.ui.panels import post_setup_panel
@@ -38,5 +38,33 @@ async def test_joining_before_the_card_is_posted(tmp_path):
         assert posts(bot, SETUP_CH) == []
         await post_setup_panel(bot, W1)
         assert f"<@{USER}>" in posts(bot, SETUP_CH)[0].embed.description
+    finally:
+        await bot.db.close()
+
+
+async def test_whos_in_list_in_weekly_leaderboard(tmp_path):
+    """Owner request 2026-12-07: a Who's In list in weekly-leaderboard, posted Sunday and edited as people join."""
+    bot = await make_bot(tmp_path, dry_run=True)
+    try:
+        await post_setup_panel(bot, W1)                               # Sunday announcement
+        (board,) = posts(bot, BOARD_CH)
+        assert board.content.startswith("🤝 **WHO'S IN THIS WEEK · W01**") and "Be the first" in board.content
+        assert board.silent                                           # shows up, buzzes nobody
+        await enroll_via_ui(bot)
+        assert len(posts(bot, BOARD_CH)) == 1                         # the same message, edited
+        assert f"<@{USER}> 👉 <#{PERSONAL}>" in board.content and "W01: 1" in board.content
+    finally:
+        await bot.db.close()
+
+
+async def test_whos_in_list_posted_on_first_join_and_reposted_if_deleted(tmp_path):
+    bot = await make_bot(tmp_path, dry_run=True)
+    try:
+        await enroll_via_ui(bot)                                      # joined before the Sunday post
+        (board,) = posts(bot, BOARD_CH)
+        assert f"<@{USER}>" in board.content
+        del bot.channels[BOARD_CH].messages[board.id]                 # someone deleted it
+        await join_roll.refresh(bot, W1)
+        assert len(posts(bot, BOARD_CH)) == 1 and f"<@{USER}>" in posts(bot, BOARD_CH)[0].content
     finally:
         await bot.db.close()

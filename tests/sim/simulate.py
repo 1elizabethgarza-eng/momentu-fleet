@@ -104,7 +104,7 @@ class Chan:
     def __init__(self, cid, calls):
         self.id, self.calls, self.messages = cid, calls, {}
 
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None):
+    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False):
         self.calls.hit("send", self.id)
         m = Msg(self, content, embed, view)
         m.allowed_mentions = allowed_mentions
