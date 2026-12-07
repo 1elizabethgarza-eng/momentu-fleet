@@ -128,3 +128,7 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] The card header shows the country flag (try "Austin, TX", "Monterrey, México", "UK"); with no country it shows a friendly emoji instead of 👋.
 - [ ] Lines show only for what was filled in: 📍 From, 🎯 Main goal, 🙌 Here for, 💬 More about me, 🏠 Goals channel.
 - [ ] Existing cards keep their old look until the member taps **Edit intro** (their old text is already filled in).
+
+## Who's in on the setup card
+- [ ] The Sunday "Set Up My Week" card ends with "🔥 WHO'S IN · Wxx: nobody yet. Be the first! ⚓".
+- [ ] After a member confirms their goals, the same card (no new post) shows the count and their name; nobody is pinged.

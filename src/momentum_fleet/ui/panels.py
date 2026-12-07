@@ -14,7 +14,8 @@ if TYPE_CHECKING:
     from ..bot import MomentumBot
 
 
-def setup_panel_embed(week: WeekId, theme) -> discord.Embed:
+def setup_panel_embed(week: WeekId, theme, joined: list[int] | None = None) -> discord.Embed:
+    from .join_roll import lines as whos_in
     text = "\n".join([
         f"{theme.square} **{theme.name.upper()} WEEK**",
         f"*{theme.quote}*",
@@ -23,6 +24,8 @@ def setup_panel_embed(week: WeekId, theme) -> discord.Embed:
         "**SET YOUR WEEKLY GOALS**",
         "Registration is open from **Sunday 12:00 AM until Monday 11:59 AM, your local time**.",
         "Tap the button to set up privately. Joining is your choice each week.",
+        "",
+        *whos_in(week, joined or []),
     ])
     return discord.Embed(title=f"⚓ MOMENTUM FLEET · {week.short}", description=text, color=theme.accent_int)
 
@@ -40,7 +43,9 @@ async def post_setup_panel(bot: MomentumBot, week: WeekId) -> int:
         raise NoChannelError("new_week_goals channel is not configured (/admin configure).")
     channel = bot.get_channel(cid) or await bot.fetch_channel(cid)
     theme = await bot.setup_svc.theme_for(s.guild_id, week, bot.clock.now(), freeze=True)
-    msg = await channel.send(embed=setup_panel_embed(week, theme), view=setup_panel_view(),  # type: ignore[union-attr]
+    from .join_roll import joined
+    msg = await channel.send(embed=setup_panel_embed(week, theme, await joined(bot, week)),  # type: ignore[union-attr]
+                             view=setup_panel_view(),
                              allowed_mentions=NO_MENTIONS)
     await bot.repos.messages.put(s.guild_id, "setup_panel", str(week), msg.channel.id, msg.id, bot.clock.now())
     return msg.id

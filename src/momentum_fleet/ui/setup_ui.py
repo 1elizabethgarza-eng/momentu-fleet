@@ -494,6 +494,9 @@ async def confirm(bot, interaction, args) -> None:
     tz = get_zone(e.timezone)
     member = await bot.repos.members.get(e.guild_id, e.user_id)
     where = f"<#{member.personal_channel_id}>" if member and member.personal_channel_id else "your goals channel"
+    if not editing and not e.personal:
+        from .join_roll import refresh
+        await refresh(bot, e.week)      # everyone sees who's in, as they join
     if editing:
         await bot.publisher.refresh_tracker(e.id)
         text = f"✅ Saved your changes for **{e.week}**."
