@@ -1,9 +1,9 @@
 """Public reminders in quick-goals (owner request 2026-12-06).
 
 A pinned panel with two buttons, so nobody needs slash commands:
-* **Set a reminder** opens a small form (when, what for). The bot announces it in the channel (no ping), and when
+* **Add a goal** opens a small form (what, when). The bot announces it in the channel (no ping), and when
   the time comes it posts again, tagging only that member. Everyone sees both posts: being public is the point.
-* **My reminders** lists the member's waiting reminders privately, with a menu to cancel one.
+* **Up next** lists the member's waiting reminders privately, with a menu to cancel one.
 Members may have several at once (up to MAX_PENDING). Reminders ride the outbox ("reminder" kind), so they survive
 a restart and are delivered once. quick-goals stays free text: the bot only adds these short lines.
 """
@@ -61,8 +61,8 @@ async def _member_zone(bot: MomentumBot, guild_id: int, user_id: int):
 @route("rem", "new")
 async def open_form(bot, interaction, args) -> None:
     await interaction.response.send_modal(c.modal(txt.MODAL_TITLE, c.cid("rem", "newm"), [
-        c.text_input(txt.WHEN_LABEL, "when", placeholder=txt.WHEN_PLACEHOLDER, max_length=30),
         c.text_input(txt.WHAT_LABEL, "what", placeholder=txt.WHAT_PLACEHOLDER, max_length=WHAT_MAX),
+        c.text_input(txt.WHEN_LABEL, "when", placeholder=txt.WHEN_PLACEHOLDER, max_length=30),
     ]))
 
 
