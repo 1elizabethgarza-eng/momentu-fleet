@@ -20,6 +20,7 @@ REQUIRED: dict[str, frozenset[str]] = {
     "personal": BASE | {"pin_messages", "attach_files"},
     "introductions": BASE,
     "podcast": BASE | {"attach_files"},
+    "quick_goals": BASE | {"pin_messages"},          # the Reminders panel is pinned there
 }
 REQUIRED["my_goals_category"] = REQUIRED["personal"] | {"manage_channels"}
 REQUIRED["inactive_category"] = REQUIRED["my_goals_category"]   # goals channels quiet for 30 days move here

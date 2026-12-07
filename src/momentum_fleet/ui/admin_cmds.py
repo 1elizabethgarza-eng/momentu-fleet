@@ -71,7 +71,12 @@ def register(bot: MomentumBot) -> None:
         except (ValueError, NotConfiguredError) as exc:
             await interaction.response.send_message(str(exc), ephemeral=True)
             return
-        await interaction.response.send_message(f"Saved: **{role.value}** → {channel.mention}.", ephemeral=True)
+        extra = ""
+        if role.value == "quick_goals":          # the Reminders panel goes up (and is pinned) right away
+            from .reminder_ui import post_panel
+            await post_panel(bot, channel)
+            extra = " The ⏰ Reminders panel is posted and pinned there."
+        await interaction.response.send_message(f"Saved: **{role.value}** → {channel.mention}.{extra}", ephemeral=True)
 
     @group.command(name="setting", description="Change a schedule or limit setting")
     @app_commands.choices(name=[app_commands.Choice(name=k, value=k) for k in EDITABLE_SETTINGS])

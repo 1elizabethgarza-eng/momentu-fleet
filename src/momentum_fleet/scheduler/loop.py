@@ -180,7 +180,7 @@ class Worker:
             "tracker_publish": self._tracker, "setup_panel": self._setup_panel, "dm": self._dm, "post": self._post,
             "pause_return": self._pause_return, "board_create": self._board_create,
             "leaderboard_post": self._leaderboard_post, "buddy": self._buddy, "voice_call": self._voice_call,
-            "pod_invite": self._pod_invite,
+            "pod_invite": self._pod_invite, "reminder": self._reminder,
         }
         try:
             handler = handlers.get(item.kind)
@@ -241,6 +241,10 @@ class Worker:
         await self._check_conditions(item.payload)
         return await notify.post(self.bot, item.payload["channel_key"], item.payload["content"],
                                  item.payload.get("mention_user_id"), item.payload.get("buttons", []))
+
+    async def _reminder(self, item: OutboxItem) -> int:
+        from ..ui.reminder_ui import deliver
+        return await deliver(self.bot, item.payload)
 
     async def _voice_call(self, item: OutboxItem) -> int:
         from ..ui.podcast_ui import post_call

@@ -136,6 +136,13 @@ class OutboxRepo:
                 (ts(now), len(prefix), prefix),
             )
 
+    async def pending_prefix(self, prefix: str) -> list[OutboxItem]:
+        """Pending items whose key starts with ``prefix``, soonest first (e.g. one member's reminders)."""
+        rows = await self.db.fetchall(
+            "SELECT * FROM outbox WHERE status = 'pending' AND substr(dedupe_key, 1, ?) = ? "
+            "ORDER BY next_attempt_utc, id", (len(prefix), prefix))
+        return [_item(r) for r in rows]
+
     async def by_status(self, guild_id: int, status: str, limit: int = 50) -> list[OutboxItem]:
         rows = await self.db.fetchall(
             "SELECT * FROM outbox WHERE guild_id = ? AND status = ? ORDER BY updated_at DESC LIMIT ?",
