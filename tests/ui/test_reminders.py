@@ -1,4 +1,4 @@
-"""Public reminders in quick-goals: a panel button, several per member, announced, then a tag when it's time."""
+"""Quick goals in quick-goals: several per member, announced with a due-by time, then a tag asking if it's done."""
 
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -61,18 +61,49 @@ async def test_panel_set_several_announce_then_tag(bot):
     assert i.response.calls[0][0] == "modal"
 
     i = await set_reminder(bot, "30m", "Finish my **workout**")
-    assert "Reminder set" in i.last()
+    assert "Goal set, due by" in i.last()
     await set_reminder(bot, "1h", "Read 20 pages")
     announce = posts(bot, QUICK)[1:]
-    assert len(announce) == 2 and f"<@{USER}> set a reminder: **Finish my workout**" in announce[0].content
+    assert len(announce) == 2 and f"<@{USER}> committed to: **Finish my workout** · due by" in announce[0].content
     assert announce[0].allowed_mentions.users is False                     # announced publicly, no ping yet
 
     await tick_at(bot, SUN_9AM + timedelta(minutes=31))
     due = posts(bot, QUICK)[-1]
-    assert f"<@{USER}> it's time: **Finish my workout**" in due.content
+    assert f"<@{USER}> time's up for: **Finish my workout**! Did you complete it?" in due.content
     assert [u.id for u in due.allowed_mentions.users] == [USER]           # tags only that member
+    yes, no, _again = ids(due.view)
+    assert yes.startswith(f"mf:rem:yes:{USER}:") and no.startswith(f"mf:rem:no:{USER}:")
     await tick_at(bot, SUN_9AM + timedelta(minutes=32))
     assert len(posts(bot, QUICK)) == 4                                     # once only; the 1h one still waits
+
+    i = await press(bot, yes, user=OTHER, ephemeral=False)
+    assert i.last() == txt.NOT_YOURS                                       # only they can answer
+    i = await press(bot, yes, ephemeral=False)
+    kind, kw = i.response.calls[0]
+    assert kind == "edit" and kw["view"] is None                           # the answer replaces the question
+    assert kw["content"] == f"✅ <@{USER}> completed: **Finish my workout**! 🎉"
+
+    await tick_at(bot, SUN_9AM + timedelta(minutes=61))
+    _, no2, _ = ids(posts(bot, QUICK)[-1].view)
+    i = await press(bot, no2, ephemeral=False)
+    assert i.response.calls[0][1]["content"] == f"⏳ <@{USER}> is still working on: **Read 20 pages**. Keep going! 💪"
+
+
+async def test_new_time_for_the_same_goal(bot):
+    await set_reminder(bot, "10m", "Finish report")
+    await tick_at(bot, SUN_9AM + timedelta(minutes=11))
+    *_, again = ids(posts(bot, QUICK)[-1].view)
+    i = await press(bot, again, user=OTHER, ephemeral=False)
+    assert i.last() == txt.NOT_YOURS
+    i = await press(bot, again, ephemeral=False)
+    kind, kw = i.response.calls[0]
+    assert kind == "modal" and kw["modal"].custom_id == again.replace(":again:", ":agm:")
+    i = await press(bot, kw["modal"].custom_id, modal=True, fields={"when": "30m"}, ephemeral=False)
+    kind, kw = i.response.calls[0]
+    assert kind == "edit" and kw["view"] is None and "set a new time for: **Finish report**" in kw["content"]
+    assert "Goal set" in i.last()
+    await tick_at(bot, SUN_9AM + timedelta(minutes=42))
+    assert "time's up for: **Finish report**" in posts(bot, QUICK)[-1].content       # asked again later
 
 
 async def test_list_and_cancel_only_your_own(bot):
@@ -87,8 +118,17 @@ async def test_list_and_cancel_only_your_own(bot):
     i = await press(bot, "mf:rem:cancel", values=[stamp])
     assert "Cancelled: **Stretch**" in i.last()
     await tick_at(bot, SUN_9AM + timedelta(minutes=40))
-    assert not any("it's time" in m.content for m in posts(bot, QUICK))
+    assert not any("time's up" in m.content for m in posts(bot, QUICK))
     assert (await press(bot, "mf:rem:mine")).last() == txt.NONE
+
+
+async def test_daily_checkin_reminders_are_not_mixed_in(bot):
+    await bot.repos.outbox.enqueue(dedupe_key=f"remind:1000:{USER}:2027-W01:2027-01-04", kind="dm", guild_id=1000,
+                                   payload={"user_id": USER, "content": "Clock is ticking"}, due=NOW, now=SUN_9AM)
+    i = await press(bot, "mf:rem:mine")                                 # the check-in reminder isn't listed
+    assert i.last() == txt.NONE
+    await set_reminder(bot, "30m", "Stretch")
+    assert "Stretch" in (await press(bot, "mf:rem:mine")).last()
 
 
 async def test_limits_and_bad_input(bot):

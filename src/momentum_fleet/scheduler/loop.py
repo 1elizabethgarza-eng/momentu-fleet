@@ -258,7 +258,7 @@ class Worker:
 
     async def _reminder(self, item: OutboxItem) -> int:
         from ..ui.reminder_ui import deliver
-        return await deliver(self.bot, item.payload)
+        return await deliver(self.bot, item.dedupe_key, item.payload)
 
     async def _reminder_panel(self, item: OutboxItem) -> int:
         from ..ui.reminder_ui import repost_panel
