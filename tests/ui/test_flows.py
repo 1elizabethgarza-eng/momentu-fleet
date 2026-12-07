@@ -59,15 +59,17 @@ class FakeMessage:
         for k in ("content", "embed"):
             if k in kw:
                 setattr(self, k, kw[k])
+        if "attachments" in kw:
+            self.files = list(kw["attachments"])
 
 
 class FakeChannel:
     def __init__(self, cid, name):
         self.id, self.name, self.messages = cid, name, {}
 
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False):
+    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False, files=None):
         m = FakeMessage(self, content, embed, view)
-        m.silent = silent
+        m.silent, m.files = silent, list(files or [])
         self.messages[m.id] = m
         return m
 

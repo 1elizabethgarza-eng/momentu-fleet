@@ -126,7 +126,7 @@ WARNING_AT = ("⚠️ Final warning: **{time}**, only on a day when one more mis
               "challenge. It replaces the daily reminder that day. Missed check-ins and final warnings always go to "
               "your goals channel.")
 
-# ---------------------------------------- Momentum Weekly (Tuesday written recap; NOT approved copy)
+# ---------------------------------------- Momentum Weekly (text of the Monday images post; NOT approved copy)
 RECAP_TITLE = "📰 **MOMENTUM WEEKLY · {week}** · {square} {name} week"
 RECAP_INTRO = "_A quick look back at last week, straight from the bot's records._"
 RECAP_FINISHED = "👥 **{n}** member(s) finished the challenge · group average **{avg}**"
@@ -138,4 +138,5 @@ RECAP_STRICT = "⚔️ **{n}** member(s) completed Strict mode"
 RECAP_COMEBACKS = "🔥 Strong Comebacks: {members}"
 RECAP_LOST = "_{n} member(s) didn't complete the challenge. Every week is a new start._"
 RECAP_MINDSET = "🧠 **Mindset Minute · {square} {name}**\n*{quote}*\n{line}"
+WEEKLY_IMAGES_INTRO = "_Last week's results, straight from the bot's records: standings first, then the buddy crews._"
 RECAP_FOOTER = "_Full results are in the weekly leaderboard. Keep going: small steps count._"

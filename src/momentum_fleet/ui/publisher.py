@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import discord
 
+from ..domain.enrollment import EnrollmentStatus
 from ..render import tracker as tracker_render
 from ..services.tracker_svc import WeekData
 from . import components as c
@@ -24,9 +25,12 @@ class NoChannelError(RuntimeError):
     pass
 
 
-def tracker_view(eid: int, page: int, page_count: int) -> discord.ui.View:
+def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = False) -> discord.ui.View:
     v = c.view(timeout=None)
     c.button(v, "Update Today's Goals", c.cid("trk", "upd", eid), style=discord.ButtonStyle.primary, emoji="✏️", row=0)
+    # Card style switch (owner request 2026-12-07): a button, not a command, so everyone finds it.
+    c.button(v, "Show squares" if numbers_only else "Numbers only", c.cid("trk", "style", eid), row=0,
+             emoji="🟧" if numbers_only else "🔢")
     c.button(v, "View Goal Details", c.cid("trk", "det", eid, 0), row=1, emoji="🔎")
     c.button(v, "View History", c.cid("trk", "his", eid), row=1, emoji="🗓️")
     if page_count > 1:
@@ -56,7 +60,7 @@ class Publisher:
 
     def render(self, wd: WeekData, page: int = 0) -> tuple[discord.Embed, discord.ui.View, int]:
         r = tracker_render.render(self.bot.tracker_svc.tracker_context(wd, self.bot.clock.now()), page)
-        return tracker_embed(r), tracker_view(wd.enrollment.id, r.page, r.page_count), r.page
+        return tracker_embed(r), tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only), r.page
 
     async def publish_tracker(self, enrollment_id: int) -> int:
         """Post (or re-render) the one tracker for this member/week, pin it and unpin last week's."""
@@ -132,6 +136,28 @@ class Publisher:
         except discord.NotFound:
             log.warning("Tracker message for enrollment %s is gone; /admin rebuild-tracker can recreate it", enrollment_id)
             return False
+
+    async def refresh_team_lines(self, guild_id: int, week) -> int:
+        """Hourly: edit (silently) the cards whose 🤝 Your crew / ⚓ Fleet lines changed since they were drawn.
+        Returns how many cards were edited."""
+        from . import notify
+        edited = 0
+        renders = self.bot.repos.renders
+        for e in await self.bot.repos.enrollments.for_week(guild_id, week, (EnrollmentStatus.ENROLLED,)):
+            wd = await self.bot.tracker_svc.week_data(e.id, self.bot.clock.now())
+            h = notify.content_hash(wd.team_lines)
+            seen = await renders.get(guild_id, "team_lines", str(e.id))
+            if seen is not None and seen[0] == h:
+                continue
+            try:
+                ok = await self.refresh_tracker(e.id)
+            except discord.HTTPException as exc:
+                log.info("Card %s not refreshed: %s", e.id, exc)
+                continue
+            if ok:
+                edited += 1
+            await renders.put(guild_id, "team_lines", str(e.id), h, self.bot.clock.now())
+        return edited
 
     async def post_receipt(self, enrollment_id: int, day: date, corrected: bool) -> str | None:
         """New daily summary on first publish; corrections edit the same message. Returns its jump URL."""

@@ -11,8 +11,10 @@ timeout/unknown result -> needs_review (never blindly resent).
 
 from __future__ import annotations
 
+import io
 import logging
 from datetime import date, datetime, timedelta
+from fractions import Fraction
 from typing import TYPE_CHECKING
 
 import aiohttp
@@ -23,8 +25,6 @@ from ..db.backup import run_backup_async
 from ..db.repos.outbox import OutboxItem
 from ..domain import pause as pause_rules
 from ..domain.calendar import WeekId, format_local, get_zone, local_date, registration_closes
-from ..render.leaderboard import render_leaderboard
-from ..render.recap import render_recap
 from ..render.status_board import render_board
 from ..render.theme_post import render_reflection, render_theme_post
 from ..texts import messages
@@ -35,7 +35,6 @@ from .jobs import (
     PANEL_REPOST_GRACE,
     announcement_due,
     panel_repost_due,
-    recap_due,
     reflection_due,
     voice_call_due,
 )
@@ -45,6 +44,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 TICK_SECONDS = 60
+TEAM_LINES_EVERY = timedelta(hours=1)      # 🤝 Your crew / ⚓ Fleet lines on the goals cards
 PAUSE_SWEEP_EVERY = timedelta(minutes=10)   # On Pause category: how often pauses starting or ending are checked
 EDIT_DEBOUNCE = timedelta(seconds=30)
 BOARD_DAYS_KEPT_LIVE = 2      # besides today's, the 2 previous boards keep updating (late reports)
@@ -58,6 +58,7 @@ class Worker:
         self._inflight: set[str] = set()
         self._last_backup: date | None = None
         self._last_pause_sweep: datetime | None = None
+        self._last_team_lines: datetime | None = None
         self._seen: dict[tuple[str, str], tuple[tuple, datetime]] = {}  # (kind, scope) -> (data signature, when)
         self.loop = tasks.loop(seconds=TICK_SECONDS)(self.tick)
         self.loop.error(self._on_error)
@@ -103,6 +104,11 @@ class Worker:
             self._last_pause_sweep = now
             from ..ui.inactive import pause_sweep
             await pause_sweep(bot)     # goals channels of members on a pause/vacation move to On Pause, and back
+        last = self._last_team_lines
+        if s is not None and (last is None or not last <= now < last + TEAM_LINES_EVERY):
+            self._last_team_lines = now
+            week = WeekId.of(local_date(now, get_zone(s.board_timezone)))
+            await bot.publisher.refresh_team_lines(s.guild_id, week)
 
     async def queue_scheduled(self) -> None:
         now = self.bot.clock.now()
@@ -134,15 +140,7 @@ class Worker:
                     now=now, payload={"week": str(week)}, not_after=at + ANNOUNCEMENT_GRACE):
                 from ..ui.podcast_ui import send_invites
                 await send_invites(self.bot, week)    # a few members personally invited, fair rotation
-        recap = recap_due(s.announcement_timezone, now)
-        if recap and not self.bot.dry_run:   # DRY_RUN: preview with /admin preview-recap instead
-            week, at = recap
-            key = f"recap:{s.guild_id}:{week}"
-            if await outbox.get(key) is None:
-                await outbox.enqueue(
-                    dedupe_key=key, kind="post", guild_id=s.guild_id, due=at, now=now,
-                    payload={"channel_key": "weekly_leaderboard", "content": await self.recap_text(week)},
-                    not_after=at + ANNOUNCEMENT_GRACE)
+        # The Tuesday recap was folded into Monday's two images (owner request 2026-12-07).
         if s.reflection_prompts:  # off by default (master spec §4)
             slot_due = reflection_due(s.announcement_timezone, now)
             if slot_due:
@@ -155,15 +153,65 @@ class Worker:
                         due=at, now=now, payload={"channel_key": "main_board", "content": text},
                         not_after=at + ANNOUNCEMENT_GRACE)
 
-    async def recap_text(self, week: WeekId, preview: bool = False) -> str:
-        """Momentum Weekly for ``week``, with the new week's mindset as the Mindset Minute."""
-        bot, now = self.bot, self.bot.clock.now()
+    async def display_names(self, user_ids) -> dict[int, str]:
+        """Server display names for the images (no members intent: cache, then REST, then the intro card name)."""
+        bot = self.bot
         gid = bot.cfg.guild.guild_id
+        guild = bot.get_guild(gid)
+        out: dict[int, str] = {}
+        for uid in user_ids:
+            name = None
+            if guild is not None:
+                m = guild.get_member(uid)
+                if m is None:
+                    try:
+                        m = await guild.fetch_member(uid)
+                    except discord.HTTPException:
+                        m = None
+                name = m.display_name if m is not None else None
+            if not name:
+                intro = await bot.repos.intros.get(gid, uid)
+                name = intro.name if intro and intro.name else "Member"
+            out[uid] = name
+        return out
+
+    async def weekly_post(self, week: WeekId, preview: bool = False) -> tuple[str, list[tuple[str, bytes]], str]:
+        """Monday's weekly-leaderboard post for ``week``: a short text with the new week's Mindset Minute and two
+        images (Fleet Standings, then Momentum Weekly crews). Returns (text, files, hash of the data shown)."""
+        from ..render import weekly_images as wi
+        from ..render.leaderboard import rank
+        bot, now = self.bot, self.bot.clock.now()
+        gid, acc = bot.cfg.guild.guild_id, bot.accountability
         theme = await bot.setup_svc.theme_for(gid, week, now, freeze=True)
         nxt = await bot.setup_svc.theme_for(gid, week.next(), now, freeze=True)
-        eligible, lost, checkins, comebacks = await bot.accountability.recap_data(week, preview)
-        return render_recap(week=week, theme=theme, eligible=eligible, lost=lost, checkins=checkins,
-                            comebacks=comebacks, next_theme=nxt, preview=preview)
+        eligible, not_completed, checkins, comebacks = await acc.recap_data(week, preview)
+        ids = [r.user_id for r in eligible]
+        names = await self.display_names(ids)
+        streaks = await acc.finish_streaks(week, ids, preview)
+        came_back = {u for u, _ in comebacks}
+        people = [wi.PersonRow(x.rank, names[x.row.user_id], x.row.progress,
+                               perfect=x.row.progress == 100 and x.row.punctuality == 100,
+                               streak=streaks.get(x.row.user_id, 0), comeback=x.row.user_id in came_back)
+                  for x in rank(eligible)]
+        progress = {r.user_id: r.progress for r in eligible}
+        crews = []
+        for g in await bot.repos.buddies.groups(gid, week):
+            done = [u for u in g.members if u in progress]
+            if done:
+                crews.append((sum((progress[u] for u in done), Fraction(0)) / len(done), tuple(names[u] for u in done)))
+        crews.sort(key=lambda c: -c[0])
+        crew_rows = [wi.CrewRow(1 + sum(1 for p, _ in crews if p > pct), n, pct) for pct, n in crews]
+        avg = sum(progress.values(), Fraction(0)) / len(progress) if progress else None
+        lines = ["🔎 **PREVIEW — not posted**"] if preview else []
+        lines += [messages.RECAP_TITLE.format(week=week, square=theme.square, name=theme.name),
+                  messages.WEEKLY_IMAGES_INTRO, "",
+                  messages.RECAP_MINDSET.format(square=nxt.square, name=nxt.name, quote=nxt.quote, line=nxt.line)]
+        text = "\n".join(lines)
+        files = [(f"fleet-standings-{week}.png", wi.standings_png(week, people, not_completed, preview=preview)),
+                 (f"momentum-weekly-{week}.png", wi.crews_png(week, theme.name, len(eligible), avg, checkins,
+                                                              crew_rows, preview=preview))]
+        h = notify.content_hash([text, repr(people), repr(crew_rows), str(not_completed), str(checkins)])
+        return text, files, h
 
     async def maybe_backup(self) -> None:
         """Once a day: purge abandoned drafts (30 days) and write the rotating backups."""
@@ -326,27 +374,17 @@ class Worker:
         return mid
 
     async def _leaderboard_post(self, item: OutboxItem) -> int:
+        """Monday: the two weekly images (they replace the text leaderboard and the Tuesday recap)."""
         bot = self.bot
         week = WeekId.parse(item.payload["week"])
-        parts, h = await self.leaderboard_parts(week, None)
-        mid = await notify.post_parts(bot, "weekly_leaderboard", "leaderboard", str(week), parts)
+        text, files, h = await self.weekly_post(week)
+        channel = await notify.channel_for(bot, "weekly_leaderboard")
+        msg = await channel.send(text, files=[discord.File(io.BytesIO(b), filename=n) for n, b in files],
+                                 allowed_mentions=notify.NO_MENTIONS)
+        await bot.repos.messages.put(bot.cfg.guild.guild_id, "leaderboard", f"{week}:0", channel.id, msg.id,
+                                     bot.clock.now())
         await bot.repos.renders.put(bot.cfg.guild.guild_id, "leaderboard", str(week), h, bot.clock.now())
-        return mid
-
-    async def leaderboard_parts(self, week: WeekId, updated_tz: str | None, preview: bool = False):
-        """Rendered parts, plus a hash of the content that ignores the 'Updated …' timestamp."""
-        bot = self.bot
-        acc = bot.accountability
-        theme = await bot.setup_svc.theme_for(bot.cfg.guild.guild_id, week, bot.clock.now(), freeze=True)
-        eligible, lost, withdrawn, late = await acc.leaderboard_data(week, preview)
-        s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
-        tz = get_zone(s.board_timezone if s else "UTC")
-        common = dict(week=week, theme=theme, eligible=eligible, lost_ids=lost, withdrawn=withdrawn, tz=tz,
-                      late_changes=late, preview=preview, comebacks=await acc.strong_comebacks(week))
-        stable = render_leaderboard(updated_at=None, **common)
-        if updated_tz is None:
-            return stable, notify.content_hash(stable)
-        return render_leaderboard(updated_at=bot.clock.now(), **common), notify.content_hash(stable)
+        return msg.id
 
     # ------------------------------------------------------------------ debounced edits
 
@@ -362,8 +400,9 @@ class Worker:
         self._seen[(kind, scope)] = (sig, now)
         return True
 
-    async def _apply_edit(self, kind: str, scope: str, channel_key: str, parts: list[str], h: str) -> None:
-        """Edit in place when the content changed, at most once per debounce window. Never pings."""
+    async def _apply_edit(self, kind: str, scope: str, channel_key: str, parts: list[str], h: str, edit=None) -> None:
+        """Edit in place when the content changed, at most once per debounce window. Never pings.
+        ``edit`` (async, no arguments) replaces the default text edit, e.g. for the weekly images."""
         bot, gid = self.bot, self.bot.cfg.guild.guild_id
         state = await bot.repos.renders.get(gid, kind, scope)
         if state is None or state[0] == h:
@@ -372,7 +411,10 @@ class Worker:
             self._seen.pop((kind, scope), None)  # changed but debounced: recompute next tick
             return
         try:
-            await notify.edit_parts(bot, channel_key, kind, scope, parts)
+            if edit is not None:
+                await edit()
+            else:
+                await notify.edit_parts(bot, channel_key, kind, scope, parts)
             await bot.repos.renders.put(gid, kind, scope, h, bot.clock.now())
         except (discord.HTTPException, NoChannelError) as exc:
             log.warning("%s %s edit failed: %s", kind, scope, exc)
@@ -390,6 +432,21 @@ class Worker:
         week = WeekId.of(self.bot.clock.now().date()).prev()
         for _ in range(LEADERBOARD_WEEKS_LIVE):
             if await self._changed("leaderboard", str(week), week, None):
-                parts, h = await self.leaderboard_parts(week, board_tz)
-                await self._apply_edit("leaderboard", str(week), "weekly_leaderboard", parts, h)
+                await self._edit_weekly(week)
             week = week.prev()
+
+    async def _edit_weekly(self, week: WeekId) -> None:
+        """Late changes: redraw the images and edit the Monday post in place (silently)."""
+        bot = self.bot
+        text, files, h = await self.weekly_post(week)
+
+        async def edit() -> None:
+            ref = await bot.repos.messages.get(bot.cfg.guild.guild_id, "leaderboard", f"{week}:0")
+            if ref is None:
+                return
+            channel = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
+            await channel.get_partial_message(ref[1]).edit(  # type: ignore[union-attr]
+                content=text, attachments=[discord.File(io.BytesIO(b), filename=n) for n, b in files],
+                allowed_mentions=notify.NO_MENTIONS)
+
+        await self._apply_edit("leaderboard", str(week), "weekly_leaderboard", [], h, edit)

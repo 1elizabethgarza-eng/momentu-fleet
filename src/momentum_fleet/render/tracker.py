@@ -56,6 +56,8 @@ class TrackerContext:
     header_style: str = HEADER_EMOJI
     personal: bool = False             # a "just for me" week (outside the challenge)
     badges: str = ""                   # streak / personal best / perfect week line (may be empty)
+    numbers_only: bool = False         # member's card style: no daily squares, weekday row or legend
+    team_lines: tuple[str, ...] = ()   # "Your crew" / "Fleet" progress lines (challenge weeks only)
 
 
 @dataclass(frozen=True)
@@ -81,12 +83,15 @@ def cells(goal: GoalDef, ctx: TrackerContext) -> list[CellState]:
 
 
 def row(goal: GoalDef, ctx: TrackerContext) -> str:
-    squares = "".join(ctx.theme.square if c == CellState.DONE else GLYPHS[c] for c in cells(goal, ctx))
     actual = goal_actual(goal, ctx.entries, ctx.week)
     count = f"{format_amount(actual)}/{format_amount(goal.target)}"
     label = f"{goal.emoji} {goal.display_title()}" if goal.emoji else goal.display_title()
     due = goal.due_text()
-    return f"{squares}  {count} · {label}" + (f" · {due}" if due else "")
+    text = f"{count} · {label}" + (f" · {due}" if due else "")
+    if ctx.numbers_only:
+        return text
+    squares = "".join(ctx.theme.square if c == CellState.DONE else GLYPHS[c] for c in cells(goal, ctx))
+    return f"{squares}  {text}"
 
 
 def goal_lines(goals: Sequence[GoalDef], ctx: TrackerContext) -> list[str]:
@@ -109,7 +114,9 @@ def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZ
     page = max(0, min(page, len(goal_pages) - 1))
     score = score_week(list(ctx.goals), ctx.entries, ctx.week)
     progress = float(score.progress) if score.progress is not None else 0.0
-    lines = [f"{ctx.theme.square} **{ctx.theme.name.upper()} WEEK**", weekday_header(ctx.header_style)]
+    lines = [f"{ctx.theme.square} **{ctx.theme.name.upper()} WEEK**"]
+    if not ctx.numbers_only:
+        lines.append(weekday_header(ctx.header_style))
     lines += goal_lines(goal_pages[page], ctx)
     if len(goal_pages) > 1:
         lines.append(f"*Goals page {page + 1}/{len(goal_pages)}*")
@@ -117,8 +124,9 @@ def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZ
         "",
         f"**Weekly Progress**  {progress_bar(progress, ctx.theme)}  {format_percent(score.progress, 0)}",
         f"**Goals Completed**  {score.completed}/{score.total}",
+        *ctx.team_lines,
         *([ctx.badges] if ctx.badges else []),
-        legend(ctx.theme),
+        *([] if ctx.numbers_only else [legend(ctx.theme)]),
         "",
         REFLECTION_FOOTER,
     ]

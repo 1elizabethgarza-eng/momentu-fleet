@@ -1,0 +1,124 @@
+"""Goals card: Numbers only button, 🤝 Your crew / ⚓ Fleet lines; Monday's two weekly images (2026-12-07)."""
+
+from fractions import Fraction
+
+import pytest
+from test_buddy_flows import GUILD, W1, A, B, C, D, chi, make_bot, press, report, tick_at
+from test_flows import ids
+
+from momentum_fleet.domain.checkin import Entry, EntryStatus
+from momentum_fleet.render import weekly_images as wi
+from momentum_fleet.ui.publisher import tracker_view
+
+PNG = b"\x89PNG\r\n\x1a\n"
+
+
+@pytest.fixture
+async def bot(tmp_path):
+    b = await make_bot(tmp_path)
+    yield b
+    await b.db.close()
+
+
+async def card(bot, uid):
+    e = await bot.repos.enrollments.for_member_week(GUILD, uid, W1)
+    ref = await bot.repos.messages.get(GUILD, "tracker", str(e.id))
+    return e, bot.channels[ref[0]].messages[ref[1]]
+
+
+# ------------------------------------------------------------------ Numbers only
+
+
+async def test_numbers_only_button_switches_the_card_and_is_saved(bot):
+    await tick_at(bot, chi(2027, 1, 4, 9))
+    e, msg = await card(bot, A)
+    assert f"mf:trk:style:{e.id}" in ids(msg.view) and "⬛" in msg.embed.description     # squares by default
+    i = await press(bot, f"mf:trk:style:{e.id}", B, ephemeral=False)
+    assert "belongs to another member" in i.last()
+    assert not await bot.repos.members.numbers_only(GUILD, A)
+    i = await press(bot, f"mf:trk:style:{e.id}", A, ephemeral=False)
+    kind, kw = i.response.calls[0]
+    text = kw["embed"].description
+    assert kind == "edit" and "Pending" not in text and "M  T  W" not in text
+    assert "\n0/5 · Gym 41" in text and "Weekly Progress" in text           # no daily squares before the count
+    assert await bot.repos.members.numbers_only(GUILD, A)
+    labels = [getattr(x, "label", None) for x in kw["view"].children]
+    assert "Show squares" in labels
+    i = await press(bot, f"mf:trk:style:{e.id}", A, ephemeral=False)
+    assert "⬛" in i.response.calls[0][1]["embed"].description
+    assert not await bot.repos.members.numbers_only(GUILD, A)
+
+
+def test_card_view_button_label_follows_the_style():
+    def labels(v):
+        return [getattr(x, "label", None) for x in v.children]
+    assert "Numbers only" in labels(tracker_view(1, 0, 1)) and "Show squares" in labels(tracker_view(1, 0, 1, True))
+
+
+# ------------------------------------------------------------------ Your crew / Fleet
+
+
+async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot):
+    await tick_at(bot, chi(2027, 1, 4, 12))
+    _, msg = await card(bot, A)
+    assert "⚓ **Fleet**" in msg.embed.description and "4 members" in msg.embed.description
+    assert "Your crew" not in msg.embed.description
+    await tick_at(bot, chi(2027, 1, 4, 13))               # Monday 1 PM pairing
+    (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
+    edits = len(msg.edits)
+    await tick_at(bot, chi(2027, 1, 4, 13, 30))           # not an hour yet
+    assert len(msg.edits) == edits
+    await tick_at(bot, chi(2027, 1, 4, 14, 1))
+    _, msg = await card(bot, A)
+    assert "🤝 **Your crew**" in msg.embed.description and f"<@{buddy}>" in msg.embed.description
+    edits = len(msg.edits)
+    await tick_at(bot, chi(2027, 1, 4, 15, 2))            # nothing changed: no edit
+    assert len(msg.edits) == edits
+    e = await bot.repos.enrollments.for_member_week(GUILD, D, W1)   # someone's progress moves the Fleet line
+    goal = (await bot.repos.enrollments.goals(e.id))[0]
+    await bot.repos.checkins.publish(enrollment_id=e.id, local_date=W1.monday, required=True,
+                                     submitted_at=chi(2027, 1, 4, 15), on_time=True,
+                                     entries=[Entry(goal.lineage_key, W1.monday, EntryStatus.DONE)],
+                                     goal_ids={goal.lineage_key: goal.goal_id})
+    await tick_at(bot, chi(2027, 1, 4, 16, 3))
+    assert len(msg.edits) == edits + 1
+
+
+async def test_team_lines_skip_just_for_me_weeks(bot):
+    e = await bot.repos.enrollments.for_member_week(GUILD, A, W1)
+    theme = await bot.setup_svc.theme_for(GUILD, W1, bot.clock.now(), freeze=True)
+    assert await bot.tracker_svc.team_lines(e, theme)
+    from dataclasses import replace
+    assert await bot.tracker_svc.team_lines(replace(e, personal=True), theme) == ()
+
+
+# ------------------------------------------------------------------ Monday images
+
+
+async def test_weekly_post_has_mindset_text_and_two_images(bot):
+    await tick_at(bot, chi(2027, 1, 4, 13))
+    for d in range(4, 11):
+        for u in (A, B, C):
+            await report(bot, u, W1.monday.replace(day=d), chi(2027, 1, d, 20))
+    text, files, h = await bot.worker.weekly_post(W1, preview=True)
+    assert "MOMENTUM WEEKLY · 2027-W01" in text and "Mindset Minute" in text and "PREVIEW" in text
+    assert [n for n, _ in files] == ["fleet-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
+    assert all(b.startswith(PNG) for _, b in files)
+    assert h == (await bot.worker.weekly_post(W1, preview=True))[2]
+    assert await bot.accountability.finish_streaks(W1, [A]) == {A: 1}
+
+
+def test_images_draw_full_empty_and_long_lists():
+    people = [wi.PersonRow(i + 1, f"Member {i} 🌸", Fraction(100 - i), perfect=i == 0, streak=i % 4, comeback=i % 3 == 0)
+              for i in range(55)]
+    assert wi.standings_png(W1, people, 3).startswith(PNG)
+    assert wi.standings_png(W1, [], 0, preview=True).startswith(PNG)
+    crews = [wi.CrewRow(1, ("Ana", "Neil"), Fraction(94)), wi.CrewRow(2, ("Luz", "Carla", "Mia"), Fraction(86))]
+    assert wi.crews_png(W1, "Focus", 5, Fraction(78), 41, crews).startswith(PNG)
+    assert wi.crews_png(W1, "Focus", 0, None, 0, []).startswith(PNG)
+
+
+def test_clean_name_drops_emoji_keeps_accents():
+    assert wi.clean_name("Luz 🌸 ✨") == "Luz"
+    assert wi.clean_name("José María") == "José María"
+    assert wi.clean_name("🔥🔥") == "Member"

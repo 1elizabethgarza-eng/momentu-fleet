@@ -104,9 +104,10 @@ class Chan:
     def __init__(self, cid, calls):
         self.id, self.calls, self.messages = cid, calls, {}
 
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False):
+    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False, files=None):
         self.calls.hit("send", self.id)
         m = Msg(self, content, embed, view)
+        m.files = list(files or [])
         m.allowed_mentions = allowed_mentions
         self.messages[m.id] = m
         return m
@@ -409,7 +410,7 @@ class Sim:
         status_ch, board_ch = self.chans[CHANNELS["daily_status"]], self.chans[CHANNELS["weekly_leaderboard"]]
         boards = [m for m in status_ch.messages.values() if m.content and "DAILY CHECK-IN STATUS" in m.content]
         warnings = [m for m in status_ch.messages.values() if m.content and "DAILY CHECK-IN STATUS" not in m.content]
-        leaderboards = [m for m in board_ch.messages.values() if m.content and "WEEKLY LEADERBOARD" in m.content]
+        leaderboards = [m for m in board_ch.messages.values() if m.content and "MOMENTUM WEEKLY ·" in m.content]
         res.facts.update(boards=len(boards), public_warnings=len(warnings), leaderboards=len(leaderboards),
                          board_edits=sum(m.edits for m in boards), leaderboard_edits=sum(m.edits for m in leaderboards))
         if self.dry_run:
@@ -419,7 +420,9 @@ class Sim:
             dates = [m.content.split("—")[1].split("**")[0].strip() for m in boards]
             if len(dates) != len(set(dates)):
                 prob.append("duplicate status boards for a date")
-            weeks = [m.content.split("—")[1].split("**")[0].strip() for m in leaderboards]
+            weeks = [m.content.split("·")[1].split("**")[0].strip() for m in leaderboards]
+            if any(len(m.files) != 2 for m in leaderboards):
+                prob.append("a weekly post is missing its two images")
             if len(weeks) != len(set(weeks)) or len(weeks) < self.weeks - 1:
                 prob.append(f"leaderboards posted: {weeks}")
             for m in warnings:

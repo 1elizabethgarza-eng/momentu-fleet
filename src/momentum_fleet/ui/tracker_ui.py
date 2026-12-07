@@ -45,6 +45,20 @@ async def page(bot: MomentumBot, interaction: discord.Interaction, args: list[st
         await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
+@route("trk", "style")
+async def style(bot: MomentumBot, interaction: discord.Interaction, args: list[str]) -> None:
+    """Switch the member's goals card between daily squares and numbers only (saved for every week)."""
+    e = await _enrollment(bot, args[0])
+    if e.user_id != interaction.user.id:
+        raise UserFacingError(NOT_YOUR_TRACKER)
+    now = bot.clock.now()
+    on = not await bot.repos.members.numbers_only(e.guild_id, e.user_id)
+    await bot.repos.members.set_numbers_only(e.guild_id, e.user_id, on, now)
+    wd = await bot.tracker_svc.week_data(e.id, now)
+    embed, v, _ = bot.publisher.render(wd)
+    await interaction.response.edit_message(embed=embed, view=v)
+
+
 @route("trk", "noop")
 async def noop(bot: MomentumBot, interaction: discord.Interaction, args: list[str]) -> None:
     await interaction.response.defer()

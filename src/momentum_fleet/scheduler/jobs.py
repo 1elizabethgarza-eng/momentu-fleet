@@ -42,22 +42,6 @@ def reflection_due(tz_name: str, now: datetime) -> tuple[str, WeekId, datetime] 
     return slot, WeekId.of(today), at
 
 
-RECAP_WEEKDAY = 1          # Tuesday
-RECAP_TIME = time(9, 0)
-
-
-def recap_due(tz_name: str, now: datetime) -> tuple[WeekId, datetime] | None:
-    """(last week, instant) when the written Momentum Weekly recap is due: Tuesday 09:00, same 6-hour grace."""
-    tz = get_zone(tz_name)
-    today = now.astimezone(tz).date()
-    if today.weekday() != RECAP_WEEKDAY:
-        return None
-    at = local_instant(today, RECAP_TIME, tz)
-    if not at <= now < at + ANNOUNCEMENT_GRACE:
-        return None
-    return WeekId.of(today).prev(), at
-
-
 VOICE_CALL_WEEKDAY = 3     # Thursday
 VOICE_CALL_TIME = time(9, 0)
 

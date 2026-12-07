@@ -375,6 +375,22 @@ class AccountabilityService:
         checkins = sum(len(mw.reports) for mw in (await self.member_weeks(live)).values())
         return eligible, len(lost), checkins, await self.strong_comebacks(week)
 
+    async def finish_streaks(self, week: WeekId, user_ids: list[int], preview: bool = False) -> dict[int, int]:
+        """Weeks in a row (ending with ``week``) each member finished the challenge: enrolled, not "just for me",
+        not lost or withdrawn. For the ⚡ On streak box on Monday's image."""
+        out: dict[int, int] = {}
+        for uid in user_ids:
+            n, w = 0, week
+            while n < 104:
+                e = await self.r.enrollments.for_member_week(self.guild_id, uid, w)
+                if e is None or e.personal or e.status != EnrollmentStatus.ENROLLED:
+                    break
+                if (preview or self.dry_run) and await self.r.strikes.dry_run_lost([e.id]):
+                    break
+                n, w = n + 1, w.prev()
+            out[uid] = n
+        return out
+
     async def queue_leaderboard(self, now: datetime, delay_min: int) -> bool:
         week = WeekId.of(now.date()).prev()
         for w in (week, week.prev()):

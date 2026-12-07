@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
+from fractions import Fraction
 
 from ..db.repos import Repos
 from ..db.repos.checkins import DailyReport
@@ -13,9 +14,10 @@ from ..domain import badges
 from ..domain import enrollment as enr
 from ..domain.calendar import WeekId, get_zone
 from ..domain.checkin import Entry
+from ..domain.enrollment import EnrollmentStatus
 from ..domain.goals import GoalDef
-from ..domain.scoring import WeeklyScore, score_week
-from ..domain.themes import Theme
+from ..domain.scoring import WeeklyScore, format_percent, score_week
+from ..domain.themes import Theme, progress_bar
 from ..render import tracker as tracker_render
 from ..render.receipt import ProofLink, render_receipt
 from .enrollment_svc import EnrollmentService
@@ -30,6 +32,8 @@ class WeekData:
     evidence: list[Evidence]
     theme: Theme
     badges: str = ""
+    numbers_only: bool = False
+    team_lines: tuple[str, ...] = ()
 
     @property
     def score(self) -> WeeklyScore:
@@ -50,7 +54,37 @@ class TrackerService:
         line = (badges.badge_line(e.week, score_week(goals, entries, e.week).progress, await self.past_weeks(e))
                 if with_badges else "")
         return WeekData(e, goals, entries, await self.r.checkins.reports(e.id),
-                        await self.r.evidence.for_enrollment(e.id), theme, line)
+                        await self.r.evidence.for_enrollment(e.id), theme, line,
+                        await self.r.members.numbers_only(e.guild_id, e.user_id),
+                        await self.team_lines(e, theme) if with_badges else ())
+
+    async def team_progress(self, guild_id: int, week: WeekId) -> dict[int, Fraction]:
+        """Weekly progress of everyone still in that week's challenge (submitted check-ins only)."""
+        out: dict[int, Fraction] = {}
+        for x in await self.r.enrollments.for_week(guild_id, week, (EnrollmentStatus.ENROLLED,)):
+            goals, entries = await self.r.enrollments.goals(x.id), await self.r.checkins.entries(x.id)
+            out[x.user_id] = score_week(goals, entries, week).progress or Fraction(0)
+        return out
+
+    async def team_lines(self, e: Enrollment, theme: Theme) -> tuple[str, ...]:
+        """🤝 Your crew (the member's buddy group, members still in the challenge) and ⚓ Fleet (everyone in the
+        challenge) on the goals card (owner request 2026-12-07). Not for "just for me" weeks."""
+        if e.personal:
+            return ()
+        progress = await self.team_progress(e.guild_id, e.week)
+        if not progress:
+            return ()
+        lines = []
+        crew = await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)
+        in_crew = [u for u in [e.user_id, *crew] if u in progress]
+        if crew and in_crew:
+            avg = sum((progress[u] for u in in_crew), Fraction(0)) / len(in_crew)
+            names = " · ".join(f"<@{u}>" for u in crew)
+            lines.append(f"🤝 **Your crew**  {progress_bar(float(avg), theme)}  {format_percent(avg, 0)} · {names}")
+        avg = sum(progress.values(), Fraction(0)) / len(progress)
+        lines.append(f"⚓ **Fleet**  {progress_bar(float(avg), theme)}  {format_percent(avg, 0)} · "
+                     f"{len(progress)} member{'s' if len(progress) != 1 else ''}")
+        return tuple(lines)
 
     async def past_weeks(self, e: Enrollment, limit: int = 8) -> list[badges.PastWeek]:
         """The member's earlier weeks (newest first), for badges."""
@@ -71,6 +105,7 @@ class TrackerService:
         return tracker_render.TrackerContext(
             e.week, wd.theme, wd.goals, wd.entries, get_zone(e.timezone), now, required,
             frozenset(r.local_date for r in wd.reports), personal=e.personal, badges=wd.badges,
+            numbers_only=wd.numbers_only, team_lines=wd.team_lines,
         )
 
     def receipt_text(self, wd: WeekData, day: date, member_mention: str, corrected: bool) -> str:

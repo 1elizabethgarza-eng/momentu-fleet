@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import logging
 from typing import TYPE_CHECKING
 
@@ -290,7 +291,7 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         await send_parts(interaction, f"**Preview** (not posted{'; DRY_RUN is on' if bot.dry_run else ''}):",
                          render_board(d, rows, board_tz_label=s.board_timezone))
 
-    @group.command(name="preview-weekly", description="Preview a weekly leaderboard privately")
+    @group.command(name="preview-weekly", description="Preview Monday's weekly images privately")
     @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: last week)")
     @app_commands.check(admin_check)
     async def preview_weekly(interaction: discord.Interaction, week: str | None = None) -> None:
@@ -300,21 +301,9 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
             await interaction.response.send_message(str(exc), ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True)
-        parts, _ = await bot.worker.leaderboard_parts(w, None, preview=True)
-        await send_parts(interaction, f"**Preview of {w}** (not posted):", parts)
-
-    @group.command(name="preview-recap", description="Preview the Tuesday Momentum Weekly recap privately")
-    @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: last week)")
-    @app_commands.check(admin_check)
-    async def preview_recap(interaction: discord.Interaction, week: str | None = None) -> None:
-        try:
-            w = _parse_week(week, WeekId.of(bot.clock.now().date()).prev())
-        except ValueError as exc:
-            await interaction.response.send_message(str(exc), ephemeral=True)
-            return
-        await interaction.response.defer(ephemeral=True)
-        await send_parts(interaction, f"**Momentum Weekly preview for {w}** (not posted):",
-                         [await bot.worker.recap_text(w, preview=True)])
+        text, files, _ = await bot.worker.weekly_post(w, preview=True)
+        await interaction.followup.send(text, files=[discord.File(io.BytesIO(b), filename=n) for n, b in files],
+                                        ephemeral=True, allowed_mentions=NO_MENTIONS)
 
     @group.command(name="post-voice-call", description="Post the podcast's call for voice notes in the podcast channel now")
     @app_commands.check(admin_check)

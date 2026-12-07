@@ -28,8 +28,9 @@ def chi(y, m, d, hh, mm=0, ss=0):
 
 
 class MentionChannel(FakeChannel):
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None):
-        m = await super().send(content, embed=embed, view=view, allowed_mentions=allowed_mentions)
+    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False, files=None):
+        m = await super().send(content, embed=embed, view=view, allowed_mentions=allowed_mentions, silent=silent,
+                               files=files)
         m.allowed_mentions = allowed_mentions
         return m
 
@@ -178,9 +179,10 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
     assert leaderboards(live) == []
     await tick_at(live, chi(2027, 1, 11, 0, 5))
     lb = leaderboards(live)
-    assert len(lb) == 1 and "WEEKLY LEADERBOARD — 2027-W01" in lb[0].content and f"<@{USER}>" in lb[0].content
+    assert len(lb) == 1 and "MOMENTUM WEEKLY · 2027-W01" in lb[0].content and "Mindset Minute" in lb[0].content
+    assert [f.filename for f in lb[0].files] == ["fleet-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
     await tick_at(live, chi(2027, 1, 11, 0, 10))
-    assert lb[0].edits == []  # only the timestamp would change: no edit
+    assert lb[0].edits == []  # nothing changed: no edit
     goal = (await live.repos.enrollments.goals(eid))[0]
     from momentum_fleet.domain.checkin import Entry, EntryStatus
     await live.repos.checkins.publish(enrollment_id=eid, local_date=W1.monday, required=True,
@@ -188,7 +190,7 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
                                       entries=[Entry(goal.lineage_key, W1.monday, EntryStatus.DONE)],
                                       goal_ids={goal.lineage_key: goal.goal_id})
     await tick_at(live, chi(2027, 1, 11, 1, 1))
-    assert len(lb[0].edits) == 1 and "Updated" in lb[0].content and "late update" in lb[0].content
+    assert len(lb[0].edits) == 1 and len(lb[0].edits[0]["attachments"]) == 2   # images redrawn in place
     assert len(leaderboards(live)) == 1
 
 

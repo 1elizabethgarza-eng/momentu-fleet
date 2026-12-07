@@ -68,6 +68,18 @@ class MemberRepo:
             await self.db.execute("UPDATE members SET reminder_time = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
                                   (value, ts(now), guild_id, user_id))
 
+    async def numbers_only(self, guild_id: int, user_id: int) -> bool:
+        """Goals card style: numbers only (True) or the daily squares (False, default)."""
+        row = await self.db.fetchone("SELECT card_style FROM members WHERE guild_id = ? AND user_id = ?",
+                                     (guild_id, user_id))
+        return bool(row and row["card_style"] == "numbers")
+
+    async def set_numbers_only(self, guild_id: int, user_id: int, on: bool, now: datetime) -> None:
+        await self.ensure(guild_id, user_id, now)
+        async with self.db.transaction():
+            await self.db.execute("UPDATE members SET card_style = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
+                                  ("numbers" if on else None, ts(now), guild_id, user_id))
+
     async def warning_times(self, guild_id: int) -> dict[int, str]:
         """Members who moved their final warning (anyone missing uses the default 6 PM)."""
         rows = await self.db.fetchall(
