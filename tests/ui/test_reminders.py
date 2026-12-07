@@ -100,3 +100,38 @@ async def test_limits_and_bad_input(bot):
         await set_reminder(bot, f"{10 + n}m", f"Task {n}")
     i = await set_reminder(bot, "5m", "One too many")
     assert "already have 10" in i.last()
+
+
+class QuickChannel(MentionChannel):
+    """Remembers silent sends and its newest message, like Discord's channel.last_message_id."""
+
+    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False):
+        m = await super().send(content, embed=embed, view=view, allowed_mentions=allowed_mentions)
+        m.silent = silent
+        return m
+
+    @property
+    def last_message_id(self):
+        return max(self.messages, default=None)
+
+
+async def test_panel_comes_back_to_the_bottom_each_morning_silently(tmp_path):
+    from momentum_fleet.domain.calendar import get_zone, local_instant
+    b = await make_bot(tmp_path, dry_run=True, extra_channels={"quick_goals": QUICK})
+    try:
+        ch = b.channels[QUICK] = QuickChannel(QUICK, "quick-goals")
+        await post_panel(b, ch)
+        monday_6am = local_instant(datetime(2027, 1, 4).date(), datetime.min.time().replace(hour=6), get_zone(
+            "America/Chicago"))
+        await tick_at(b, monday_6am + timedelta(minutes=1))
+        assert len(posts(b, QUICK)) == 1                                   # nobody wrote since: left alone
+
+        await ch.send("my goals today: gym, read")                          # the channel moves on
+        await tick_at(b, monday_6am + timedelta(days=1, minutes=1))
+        msgs = posts(b, QUICK)
+        assert [m.content for m in msgs][-1] == txt.PANEL and msgs[-1].silent and msgs[-1].pinned
+        assert sum(m.content == txt.PANEL for m in msgs) == 1              # the old panel was deleted
+        await tick_at(b, monday_6am + timedelta(days=1, minutes=5))
+        assert len(posts(b, QUICK)) == 2                                   # once a day
+    finally:
+        await b.db.close()

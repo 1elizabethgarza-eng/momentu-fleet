@@ -6,6 +6,8 @@ A pinned panel with two buttons, so nobody needs slash commands:
 * **Up next** lists the member's waiting reminders privately, with a menu to cancel one.
 Members may have several at once (up to MAX_PENDING). Reminders ride the outbox ("reminder" kind), so they survive
 a restart and are delivered once. quick-goals stays free text: the bot only adds these short lines.
+Every morning at 6 AM Central the panel is re-posted silently at the bottom (old one deleted), unless it is still
+the newest message.
 """
 
 from __future__ import annotations
@@ -35,8 +37,29 @@ def panel_view() -> discord.ui.View:
     return v
 
 
-async def post_panel(bot: MomentumBot, channel) -> int:
-    msg = await channel.send(txt.PANEL, view=panel_view(), allowed_mentions=NO_MENTIONS)
+async def repost_panel(bot: MomentumBot) -> int | None:
+    """Each morning (6 AM Central): delete the old panel and post it again at the bottom, silently, so the buttons
+    are where people look. Skipped (None) when the panel is still the newest message in the channel."""
+    ref = await bot.repos.messages.get(bot.cfg.guild.guild_id, "reminder_panel", "main")
+    s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
+    channel_id = (s.channel("quick_goals") if s else 0) or (ref[0] if ref else 0)
+    if not channel_id:
+        return None
+    channel = bot.get_channel(channel_id) or await bot.fetch_channel(channel_id)
+    if ref and ref[0] == channel.id and getattr(channel, "last_message_id", None) == ref[1]:
+        return None
+    if ref:
+        try:
+            old = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
+            await old.get_partial_message(ref[1]).delete()
+        except (discord.HTTPException, KeyError):
+            pass                                   # already gone: just post the new one
+    return await post_panel(bot, channel, silent=True)
+
+
+async def post_panel(bot: MomentumBot, channel, *, silent: bool = False) -> int:
+    extra = {"silent": True} if silent else {}     # silent: shows up, but no phone notification
+    msg = await channel.send(txt.PANEL, view=panel_view(), allowed_mentions=NO_MENTIONS, **extra)
     try:
         await msg.pin(reason="Momentum Fleet reminders")
     except discord.HTTPException:

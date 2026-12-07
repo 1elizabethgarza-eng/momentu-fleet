@@ -72,3 +72,17 @@ def voice_call_due(tz_name: str, now: datetime) -> tuple[WeekId, datetime] | Non
     if not at <= now < at + ANNOUNCEMENT_GRACE:
         return None
     return WeekId.of(today), at
+
+
+PANEL_REPOST_TIME = time(6, 0)     # owner choice 2026-12-06: Neil's daily 6 AM Central call
+PANEL_REPOST_GRACE = timedelta(hours=3)
+
+
+def panel_repost_due(tz_name: str, now: datetime) -> tuple[str, datetime] | None:
+    """(local date, instant) when the quick-goals Reminders panel is re-posted at the bottom: daily 06:00."""
+    tz = get_zone(tz_name)
+    today = now.astimezone(tz).date()
+    at = local_instant(today, PANEL_REPOST_TIME, tz)
+    if not at <= now < at + PANEL_REPOST_GRACE:
+        return None
+    return today.isoformat(), at

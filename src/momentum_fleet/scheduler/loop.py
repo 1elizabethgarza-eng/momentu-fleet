@@ -30,7 +30,15 @@ from ..render.theme_post import render_reflection, render_theme_post
 from ..texts import messages
 from ..ui import notify
 from ..ui.publisher import NoChannelError
-from .jobs import ANNOUNCEMENT_GRACE, announcement_due, recap_due, reflection_due, voice_call_due
+from .jobs import (
+    ANNOUNCEMENT_GRACE,
+    PANEL_REPOST_GRACE,
+    announcement_due,
+    panel_repost_due,
+    recap_due,
+    reflection_due,
+    voice_call_due,
+)
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
@@ -106,6 +114,11 @@ class Worker:
                 dedupe_key=f"theme:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
                 payload={"channel_key": "main_board", "content": render_theme_post(week, theme)},
                 not_after=at + ANNOUNCEMENT_GRACE)
+        repost = panel_repost_due(s.announcement_timezone, now) if s.channel("quick_goals") else None
+        if repost:   # quick-goals: the Reminders panel comes back to the bottom each morning (silently)
+            day, at = repost
+            await outbox.enqueue(dedupe_key=f"rempanel:{s.guild_id}:{day}", kind="reminder_panel", guild_id=s.guild_id,
+                                 payload={}, due=at, now=now, not_after=at + PANEL_REPOST_GRACE)
         call = voice_call_due(s.announcement_timezone, now) if s.channel("podcast") else None
         if call:   # podcast: Thursday call for voice notes (only once a podcast channel is configured)
             week, at = call
@@ -181,6 +194,7 @@ class Worker:
             "pause_return": self._pause_return, "board_create": self._board_create,
             "leaderboard_post": self._leaderboard_post, "buddy": self._buddy, "voice_call": self._voice_call,
             "pod_invite": self._pod_invite, "reminder": self._reminder,
+            "reminder_panel": self._reminder_panel,
         }
         try:
             handler = handlers.get(item.kind)
@@ -245,6 +259,13 @@ class Worker:
     async def _reminder(self, item: OutboxItem) -> int:
         from ..ui.reminder_ui import deliver
         return await deliver(self.bot, item.payload)
+
+    async def _reminder_panel(self, item: OutboxItem) -> int:
+        from ..ui.reminder_ui import repost_panel
+        msg_id = await repost_panel(self.bot)
+        if msg_id is None:
+            raise notify.SkipDelivery("the panel is still the newest message")
+        return msg_id
 
     async def _voice_call(self, item: OutboxItem) -> int:
         from ..ui.podcast_ui import post_call
