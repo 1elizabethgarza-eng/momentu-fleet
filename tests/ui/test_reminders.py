@@ -37,7 +37,7 @@ def test_parse_when_rejects(text):
 @pytest.fixture
 async def bot(tmp_path):
     b = await make_bot(tmp_path, dry_run=True)
-    b.channels[QUICK] = MentionChannel(QUICK, "quick-goals")
+    b.channels[QUICK] = QuickChannel(QUICK, "quick-goals")
     yield b
     await b.db.close()
 
@@ -65,7 +65,7 @@ async def test_panel_set_several_announce_then_tag(bot):
     await set_reminder(bot, "1h", "Read 20 pages")
     announce = posts(bot, QUICK)[1:]
     assert len(announce) == 2 and f"<@{USER}> committed to: **Finish my workout** · due by" in announce[0].content
-    assert announce[0].allowed_mentions.users is False                     # announced publicly, no ping yet
+    assert announce[0].allowed_mentions.users is False and announce[0].silent   # seen by all, buzzes nobody
 
     await tick_at(bot, SUN_9AM + timedelta(minutes=31))
     due = posts(bot, QUICK)[-1]
@@ -81,12 +81,16 @@ async def test_panel_set_several_announce_then_tag(bot):
     i = await press(bot, yes, ephemeral=False)
     kind, kw = i.response.calls[0]
     assert kind == "edit" and kw["view"] is None                           # the answer replaces the question
-    assert kw["content"] == f"✅ <@{USER}> completed: **Finish my workout**! 🎉"
+    assert kw["content"] == f"✅ <@{USER}> answered: done with **Finish my workout**."
+    win = posts(bot, QUICK)[-1]                                            # the win is a NEW, normal post
+    assert win.content.startswith(f"🏆 <@{USER}> completed: **Finish my workout**!") and not win.silent
 
     await tick_at(bot, SUN_9AM + timedelta(minutes=61))
     _, no2, _ = ids(posts(bot, QUICK)[-1].view)
     i = await press(bot, no2, ephemeral=False)
-    assert i.response.calls[0][1]["content"] == f"⏳ <@{USER}> is still working on: **Read 20 pages**. Keep going! 💪"
+    assert i.response.calls[0][1]["content"] == f"⏳ <@{USER}> answered: not done with **Read 20 pages**."
+    miss = posts(bot, QUICK)[-1]                                           # a NEW, normal post too
+    assert miss.content.startswith(f"💪 <@{USER}> didn't finish **Read 20 pages** this time.") and not miss.silent
 
 
 async def test_new_time_for_the_same_goal(bot):

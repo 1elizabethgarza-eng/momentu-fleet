@@ -4,7 +4,9 @@ A pinned panel with two buttons, so nobody needs slash commands:
 * **Add a goal** opens a small form (what, due by). The bot announces the commitment in the channel (no ping).
   When time's up it tags only that member and asks "Did you complete it?" with Yes / Not yet / New time buttons
   (New time asks for another due-by time for the same goal); their answer
-  replaces the question in place (no new ping). Everyone sees it all: being public is the point.
+  replaces the question in place. Everyone sees it all: being public is the point. Notifications (owner choice):
+  "committed to" posts are silent; the time's-up question tags only that member; "Yes" and "Not yet" add a NEW
+  normal post (the win, or a kind "didn't finish"), the only bot messages here that notify the channel.
   Members set their own phone timers if they want a heads-up before the deadline.
 * **Up next** lists the member's waiting goals privately, with a menu to cancel one.
 Members may have several at once (up to MAX_PENDING). Reminders ride the outbox ("reminder" kind), so they survive
@@ -119,7 +121,7 @@ async def submit(bot, interaction, args) -> None:
     ts = await _schedule(bot, gid, uid, what, v.get("when", ""), interaction.channel_id)
     await reply(interaction, txt.SAVED.format(ts=ts))
     await interaction.channel.send(txt.ANNOUNCE.format(member=f"<@{uid}>", what=what, ts=ts),
-                                   allowed_mentions=NO_MENTIONS)          # public, but no ping yet
+                                   allowed_mentions=NO_MENTIONS, silent=True)   # seen by all, buzzes nobody
 
 
 @route("rem", "mine")
@@ -175,20 +177,25 @@ async def _goal(bot, interaction, args) -> tuple[int, str]:
     return uid, item.payload["what"] if item else "your goal"
 
 
-async def _answer(bot, interaction, args, text: str) -> None:
+async def _answer(bot, interaction, args, note: str, post: str) -> None:
+    """The question becomes a short note (an edit: no notification), and the result is a NEW, normal post: the bot
+    messages in quick-goals that notify the channel, so the fleet hears about wins and misses (owner choice
+    2026-12-06). New time stays quiet."""
     uid, what = await _goal(bot, interaction, args)
-    await interaction.response.edit_message(content=text.format(member=f"<@{uid}>", what=what), view=None,
-                                            allowed_mentions=NO_MENTIONS)      # the answer replaces the question
+    member = f"<@{uid}>"
+    await interaction.response.edit_message(content=note.format(member=member, what=what), view=None,
+                                            allowed_mentions=NO_MENTIONS)
+    await interaction.channel.send(post.format(member=member, what=what), allowed_mentions=NO_MENTIONS)
 
 
 @route("rem", "yes")
 async def answer_yes(bot, interaction, args) -> None:
-    await _answer(bot, interaction, args, txt.DID_IT)
+    await _answer(bot, interaction, args, txt.DONE_NOTE, txt.DID_IT)
 
 
 @route("rem", "no")
 async def answer_no(bot, interaction, args) -> None:
-    await _answer(bot, interaction, args, txt.NOT_YET)
+    await _answer(bot, interaction, args, txt.MISSED_NOTE, txt.MISSED)
 
 
 @route("rem", "again")
