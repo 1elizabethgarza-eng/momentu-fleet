@@ -21,7 +21,7 @@ def test_tracker_publish_monday_or_immediately():
     w = WeekId(2027, 2)
     sunday_confirm = utc(2027, 1, 10, 20, 0)
     monday_confirm = utc(2027, 1, 11, 15, 0)
-    assert en.tracker_due_at(w, CHI, sunday_confirm) == utc(2027, 1, 11, 6, 0)
+    assert en.tracker_due_at(w, CHI, sunday_confirm) == sunday_confirm     # right away, even on Sunday
     assert en.tracker_due_at(w, CHI, monday_confirm) == monday_confirm
 
 

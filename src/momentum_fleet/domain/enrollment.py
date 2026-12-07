@@ -7,7 +7,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from zoneinfo import ZoneInfo
 
-from .calendar import WeekId, local_date, registration_closes, registration_open, tracker_publish_instant
+from .calendar import WeekId, local_date, registration_closes, registration_open
 from .goals import ALL_DAYS, WEEKDAYS
 
 
@@ -56,8 +56,9 @@ def can_edit_definitions(week: WeekId, tz: ZoneInfo, now: datetime, has_entries:
 
 
 def tracker_due_at(week: WeekId, tz: ZoneInfo, confirmed_at: datetime) -> datetime:
-    """Confirmed on Sunday -> publish Monday 00:00 local; confirmed Monday morning -> immediately."""
-    return max(tracker_publish_instant(week, tz), confirmed_at)
+    """Right away, even on Sunday, so others can see and talk about the goals before the week starts (owner
+    request 2026-12-06). Check-ins still only open Monday: an early tap says the week hasn't started yet."""
+    return confirmed_at
 
 
 def first_reportable_date(week: WeekId, tz: ZoneInfo, confirmed_at: datetime) -> date:

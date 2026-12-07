@@ -55,13 +55,13 @@ async def test_setup_requires_profile(repos, lib):
         await EnrollmentService(repos, lib).context(GUILD, 7, SUN)
 
 
-async def test_confirm_on_sunday_schedules_tracker_for_monday_midnight(setup_svc, repos):
+async def test_confirm_on_sunday_posts_tracker_right_away(setup_svc, repos):
     ctx = await setup_svc.context(GUILD, USER, SUN)
     assert ctx.week == W1 and ctx.window_open and ctx.enrollment is None and not ctx.has_previous
     e = await join(setup_svc, [habit("", "Gym", WEEKDAYS), numeric("", "Pages", 300, "pages")])
     assert e.week == W1 and e.timezone == "America/Chicago" and e.first_allowed_date == W1.monday
     item = await repos.outbox.get(tracker_key(GUILD, USER, W1))
-    assert item.kind == "tracker_publish" and item.next_attempt_utc == chi(2027, 1, 4, 0)
+    assert item.kind == "tracker_publish" and item.next_attempt_utc == SUN       # right away, even on Sunday
     assert await repos.themes.get(GUILD, W1) is not None  # theme frozen for the week
     assert await setup_svc.load(ctx) is None              # draft removed
 

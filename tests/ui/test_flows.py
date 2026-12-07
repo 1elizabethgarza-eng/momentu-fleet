@@ -186,7 +186,7 @@ async def enroll_via_ui(bot) -> int:
     i = await press(bot, "mf:su:review")
     assert "mf:su:confirm" in ids(i.view())
     i = await press(bot, "mf:su:confirm")
-    assert "You're in for 2027-W01" in i.last() and "12:00 AM" in i.last()
+    assert "You're in for 2027-W01" in i.last() and "tracker is ready" in i.last()     # right away, even on Sunday
     e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
     return e.id
 
@@ -237,13 +237,13 @@ async def test_goal_form_offers_existing_groups_as_a_list(bot):
 async def test_full_week_flow(bot):
     eid = await enroll_via_ui(bot)
     personal = bot.channels[PERSONAL]
-    assert not personal.messages  # tracker waits for Monday 00:00 local
-
-    bot.clock.set(MON_0001)
-    await bot.worker.tick()
-    tracker = next(iter(personal.messages.values()))
+    tracker = next(iter(personal.messages.values()))  # posted right away, on Sunday, so others see the goals
     assert tracker.embed.title == "⚓ MOMENTUM FLEET · W01" and tracker.pinned
     assert f"mf:trk:upd:{eid}" in ids(tracker.view)
+    i = await press(bot, f"mf:trk:upd:{eid}", ephemeral=False)
+    assert "hasn't started" in i.last()                # check-ins still open Monday
+
+    bot.clock.set(MON_0001)
     await bot.worker.tick()
     assert len(personal.messages) == 1  # exactly one tracker per member/week
 
