@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from ..bot import MomentumBot
 
 
-def setup_panel_embed(week: WeekId, theme, joined: list[int] | None = None) -> discord.Embed:
+def setup_panel_embed(week: WeekId, theme, joined: list[tuple[int, int | None]] | None = None) -> discord.Embed:
     from .join_roll import lines as whos_in
     text = "\n".join([
         f"{theme.square} **{theme.name.upper()} WEEK**",

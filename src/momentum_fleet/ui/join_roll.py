@@ -2,6 +2,7 @@
 
 Wherever members see the "Set Up My Week" card, they also see who already joined that week, by name. The card is
 edited each time someone joins (no extra posts, no thread). Mentions inside an embed never ping anyone.
+Each name is followed by a link to that member's goals channel, so one tap opens their goals card.
 "Just for me" weeks are not listed.
 """
 
@@ -22,23 +23,34 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-MAX_NAMES = 80                      # an embed holds 4096 characters; the card text needs about 400
+MAX_NAMES = 60                      # an embed holds 4096 characters; card text ~400, each name + link ~55
 _lock = asyncio.Lock()              # two people joining at once: edit the card one after the other
 
 
-def lines(week: WeekId, user_ids: list[int]) -> list[str]:
-    n = len(user_ids)
+Joined = list[tuple[int, int | None]]   # (user ID, goals channel ID or None), in the order they joined
+
+
+def _entry(user_id: int, channel_id: int | None) -> str:
+    return f"<@{user_id}> 👉 <#{channel_id}>" if channel_id else f"<@{user_id}>"
+
+
+def lines(week: WeekId, people: Joined) -> list[str]:
+    n = len(people)
     if n == 0:
         return [f"🔥 **WHO'S IN · {week.short}:** nobody yet. Be the first! ⚓"]
-    names = " · ".join(f"<@{u}>" for u in user_ids[:MAX_NAMES])
+    names = " · ".join(_entry(u, ch) for u, ch in people[:MAX_NAMES])
     more = f" · ➕ {n - MAX_NAMES} more" if n > MAX_NAMES else ""
     return [f"🔥 **WHO'S IN · {week.short}: {n}** 💪", f"⚓ {names}{more}"]
 
 
-async def joined(bot: MomentumBot, week: WeekId) -> list[int]:
-    es = await bot.repos.enrollments.for_week(bot.cfg.guild.guild_id, week,
-                                              (EnrollmentStatus.ENROLLED, EnrollmentStatus.LOST))
-    return [e.user_id for e in sorted(es, key=lambda e: e.confirmed_at)]
+async def joined(bot: MomentumBot, week: WeekId) -> Joined:
+    gid = bot.cfg.guild.guild_id
+    es = await bot.repos.enrollments.for_week(gid, week, (EnrollmentStatus.ENROLLED, EnrollmentStatus.LOST))
+    out: Joined = []
+    for e in sorted(es, key=lambda e: e.confirmed_at):
+        member = await bot.repos.members.get(gid, e.user_id)
+        out.append((e.user_id, member.personal_channel_id if member else None))
+    return out
 
 
 async def refresh(bot: MomentumBot, week: WeekId) -> None:
