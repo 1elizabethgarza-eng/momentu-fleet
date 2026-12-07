@@ -13,7 +13,7 @@ CHANNEL_KEYS = (
     "weekly_leaderboard", "mindset_reset", "my_goals_category", "introductions",
 )
 # Features that stay off until their channel is configured.
-OPTIONAL_CHANNEL_KEYS = ("podcast", "inactive_category", "quick_goals")
+OPTIONAL_CHANNEL_KEYS = ("podcast", "inactive_category", "quick_goals", "pause_category")
 ALL_CHANNEL_KEYS = CHANNEL_KEYS + OPTIONAL_CHANNEL_KEYS
 
 SETTING_COLUMNS = (

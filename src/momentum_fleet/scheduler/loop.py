@@ -45,6 +45,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 TICK_SECONDS = 60
+PAUSE_SWEEP_EVERY = timedelta(minutes=10)   # On Pause category: how often pauses starting or ending are checked
 EDIT_DEBOUNCE = timedelta(seconds=30)
 BOARD_DAYS_KEPT_LIVE = 2      # besides today's, the 2 previous boards keep updating (late reports)
 LEADERBOARD_WEEKS_LIVE = 2
@@ -56,6 +57,7 @@ class Worker:
         self.bot = bot
         self._inflight: set[str] = set()
         self._last_backup: date | None = None
+        self._last_pause_sweep: datetime | None = None
         self._seen: dict[tuple[str, str], tuple[tuple, datetime]] = {}  # (kind, scope) -> (data signature, when)
         self.loop = tasks.loop(seconds=TICK_SECONDS)(self.tick)
         self.loop.error(self._on_error)
@@ -96,6 +98,11 @@ class Worker:
             await self.sync_boards(s.board_timezone)
             await self.sync_leaderboards(s.board_timezone)
         await self.maybe_backup()
+        last = self._last_pause_sweep
+        if last is None or not last <= now < last + PAUSE_SWEEP_EVERY:
+            self._last_pause_sweep = now
+            from ..ui.inactive import pause_sweep
+            await pause_sweep(bot)     # goals channels of members on a pause/vacation move to On Pause, and back
 
     async def queue_scheduled(self) -> None:
         now = self.bot.clock.now()

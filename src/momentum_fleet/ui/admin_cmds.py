@@ -61,7 +61,7 @@ def register(bot: MomentumBot) -> None:
     async def configure(interaction: discord.Interaction, role: app_commands.Choice[str],
                         channel: discord.TextChannel | discord.CategoryChannel, reason: str = "") -> None:
         now = bot.clock.now()
-        expect_category = role.value in ("my_goals_category", "inactive_category")
+        expect_category = role.value in ("my_goals_category", "inactive_category", "pause_category")
         if expect_category != isinstance(channel, discord.CategoryChannel):
             kind = "a category" if expect_category else "a text channel"
             await interaction.response.send_message(f"{role.value} must be {kind}.", ephemeral=True)
