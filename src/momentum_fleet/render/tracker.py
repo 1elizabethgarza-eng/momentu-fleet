@@ -40,7 +40,7 @@ def weekday_header(style: str = HEADER_EMOJI) -> str:
 
 
 def legend(theme: Theme) -> str:
-    return f"{theme.square} Done/progress · ❌ Missed · ⏩ Skip · ⬜ Pending · ➖ Rest/N/A · ❔ Unreported"
+    return f"{theme.square} Done/progress · ❌ Missed · ⏩ Skip · ⬛ Pending · ➖ Rest/N/A · ❔ Unreported"
 
 
 @dataclass(frozen=True)

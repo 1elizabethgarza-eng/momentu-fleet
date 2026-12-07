@@ -52,12 +52,12 @@ def test_mockup_tracker_rows_and_totals():
     lines = r.description.split("\n")
     assert r.title == "⚓ MOMENTUM FLEET · W50" and r.color == THEME.accent_int
     assert lines[0] == "🟧 **COURAGE WEEK**"
-    assert "🟧⏩🟧⬜⬜⬜⬜  2/4 · 🏋 Gym" in lines
-    assert "🟧❌🟧⬜⬜➖➖  2/5 · 📚 Reading" in lines
-    assert "🟧⏩🟧⬜⬜⬜⬜  200/300 · 📖 Book pages" in lines
+    assert "🟧⏩🟧⬛⬛⬛⬛  2/4 · 🏋 Gym" in lines
+    assert "🟧❌🟧⬛⬛➖➖  2/5 · 📚 Reading" in lines
+    assert "🟧⏩🟧⬛⬛⬛⬛  200/300 · 📖 Book pages" in lines
     assert "**Morning Routine**" in lines and "**Night Routine**" in lines
     # (2/4 + 2/5 + 3/5 + 3/5 + 200/300) / 5 = 55.33% -> 55% (not the mockup's illustrative 56%)
-    assert "**Weekly Progress**  🟧🟧🟧⬜⬜  55%" in lines
+    assert "**Weekly Progress**  🟧🟧🟧⬛⬛  55%" in lines
     assert "**Goals Completed**  0/5" in lines
     assert r.description.endswith(REFLECTION_FOOTER)
 
@@ -66,7 +66,7 @@ def test_unreported_after_deadline_and_never_future():
     goals = [habit("g", "Gym", WEEKDAYS)]
     fri_evening = datetime(2026, 12, 12, 3, 0, tzinfo=UTC)  # Fri 21:00: Mon-Wed past deadline, Thu due Fri noon
     r = tracker.render(ctx(goals, [Entry("g", D[0], EntryStatus.DONE, Decimal(1))], now=fri_evening))
-    assert "🟧❔❔❔⬜➖➖  1/5 · Gym" in r.description
+    assert "🟧❔❔❔⬛➖➖  1/5 · Gym" in r.description
 
 
 def test_weekday_header_never_forms_flags():

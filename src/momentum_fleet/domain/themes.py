@@ -9,7 +9,7 @@ from pathlib import Path
 from .calendar import WeekId
 
 PROGRESS_BAR_CELLS = 5
-EMPTY_SQUARE = "⬜"
+EMPTY_SQUARE = "⬛"   # dark grey, close to Discord's dark message box (owner request 2026-12-07)
 
 
 @dataclass(frozen=True)

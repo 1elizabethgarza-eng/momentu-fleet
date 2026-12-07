@@ -108,8 +108,8 @@ def test_courage_line_is_approved_copy():
 def test_progress_bar():
     lib = load_library(ROOT / "themes.toml")
     t = lib.by_name("Courage")
-    assert progress_bar(55.3, t) == "🟧🟧🟧⬜⬜"
-    assert progress_bar(0, t) == "⬜⬜⬜⬜⬜"
-    assert progress_bar(0.5, t) == "🟧⬜⬜⬜⬜"
-    assert progress_bar(99.9, t) == "🟧🟧🟧🟧⬜"
+    assert progress_bar(55.3, t) == "🟧🟧🟧⬛⬛"
+    assert progress_bar(0, t) == "⬛⬛⬛⬛⬛"
+    assert progress_bar(0.5, t) == "🟧⬛⬛⬛⬛"
+    assert progress_bar(99.9, t) == "🟧🟧🟧🟧⬛"
     assert progress_bar(100, t) == "🟧🟧🟧🟧🟧"
