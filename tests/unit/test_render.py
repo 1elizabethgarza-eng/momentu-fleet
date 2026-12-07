@@ -12,7 +12,7 @@ from momentum_fleet.render import layout, tracker
 from momentum_fleet.render.details import render_details
 from momentum_fleet.render.receipt import ProofLink, render_receipt
 from momentum_fleet.render.setup_summary import render_setup
-from momentum_fleet.texts.approved import REFLECTION_FOOTER
+from momentum_fleet.texts.messages import REFLECTION_LINE
 
 ROOT = Path(__file__).resolve().parents[2]
 W = WeekId(2026, 50)  # Mon 2026-12-07
@@ -50,16 +50,17 @@ def test_mockup_tracker_rows_and_totals():
     goals, entries = mockup()
     r = tracker.render(ctx(goals, entries))
     lines = r.description.split("\n")
-    assert r.title == "⚓ MOMENTUM FLEET · W50" and r.color == THEME.accent_int
-    assert lines[0] == "🟧 **COURAGE WEEK**"
+    assert r.title == "⚓ Week 50 · Wednesday" and r.color == THEME.accent_int   # member's today
+    assert "COURAGE" not in r.description and "Pending" not in r.description      # no theme line, no legend
     assert "🟧⏩🟧⬛⬛⬛⬛  2/4 · 🏋 Gym" in lines
     assert "🟧❌🟧⬛⬛➖➖  2/5 · 📚 Reading" in lines
     assert "🟧⏩🟧⬛⬛⬛⬛  200/300 · 📖 Book pages" in lines
     assert "**Morning Routine**" in lines and "**Night Routine**" in lines
     # (2/4 + 2/5 + 3/5 + 3/5 + 200/300) / 5 = 55.33% -> 55% (not the mockup's illustrative 56%)
-    assert "**Weekly Progress**  🟧🟧🟧⬛⬛  55%" in lines
-    assert "**Goals Completed**  0/5" in lines
-    assert r.description.endswith(REFLECTION_FOOTER)
+    assert "**My progress**  🟧🟧🟧⬛⬛  55% · 0/5" in lines
+    assert r.description.endswith("\n\n" + REFLECTION_LINE)
+    after = tracker.render(ctx(goals, entries, now=datetime(2026, 12, 15, 3, 0, tzinfo=UTC)))
+    assert after.title == "⚓ Week 50"                                            # week over: no day
 
 
 def test_unreported_after_deadline_and_never_future():
@@ -98,7 +99,7 @@ def test_goal_profiles_fit_discord_limits(n):
         r = tracker.render(c, page=p)
         assert layout.discord_len(r.description) <= layout.EMBED_DESCRIPTION_MAX
         assert layout.discord_len(r.description) + layout.discord_len(r.title) <= layout.EMBED_TOTAL_MAX
-        assert r.description.endswith(REFLECTION_FOOTER)
+        assert r.description.endswith(REFLECTION_LINE)
     for page in render_details(goals, entries, W):
         assert layout.discord_len(page) <= layout.EMBED_DESCRIPTION_MAX
     text, pages = render_setup(week=W, theme=THEME, tz=CHI, goals=goals, groups=[], active_days=WEEKDAYS)
@@ -111,14 +112,18 @@ def test_receipt_states_date_timing_and_links():
                           goals=goals, all_entries=entries,
                           proofs=[ProofLink("gym", "https://discord.com/channels/1/2/3"),
                                   ProofLink("pages", "https://discord.com/channels/1/2/3")])
-    assert "Wed, Dec 9" in text and "🕒 Late report" in text
+    first, second = text.split("\n")[:2]
+    assert first == "⏰ <@1> checked in · 5/5 goals · Late" and second == "🟧 Wed, Dec 9 · W50"
     assert "📖 Book pages: ✅ +100 pages · 200/300" in text
     assert text.count("[Photo post]") == 1  # one link per post, not per goal
-    assert REFLECTION_FOOTER in text  # approved footer verbatim, followed by the small reactions hint
+    assert REFLECTION_LINE in text and "Daily Reflection" not in text  # one line, then the reactions hint
     assert text.endswith("🎉 Celebrate · 💪 Keep Going · ❤️ I Relate · 💬 reply to talk")
     rest = render_receipt(member_mention="<@1>", week=W, day=D[5], required=False, on_time=True, theme=THEME,
                           goals=goals, all_entries=[], proofs=[])
-    assert "Voluntary" in rest
+    assert rest.startswith("🌿 <@1> checked in · 0/0 goals · Rest day")
+    on_time = render_receipt(member_mention="<@1>", week=W, day=D[2], required=True, on_time=True, theme=THEME,
+                             goals=goals, all_entries=entries, proofs=[])
+    assert on_time.startswith("✅ <@1> checked in · 5/5 goals · On time")
 
 
 def test_details_show_full_title_and_daily_amounts():
@@ -170,5 +175,5 @@ def test_tracker_shows_badge_line_before_legend():
     c = dataclasses.replace(ctx(goals, entries), badges="🔥 3-week check-in streak")
     lines = tracker.render(c).description.split("\n")
     i = lines.index("🔥 3-week check-in streak")
-    assert lines[i - 1].startswith("**Goals Completed**") and lines[i + 1] == tracker.legend(THEME)
+    assert lines[i - 1].startswith("**My progress**") and lines[i + 1] == ""
     assert "🔥" not in tracker.render(ctx(goals, entries)).description

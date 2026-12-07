@@ -138,14 +138,18 @@ class Publisher:
             return False
 
     async def refresh_team_lines(self, guild_id: int, week) -> int:
-        """Hourly: edit (silently) the cards whose 🤝 Your crew / ⚓ Fleet lines changed since they were drawn.
+        """Hourly: edit (silently) the cards whose title day or Your crew / Fleet lines changed since they were drawn
+        (just-for-me cards too, for the day in the title).
         Returns how many cards were edited."""
         from . import notify
         edited = 0
         renders = self.bot.repos.renders
-        for e in await self.bot.repos.enrollments.for_week(guild_id, week, (EnrollmentStatus.ENROLLED,)):
+        for e in await self.bot.repos.enrollments.for_week(guild_id, week, (EnrollmentStatus.ENROLLED,),
+                                                             include_personal=True):
             wd = await self.bot.tracker_svc.week_data(e.id, self.bot.clock.now())
-            h = notify.content_hash(wd.team_lines)
+            now = self.bot.clock.now()
+            title = tracker_render.card_title(self.bot.tracker_svc.tracker_context(wd, now))
+            h = notify.content_hash([title, *wd.team_lines])
             seen = await renders.get(guild_id, "team_lines", str(e.id))
             if seen is not None and seen[0] == h:
                 continue

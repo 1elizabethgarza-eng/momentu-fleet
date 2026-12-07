@@ -241,7 +241,7 @@ async def test_full_week_flow(bot):
     eid = await enroll_via_ui(bot)
     personal = bot.channels[PERSONAL]
     tracker = next(iter(personal.messages.values()))  # posted right away, on Sunday, so others see the goals
-    assert tracker.embed.title == "⚓ MOMENTUM FLEET · W01" and tracker.pinned
+    assert tracker.embed.title == "⚓ Week 1" and tracker.pinned       # Sunday: the week hasn't started
     assert f"mf:trk:upd:{eid}" in ids(tracker.view)
     i = await press(bot, f"mf:trk:upd:{eid}", ephemeral=False)
     assert "hasn't started" in i.last()                # check-ins still open Monday
@@ -283,8 +283,9 @@ async def test_full_week_flow(bot):
 
     i = await press(bot, f"mf:ci:pub:{eid}:{d}")
     assert "Check-in published" in i.last() and "on time" in i.last()
-    receipt = [m for m in personal.messages.values() if m.content and "Check-in · Mon, Jan 4" in m.content][0]
-    assert "✅ On time" in receipt.content and "[Photo post]" in receipt.content
+    receipt = [m for m in personal.messages.values() if m.content and "Mon, Jan 4 · W01" in m.content][0]
+    assert receipt.content.startswith(f"✅ <@{USER}> checked in · ") and "· On time\n" in receipt.content
+    assert "[Photo post]" in receipt.content
     # the tracker moved to the bottom: a new pinned post below the summary; the old one is deleted
     assert tracker.id not in personal.messages
     bottom = list(personal.messages.values())[-1]
@@ -297,7 +298,7 @@ async def test_full_week_flow(bot):
     await press(bot, f"mf:ci:amtm:{eid}:{d}", modal=True, fields={keys["Book pages"]: "60"})
     i = await press(bot, f"mf:ci:pub:{eid}:{d}")
     assert "Correction saved" in i.last()
-    receipts = [m for m in personal.messages.values() if m.content and "Check-in ·" in m.content]
+    receipts = [m for m in personal.messages.values() if m.content and "checked in ·" in m.content]
     assert len(receipts) == 1 and "corrected" in receipts[0].content and "+60 pages" in receipts[0].content
     assert list(personal.messages.values())[-1] is bottom and bottom.edits    # corrections edit it in place
 

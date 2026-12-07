@@ -58,12 +58,14 @@ class TrackerService:
                         await self.r.members.numbers_only(e.guild_id, e.user_id),
                         await self.team_lines(e, theme) if with_badges else ())
 
-    async def team_progress(self, guild_id: int, week: WeekId) -> dict[int, Fraction]:
-        """Weekly progress of everyone still in that week's challenge (submitted check-ins only)."""
-        out: dict[int, Fraction] = {}
+    async def team_progress(self, guild_id: int, week: WeekId) -> dict[int, tuple[Fraction, bool]]:
+        """Everyone still in that week's challenge: (weekly progress, finished all their goals), submitted
+        check-ins only."""
+        out: dict[int, tuple[Fraction, bool]] = {}
         for x in await self.r.enrollments.for_week(guild_id, week, (EnrollmentStatus.ENROLLED,)):
             goals, entries = await self.r.enrollments.goals(x.id), await self.r.checkins.entries(x.id)
-            out[x.user_id] = score_week(goals, entries, week).progress or Fraction(0)
+            s = score_week(goals, entries, week)
+            out[x.user_id] = (s.progress or Fraction(0), s.total > 0 and s.completed == s.total)
         return out
 
     async def team_lines(self, e: Enrollment, theme: Theme) -> tuple[str, ...]:
@@ -74,16 +76,19 @@ class TrackerService:
         progress = await self.team_progress(e.guild_id, e.week)
         if not progress:
             return ()
+        def line(label: str, people: list[int]) -> str:
+            # "1/4" = people who finished all their goals, out of the group: each person counts once, however
+            # many goals they set (owner 2026-12-07).
+            avg = sum((progress[u][0] for u in people), Fraction(0)) / len(people)
+            done = sum(1 for u in people if progress[u][1])
+            return f"**{label}**  {progress_bar(float(avg), theme)}  {format_percent(avg, 0)} · {done}/{len(people)}"
+
         lines = []
         crew = await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)
         in_crew = [u for u in [e.user_id, *crew] if u in progress]
         if crew and in_crew:
-            avg = sum((progress[u] for u in in_crew), Fraction(0)) / len(in_crew)
-            names = " · ".join(f"<@{u}>" for u in crew)
-            lines.append(f"🤝 **Your crew**  {progress_bar(float(avg), theme)}  {format_percent(avg, 0)} · {names}")
-        avg = sum(progress.values(), Fraction(0)) / len(progress)
-        lines.append(f"⚓ **Fleet**  {progress_bar(float(avg), theme)}  {format_percent(avg, 0)} · "
-                     f"{len(progress)} member{'s' if len(progress) != 1 else ''}")
+            lines.append(line("Your crew", in_crew))
+        lines.append(line("Fleet", list(progress)))
         return tuple(lines)
 
     async def past_weeks(self, e: Enrollment, limit: int = 8) -> list[badges.PastWeek]:

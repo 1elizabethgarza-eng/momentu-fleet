@@ -93,6 +93,9 @@ PERSONAL_REVIEW = "🌱 Just for me: Strict mode and buddies are part of the cha
 PERSONAL_DONE = ("🌱 **Your just-for-me week is set!** Your tracker is ready in {where}.\n"
                  "⚓ The next challenge sign-up opens **{opens}** (your local time). See you there!")
 PERSONAL_TRACKER_TAG = "🌱 Just for me"
+# One line under the goals card and the daily check-in summary (owner 2026-12-07; replaces the spec's
+# "Daily Reflection (Optional)" block, which took too much room).
+REFLECTION_LINE = "👇 Share how today went in the chat"
 
 # ------------------------------------------------------------------ catching up on missed days (owner request 2026-12-06)
 CATCH_UP_HINT = "📅 Still open to catch up: **{days}**. Late check-ins count toward your goals; tap **Change date**."

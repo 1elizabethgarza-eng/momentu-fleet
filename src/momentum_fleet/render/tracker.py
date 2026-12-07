@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from ..domain.calendar import WEEKDAY_LETTERS, WeekId, checkin_deadline, local_date
@@ -12,8 +12,7 @@ from ..domain.checkin import CellState, Entry, cell_state, goal_actual
 from ..domain.goals import GoalDef, format_amount
 from ..domain.scoring import format_percent, score_week
 from ..domain.themes import EMPTY_SQUARE, Theme, progress_bar
-from ..texts.approved import REFLECTION_FOOTER
-from ..texts.messages import PERSONAL_TRACKER_TAG
+from ..texts.messages import PERSONAL_TRACKER_TAG, REFLECTION_LINE
 from .layout import pages
 
 TRACKER_PAGE_SIZE = 20
@@ -109,29 +108,35 @@ def goal_lines(goals: Sequence[GoalDef], ctx: TrackerContext) -> list[str]:
     return lines
 
 
+def card_title(ctx: TrackerContext) -> str:
+    """⚓ Week 50 · Monday: the member's own today while the card's week is on, just the week otherwise."""
+    today = ctx.now.astimezone(ctx.tz).date()
+    day = f" · {today:%A}" if ctx.week.monday <= today <= ctx.week.monday + timedelta(days=6) else ""
+    return f"⚓ Week {ctx.week.iso_week}{day}" + (f" · {PERSONAL_TRACKER_TAG}" if ctx.personal else "")
+
+
 def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZE) -> TrackerRender:
     goal_pages = pages(list(ctx.goals), page_size)
     page = max(0, min(page, len(goal_pages) - 1))
     score = score_week(list(ctx.goals), ctx.entries, ctx.week)
     progress = float(score.progress) if score.progress is not None else 0.0
-    lines = [f"{ctx.theme.square} **{ctx.theme.name.upper()} WEEK**"]
-    if not ctx.numbers_only:
-        lines.append(weekday_header(ctx.header_style))
+    # Owner 2026-12-07: no theme-name line (the week's colour is in the bars and the side stripe; the theme is
+    # presented in the group's weekly post), no legend, one line each for me / crew / fleet.
+    lines = [] if ctx.numbers_only else [weekday_header(ctx.header_style)]
     lines += goal_lines(goal_pages[page], ctx)
     if len(goal_pages) > 1:
         lines.append(f"*Goals page {page + 1}/{len(goal_pages)}*")
     lines += [
         "",
-        f"**Weekly Progress**  {progress_bar(progress, ctx.theme)}  {format_percent(score.progress, 0)}",
-        f"**Goals Completed**  {score.completed}/{score.total}",
+        f"**My progress**  {progress_bar(progress, ctx.theme)}  {format_percent(score.progress, 0)} · "
+        f"{score.completed}/{score.total}",
         *ctx.team_lines,
         *([ctx.badges] if ctx.badges else []),
-        *([] if ctx.numbers_only else [legend(ctx.theme)]),
         "",
-        REFLECTION_FOOTER,
+        REFLECTION_LINE,
     ]
     return TrackerRender(
-        title=f"⚓ MOMENTUM FLEET · {ctx.week.short}" + (f" · {PERSONAL_TRACKER_TAG}" if ctx.personal else ""),
+        title=card_title(ctx),
         description="\n".join(lines),
         color=ctx.theme.accent_int,
         page=page,

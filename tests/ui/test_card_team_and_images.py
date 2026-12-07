@@ -40,7 +40,7 @@ async def test_numbers_only_button_switches_the_card_and_is_saved(bot):
     kind, kw = i.response.calls[0]
     text = kw["embed"].description
     assert kind == "edit" and "Pending" not in text and "M  T  W" not in text
-    assert "\n0/5 · Gym 41" in text and "Weekly Progress" in text           # no daily squares before the count
+    assert "0/5 · Gym 41" in text.split("\n") and "My progress" in text     # no daily squares before the count
     assert await bot.repos.members.numbers_only(GUILD, A)
     labels = [getattr(x, "label", None) for x in kw["view"].children]
     assert "Show squares" in labels
@@ -61,7 +61,7 @@ def test_card_view_button_label_follows_the_style():
 async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot):
     await tick_at(bot, chi(2027, 1, 4, 12))
     _, msg = await card(bot, A)
-    assert "⚓ **Fleet**" in msg.embed.description and "4 members" in msg.embed.description
+    assert "**Fleet**  ⬛⬛⬛⬛⬛  0% · 0/4" in msg.embed.description.split("\n")   # nobody finished yet, of 4
     assert "Your crew" not in msg.embed.description
     await tick_at(bot, chi(2027, 1, 4, 13))               # Monday 1 PM pairing
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
@@ -70,7 +70,7 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     assert len(msg.edits) == edits
     await tick_at(bot, chi(2027, 1, 4, 14, 1))
     _, msg = await card(bot, A)
-    assert "🤝 **Your crew**" in msg.embed.description and f"<@{buddy}>" in msg.embed.description
+    assert buddy and "**Your crew**  ⬛⬛⬛⬛⬛  0% · 0/2" in msg.embed.description.split("\n")   # me + buddy
     edits = len(msg.edits)
     await tick_at(bot, chi(2027, 1, 4, 15, 2))            # nothing changed: no edit
     assert len(msg.edits) == edits
