@@ -86,3 +86,7 @@ in chat or in git.
 4. Channel name (default **momentum-podcast**).
 5. Voice note length (default 60 s) and how many per episode (default up to 6).
 6. Keep a written version of the recap as show notes? (default yes)
+7. **Later idea (owner, 2026-12-06):** move the podcast side (Thursday call, voice answers, the episode) to the
+   **voice lounge** channel, so weekly-leaderboard stays clean with just the week's results, and the lounge becomes
+   the place to talk by voice. Note: a voice channel's text chat can't hold threads, so answers would be posted
+   straight in the lounge chat instead of a "Drop your voice note here" thread (a small code change).
