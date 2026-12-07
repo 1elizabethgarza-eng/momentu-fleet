@@ -196,12 +196,16 @@ async def refresh_cards(bot: MomentumBot, intro: Intro, display: str) -> None:
     member = await bot.repos.members.get(intro.guild_id, intro.user_id)
     own = member.personal_channel_id if member else None
     pinned = (intro.card_channel_id, intro.card_message_id) if intro.card_channel_id == own else (None, None)
-    for ch_id, msg_id in (pinned, (intro.intro_channel_id, intro.intro_message_id)):   # old channel's card: skip
-        if not (ch_id and msg_id):
+    for prefix, (ch_id, msg_id) in (("card", pinned), ("intro", (intro.intro_channel_id, intro.intro_message_id))):
+        if not (ch_id and msg_id):                                    # (the old channel's card is skipped)
             continue
         try:
             await (await _channel(bot, ch_id)).get_partial_message(msg_id).edit(
                 embed=card_embed(intro, card_name(intro, display), own), view=card_view(intro.user_id))
+        except discord.NotFound:                                      # deleted: forget it so post_cards re-posts it
+            log.info("Intro card %s is gone; it will be posted again", msg_id)
+            await bot.repos.intros.set_refs(intro.guild_id, intro.user_id, bot.clock.now(),
+                                            **{f"{prefix}_channel_id": None, f"{prefix}_message_id": None})
         except discord.HTTPException as exc:
             log.info("Intro card %s not updated: %s", msg_id, exc)
 
@@ -319,7 +323,8 @@ async def intro_edit_submit(bot, interaction, args) -> None:
         raise UserFacingError(txt.NO_INTRO_YET)
     intro = await bot.repos.intros.save(gid, uid, bot.clock.now(), **f)
     await refresh_cards(bot, intro, _display(interaction))
-    await post_cards(bot, intro, _display(interaction), welcome=False)   # re-pins it if their channel was replaced
+    # Re-posts a card that was deleted, or re-pins it if their channel was replaced.
+    await post_cards(bot, await bot.repos.intros.get(gid, uid), _display(interaction), welcome=False)
     await reply(interaction, txt.EDIT_SAVED)
 
 

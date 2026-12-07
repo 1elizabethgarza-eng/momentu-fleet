@@ -174,6 +174,22 @@ async def test_replaced_channel_gets_a_fresh_pinned_card_on_edit(bot):
     assert len(msgs(bot, new.id)) == 1                                # only once
 
 
+async def test_deleted_introductions_card_is_posted_again_on_edit(bot):
+    await submit_intro(bot)
+    intros = bot.channels[INTROS]
+    intros.messages.clear()                                           # someone deleted the card in #introductions
+
+    class Gone:
+        async def edit(self, **_kw):
+            raise discord.NotFound(SimpleNamespace(status=404, reason="Not Found"), "Unknown Message")
+
+    intros.get_partial_message = lambda mid: intros.messages.get(mid) or Gone()
+    await press_form(bot, f"mf:in:edm:{NEW}", name="Liz G!!", goal="Balance.")
+    (copy,) = msgs(bot, INTROS)
+    assert "Balance." in copy.embed.description and len(msgs(bot, BOARD)) == 1    # back, no re-welcome
+    assert len(msgs(bot, bot.guild.created[0].id)) == 1                         # pinned card not duplicated
+
+
 async def test_channel_creation_fails_then_retry_keeps_the_intro(bot):
     bot.guild.forbid = True
     i = await submit_intro(bot)
