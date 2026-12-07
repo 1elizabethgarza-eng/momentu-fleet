@@ -5,7 +5,7 @@ PROMPTS = (
     "What's one win from this week, big or small?",
     "What was hard this week, and how did you handle it?",
     "What challenge did you push through?",
-    "What are you excited about for next week?",
+    "What are you most proud of this week?",
     "What's one tip that's helping you stay on track?",
     "Who or what motivated you this week?",
     "What did you learn about yourself this week?",
