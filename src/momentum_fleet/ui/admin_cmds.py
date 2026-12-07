@@ -324,10 +324,14 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         week = episode_week(bot.clock.now())
         await interaction.response.defer(ephemeral=True, thinking=True)
         await post_call(bot, week)
+        from .podcast_ui import send_invites
+        invited = await send_invites(bot, week)
         await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
                                      action="post-voice-call", target=str(week), now=bot.clock.now())
         how = " with the “Drop your voice note here” thread" if bot.cfg.voice_thread else ""
-        await interaction.followup.send(f"Call for voice notes posted{how}.", ephemeral=True)
+        who = ", ".join(f"<@{u}>" for u in invited) or "nobody new"
+        await interaction.followup.send(f"Call for voice notes posted{how}. Invited: {who}.", ephemeral=True,
+                                        allowed_mentions=discord.AllowedMentions.none())
 
     @group.command(name="voice-notes", description="Listen to the podcast voice notes members shared")
     @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: the episode being collected now)")

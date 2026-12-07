@@ -52,3 +52,5 @@ THREAD_ARCHIVE_MINUTES = 10080    # the thread stays open a week (Discord's long
 
 def word_count(text: str) -> int:
     return len((text or "").split())
+
+INVITE_SHARE = 0.5                # half the members are personally invited each Thursday (fair rotation)

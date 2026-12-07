@@ -90,3 +90,12 @@ in chat or in git.
    **voice lounge** channel, so weekly-leaderboard stays clean with just the week's results, and the lounge becomes
    the place to talk by voice. Note: a voice channel's text chat can't hold threads, so answers would be posted
    straight in the lounge chat instead of a "Drop your voice note here" thread (a small code change).
+
+## Change of plan (owner, 2026-12-06): Podcast Lounge, no AI
+- No AI script, AI voice or paid services. The podcast is the members' own voice notes and texts, kept in
+  **#podcast-lounge**, where everyone can react and chat (the channel can be noisy).
+- Thursday 9 AM: an open call with the week's question (no thread, no upload button; `voice_thread = false`).
+- The same day, **half the members** (rounded up; those who joined the week, else everyone with a goals channel)
+  get a personal invite in their goals channel with two questions. Fair rotation: fewest past invites first.
+- `/admin post-voice-call` posts the call and sends that week's invites (once per week).
+- Members need **Send Messages** (and Send Voice Messages, Attach Files, Add Reactions) in #podcast-lounge again.

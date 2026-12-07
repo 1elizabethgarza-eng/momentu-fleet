@@ -94,8 +94,8 @@ async def test_thursday_call_posted_once_with_the_button(bot):
     await tick_at(bot, chi(2027, 1, 7, 9, 1))
     await tick_at(bot, chi(2027, 1, 7, 9, 2))
     calls = posts(bot, PODCAST_CH)
-    assert len(calls) == 1 and "Podcast · W01" in calls[0].content
-    assert ids(calls[0].view) == ["mf:pod:add"]
+    assert len(calls) == 1 and "Podcast Lounge · W01" in calls[0].content
+    assert calls[0].view is None                       # open channel: no upload button
 
 
 async def test_no_call_without_a_podcast_channel(tmp_path):

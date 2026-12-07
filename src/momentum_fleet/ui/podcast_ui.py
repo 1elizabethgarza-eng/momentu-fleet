@@ -178,8 +178,8 @@ def call_prompt(week: WeekId) -> str:
 async def post_call(bot: MomentumBot, week: WeekId) -> int:
     """Post the Thursday call. With voice_thread on, open the "Drop your voice note here" thread under it, with
     step-by-step instructions. The upload button stays as a fallback (e.g. if the thread can't be opened)."""
-    if not bot.cfg.voice_thread:
-        return await notify.post(bot, "podcast", call_text(week), buttons=call_buttons())
+    if not bot.cfg.voice_thread:   # open channel: members answer right in it, everyone can react
+        return await notify.post(bot, "podcast", txt.VOICE_CALL_OPEN.format(week=week.short, prompt=call_prompt(week)))
     gid = bot.cfg.guild.guild_id
     prompt = call_prompt(week)
     channel = await notify.channel_for(bot, "podcast")
@@ -277,3 +277,44 @@ async def on_thread_message_deleted(bot: MomentumBot, message_id: int) -> None:
     note = await bot.repos.voice_notes.by_message(message_id)
     if note is not None and note.status != "used":
         remove_file(await bot.repos.voice_notes.delete(note.id))
+
+
+# ------------------------------------------------------------------ weekly invites (owner request 2026-12-06)
+async def invite_text(bot: MomentumBot, week: WeekId) -> str:
+    s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
+    i = rules.prompt_index(week, len(txt.PROMPTS))
+    return txt.INVITE.format(q1=txt.PROMPTS[i], q2=txt.PROMPTS[(i + 1) % len(txt.PROMPTS)],
+                             channel=s.channel("podcast") if s else 0)
+
+
+async def pick_invitees(bot: MomentumBot, week: WeekId) -> list[int]:
+    """Half of the members who joined this week (else of everyone with a goals channel), rounded up: fewest past
+    invites first, random ties, so everyone gets a turn about every other week."""
+    import math
+    import random
+
+    from ..domain.enrollment import EnrollmentStatus
+    gid = bot.cfg.guild.guild_id
+    bound = {m.user_id for m in await bot.repos.members.list_bound(gid)}
+    joined = {e.user_id for e in await bot.repos.enrollments.for_week(gid, week, (EnrollmentStatus.ENROLLED,))}
+    pool = sorted((joined & bound) or bound)
+    rows = await bot.repos.db.fetchall("SELECT dedupe_key FROM outbox WHERE dedupe_key LIKE ?", (f"podinvite:{gid}:%",))
+    past: dict[int, int] = {}
+    for r in rows:
+        uid = int(r["dedupe_key"].rsplit(":", 1)[1])
+        past[uid] = past.get(uid, 0) + 1
+    if any(r["dedupe_key"].startswith(f"podinvite:{gid}:{week}:") for r in rows):
+        return []                                    # this week's invites already went out
+    random.shuffle(pool)
+    n = math.ceil(len(pool) * rules.INVITE_SHARE)
+    return sorted(pool, key=lambda u: past.get(u, 0))[:n]
+
+
+async def send_invites(bot: MomentumBot, week: WeekId) -> list[int]:
+    """Queue this week's invites (each posted in the member's goals channel, pinging only them)."""
+    gid, now = bot.cfg.guild.guild_id, bot.clock.now()
+    invited = await pick_invitees(bot, week)
+    for uid in invited:
+        await bot.repos.outbox.enqueue(dedupe_key=f"podinvite:{gid}:{week}:{uid}", kind="pod_invite", guild_id=gid,
+                                       payload={"user_id": uid, "week": str(week)}, due=now, now=now)
+    return invited

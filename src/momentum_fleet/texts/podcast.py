@@ -73,3 +73,19 @@ THREAD_NOT_AUDIO = "{member} only voice messages or text are used in the podcast
 THREAD_CLOSED = "{member} this thread is closed: that episode is already being made. Watch for Thursday's new thread!"
 THREAD_FAILED_ADMIN = ("⚠️ I couldn't open the podcast thread ({error}). Give the bot **Create Public Threads** and "
                        "**Send Messages in Threads** in the podcast channel. Members can still use the upload button.")
+
+# ------------------------------------------------------------------ open channel + weekly invites (no AI, 2026-12-06)
+VOICE_CALL_OPEN = (
+    "🎙️ **Podcast Lounge · {week}**\n"
+    "💬 **{prompt}**\n"
+    "🎤 Drop a voice note or ✍️ a short text right here, anytime this week!\n"
+    "🔥 React and cheer each other on 👇"
+)
+INVITE = (
+    "🎙️ **You've been invited to the Podcast Lounge!** ✨\n"
+    "Share how your week is going: drop a 🎤 voice note or ✍️ text in <#{channel}> anytime this week.\n"
+    "💬 Answer one (or both):\n"
+    "1️⃣ {q1}\n"
+    "2️⃣ {q2}\n"
+    "🎧 Your answer stays in the lounge as part of our weekly podcast, for everyone to listen back to."
+)
