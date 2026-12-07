@@ -68,6 +68,21 @@ class MemberRepo:
             await self.db.execute("UPDATE members SET reminder_time = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
                                   (value, ts(now), guild_id, user_id))
 
+    async def warning_times(self, guild_id: int) -> dict[int, str]:
+        """Members who moved their final warning (anyone missing uses the default 6 PM)."""
+        rows = await self.db.fetchall(
+            "SELECT user_id, warning_time FROM members WHERE guild_id = ? AND warning_time IS NOT NULL", (guild_id,))
+        return {r["user_id"]: r["warning_time"] for r in rows}
+
+    async def warning_time(self, guild_id: int, user_id: int) -> str | None:
+        return (await self.warning_times(guild_id)).get(user_id)
+
+    async def set_warning_time(self, guild_id: int, user_id: int, value: str | None, now: datetime) -> None:
+        await self.ensure(guild_id, user_id, now)
+        async with self.db.transaction():
+            await self.db.execute("UPDATE members SET warning_time = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
+                                  (value, ts(now), guild_id, user_id))
+
     async def reminder_where(self, guild_id: int, user_id: int) -> str:
         """Where private notices go: 'dm' (default, falls back to the goals channel) or 'channel'."""
         row = await self.db.fetchone("SELECT reminder_where FROM members WHERE guild_id = ? AND user_id = ?",

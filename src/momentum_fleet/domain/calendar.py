@@ -173,7 +173,17 @@ def reminder_instant(d: date, tz: ZoneInfo, at: time | None = None) -> datetime:
     return local_instant(d, at or REMINDER_TIME, tz)
 
 
-REMINDER_CHOICES = ("18:00", "19:00", "20:00", "21:00", "22:00")   # the member picks one, or "off"
+# Any whole hour from 6 AM to 10 PM (owner request 2026-12-07: "during the day" too). Daily reminder: one of these
+# or "off". Final warning (the day one more miss removes them from the challenge): one of these, never off.
+REMINDER_CHOICES = tuple(f"{h:02d}:00" for h in range(6, 23))
+WARNING_TIME = time(18, 0)                 # default final-warning time
+
+
+def parse_warning(value: str | None) -> time:
+    """A stored final-warning setting as a time (default 6 PM)."""
+    if value in REMINDER_CHOICES:
+        return time(int(value[:2]), 0)
+    return WARNING_TIME
 
 
 def parse_reminder(value: str | None) -> time | None:

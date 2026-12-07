@@ -114,7 +114,7 @@ async def test_three_consecutive_misses_escalate_to_lost(repos, setup_svc):
     out = await a.evaluate_strikes(chi(2027, 1, 5, 0))
     assert len(out) == 1 and "stage 1" in out[0]
     s1 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{MON}:1")
-    assert s1.kind == "dm" and approved.STRIKE_1_PRIVATE in s1.payload["content"]
+    assert s1.kind == "dm" and s1.payload["channel"] and "no check-in for **Mon, Jan 4** yet" in s1.payload["content"]
     assert await a.evaluate_strikes(chi(2027, 1, 5, 1)) == []  # never twice
     await a.evaluate_strikes(chi(2027, 1, 6, 0))
     s2 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{TUE}:2")

@@ -119,7 +119,8 @@ async def test_reminder_dm_and_cancel_when_reported(live):
 async def test_live_strikes_dm_then_targeted_public_warning_then_lost(live):
     await enroll_via_ui(live)
     await tick_at(live, chi(2027, 1, 5, 0))
-    assert any("Remember why you started" in t for t in dms(live))
+    notice = [m for m in posts(live, PERSONAL) if m.content and "no check-in for" in m.content]
+    assert len(notice) == 1 and not any("no check-in for" in t for t in dms(live))   # their channel, not a DM
     await tick_at(live, chi(2027, 1, 6, 0))
     warn = [m for m in posts(live, STATUS_CH) if m.content and "at risk" in m.content]
     assert len(warn) == 1 and f"<@{USER}>" in warn[0].content
@@ -138,7 +139,10 @@ async def test_dry_run_posts_nothing_public_and_sends_no_strike_dms(dry):
         await tick_at(dry, chi(2027, 1, day + 1, 0))
     await tick_at(dry, chi(2027, 1, 11, 1))
     assert posts(dry, STATUS_CH) == [] and posts(dry, BOARD_CH) == []
-    assert all("THE CLOCK IS TICKING" in t for t in dms(dry)) and len(dms(dry)) == 3  # reminders only
+    assert all("THE CLOCK IS TICKING" in t for t in dms(dry)) and len(dms(dry)) == 2  # reminders only
+    last = [m for m in posts(dry, PERSONAL) if m.content and "to stay in this week's challenge" in m.content]
+    assert len(last) == 1 and "Wed, Jan 6" in last[0].content           # day 3: the final warning instead
+    assert not any("no check-in for" in (m.content or "") for m in posts(dry, PERSONAL))   # no strike notices
     assert (await dry.repos.enrollments.get(eid)).status.value == "enrolled"
     assert len(await dry.repos.strikes.for_enrollment(eid)) == 3
 

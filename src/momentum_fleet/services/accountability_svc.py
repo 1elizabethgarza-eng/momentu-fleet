@@ -28,6 +28,7 @@ from ..domain.calendar import (
     local_date,
     local_instant,
     parse_reminder,
+    parse_warning,
     registration_closes,
     reminder_instant,
     week_finalize_instant,
@@ -117,21 +118,43 @@ class AccountabilityService:
     # ------------------------------------------------------------------ reminders
 
     async def queue_daily_reminders(self, now: datetime) -> int:
-        """8:00 PM local (or the member's chosen time) on D for an unreported required date D, before D's deadline."""
+        """8:00 PM local (or the member's chosen time) on D for an unreported required date D, before D's deadline.
+
+        On a last-chance day (one more miss removes them) a final warning goes out instead, at the member's
+        warning time (default 6 PM), in their goals channel."""
         n = 0
         live = [e for e in await self.live_enrollments(now) if e.status == EnrollmentStatus.ENROLLED]
         weeks = await self.member_weeks(live)  # no automated reminders after a challenge is lost
         chosen = await self.r.members.reminder_times(self.guild_id)   # personal times (owner request 2026-12-06)
+        warn_at = await self.r.members.warning_times(self.guild_id)   # final-warning times (owner request 2026-12-07)
         for e in live:
             mw = weeks[e.id]
             when = parse_reminder(chosen.get(e.user_id))
-            if when is None:
-                continue   # the member turned the optional daily reminder off
             state = strikes.evaluate(mw.required, mw.reports.keys(), lambda x, tz=mw.tz: checkin_deadline(x, tz), now,
                                      held_days=mw.held)
             for d in mw.required:
-                at, deadline = reminder_instant(d, mw.tz, when), checkin_deadline(d, mw.tz)
-                if d in mw.reports or not at <= now < deadline:
+                deadline = checkin_deadline(d, mw.tz)
+                if d in mw.reports:
+                    continue
+                if self._last_chance(e, state, d):
+                    # One more miss removes them: a final warning at their chosen time, in their goals channel,
+                    # in place of the daily reminder (sent even if the daily reminder is off).
+                    at = reminder_instant(d, mw.tz, parse_warning(warn_at.get(e.user_id)))
+                    if not at <= now < deadline:
+                        continue
+                    n += await self.r.outbox.enqueue(
+                        dedupe_key=f"finalwarn:{self.guild_id}:{e.user_id}:{e.week}:{d}", kind="dm",
+                        guild_id=self.guild_id,
+                        payload={"user_id": e.user_id, "channel": True,
+                                 "content": messages.FINAL_WARNING.format(member=f"<@{e.user_id}>", date=format_date(d)),
+                                 "buttons": [["Check In Now", f"mf:ci:open:{e.id}:{d.isoformat()}"]],
+                                 "unless_reported": [e.id, d.isoformat()]},
+                        due=at, now=now, not_after=deadline)
+                    continue
+                if when is None:
+                    continue   # the member turned the optional daily reminder off
+                at = reminder_instant(d, mw.tz, when)
+                if not at <= now < deadline:
                     continue
                 content = approved.CLOCK_IS_TICKING.format(member=f"<@{e.user_id}>") + "\n" + \
                     messages.REMINDER_DATE_LINE.format(date=format_date(d))
@@ -145,6 +168,15 @@ class AccountabilityService:
                              "unless_reported": [e.id, d.isoformat()]},
                     due=at, now=now, not_after=deadline)
         return n
+
+    @staticmethod
+    def _last_chance(e: Enrollment, state: strikes.StrikeState, d: date) -> bool:
+        """Missing date ``d`` would remove the member from this week's challenge."""
+        if state.held:
+            return False
+        if e.strict:
+            return not state.run
+        return len(state.run) == strikes.LOSS_THRESHOLD - 1 and state.run[-1] < d
 
     async def queue_strict_reminders(self, now: datetime) -> int:
         """Monday 09:00 local: one private reminder to members who chose Strict mode for this week.
@@ -251,11 +283,10 @@ class AccountabilityService:
         mention = f"<@{e.user_id}>"
         recovery = recovery_buttons(e.id)   # Recovery Mode rides on the existing warnings, never a new message
         if action.stage == 1:
-            content = (approved.STRIKE_1_PRIVATE + "\n" + messages.STRIKE_1_DETAILS.format(
-                date=format_date(action.day), deadline=format_deadline(action.day, mw.tz))
-                + "\n\n" + messages.RECOVERY_LINE)
+            # In the member's goals channel, not a DM (owner request 2026-12-07): DM settings differ per person.
+            content = messages.MISSED_NOTICE.format(member=mention, date=format_date(action.day))
             await self.r.outbox.enqueue(dedupe_key=key, kind="dm", guild_id=self.guild_id, now=now, due=now, payload={
-                "user_id": e.user_id, "content": content,
+                "user_id": e.user_id, "content": content, "channel": True,
                 "buttons": [["Report it now", f"mf:ci:open:{e.id}:{action.day.isoformat()}"], *recovery],
                 "unless_reported": [e.id, action.day.isoformat()]})
         elif action.stage == 2:

@@ -61,6 +61,10 @@ REMINDER_PUBLIC_NEXT = (
     "yourself. You can still keep it tonight. 💪"
 )
 STRIKE_1_DETAILS = "Missed check-in: **{date}** (deadline was {deadline}, your local time)."
+# Owner request 2026-12-07: missed-check-in notice in the member's own goals channel, short and neutral.
+MISSED_NOTICE = "📅 {member}, no check-in for **{date}** yet. You can still report it (it counts as late)."
+# The day one more miss removes them from the challenge, at the member's chosen time (/reminders), in their channel.
+FINAL_WARNING = "⚠️ {member}, check in for **{date}** by 11:59 PM tonight to stay in this week's challenge."
 STRIKE_2_NEXT_DEADLINE = "Next required check-in: **{date}**, due by **{deadline}** (their local time)."
 
 ADMIN_CORRECTION_DM = (
@@ -115,9 +119,12 @@ REMINDER_AT = ("⏰ Your daily reminder comes at **{time}** your local time, onl
                "Warnings and the 11:59 PM deadline stay the same for everyone.")
 REMINDER_OFF = ("⏰ Your daily reminder is **off**. Check-ins are still due by 11:59 PM, and missed-check-in "
                 "warnings still come. Turn it back on any time with **/reminders**.")
-REMINDER_WHERE_DM = ("📬 Reminders and check-in notices come by **direct message**. If your DMs are closed, "
-                     "they go to your goals channel instead. Change it with **/reminders**.")
-REMINDER_WHERE_CHANNEL = "📌 Reminders and check-in notices go to **your goals channel** (only you are pinged)."
+REMINDER_WHERE_DM = ("📬 Your daily reminder comes by **direct message**. If your DMs are closed, "
+                     "it goes to your goals channel instead. Change it with **/reminders**.")
+REMINDER_WHERE_CHANNEL = "📌 Your daily reminder goes to **your goals channel** (only you are pinged)."
+WARNING_AT = ("⚠️ Final warning: **{time}**, only on a day when one more missed check-in would remove you from the "
+              "challenge. It replaces the daily reminder that day. Missed check-ins and final warnings always go to "
+              "your goals channel.")
 
 # ---------------------------------------- Momentum Weekly (Tuesday written recap; NOT approved copy)
 RECAP_TITLE = "📰 **MOMENTUM WEEKLY · {week}** · {square} {name} week"
