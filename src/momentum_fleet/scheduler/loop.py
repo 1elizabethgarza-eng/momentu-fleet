@@ -158,6 +158,8 @@ class Worker:
             self._last_backup = today
         except Exception:
             log.exception("Daily backup failed")
+        from ..ui.inactive import sweep
+        await sweep(self.bot)          # goals channels quiet for 30 days move to the Inactive category
 
     # ------------------------------------------------------------------ delivery
 

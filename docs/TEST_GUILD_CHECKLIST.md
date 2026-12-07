@@ -132,3 +132,8 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 ## Who's in on the setup card
 - [ ] The Sunday "Set Up My Week" card ends with "🔥 WHO'S IN · Wxx: nobody yet. Be the first! ⚓".
 - [ ] After a member confirms their goals, the same card (no new post) shows the count and their name; nobody is pinged.
+
+## Inactive goals category
+- [ ] Create a category "📦 Inactive goals" at the bottom; give the bot View, Send, Embed, Read History, Pin, Attach Files and **Manage Channels** there. Run `/admin configure role:inactive_category channel:📦 Inactive goals`.
+- [ ] Once a day, goals channels with no week joined and no check-in for 30 days move there (paused members stay put). Nothing is deleted; the member still sees their channel.
+- [ ] When that member joins a week again, their channel moves back to My Goals.

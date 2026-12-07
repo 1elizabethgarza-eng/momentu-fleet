@@ -22,6 +22,7 @@ REQUIRED: dict[str, frozenset[str]] = {
     "podcast": BASE | {"attach_files"},
 }
 REQUIRED["my_goals_category"] = REQUIRED["personal"] | {"manage_channels"}
+REQUIRED["inactive_category"] = REQUIRED["my_goals_category"]   # goals channels quiet for 30 days move here
 
 
 def missing(channel_key: str, granted: Iterable[str]) -> list[str]:
