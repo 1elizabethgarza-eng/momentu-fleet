@@ -1,15 +1,16 @@
 """Weekly podcast texts (owner request 2026-12-06). NOT approved copy: the owner may revise."""
 
-# One question per week, in this order, then it starts over (owner choice 2026-12-06).
+# One question per week, in this order, then it starts over (owner choice 2026-12-06). All look back on the week,
+# because the episode comes out the following Tuesday.
 PROMPTS = (
     "What's one win from this week, big or small?",
     "What was hard this week, and how did you handle it?",
-    "What challenge did you push through?",
-    "How are you managing this week? What's keeping you going?",
-    "What's one tip that's helping you stay on track?",
+    "Who in the fleet do you want to shout out this week, and why? 🙌",
+    "How did you manage this week? What kept you going?",
+    "What challenge did you push through this week?",
+    "What tip helped you stay on track this week?",
     "Who or what motivated you this week?",
     "What did you learn about yourself this week?",
-    "If you could tell your past self one thing, what would it be?",
 )
 
 VOICE_CALL = (
@@ -60,7 +61,7 @@ THREAD_HOWTO = (
     "1️⃣ 🎤 Hold the mic & talk (⏱️ 60 sec) or ✍️ type (📝 150 words)\n"
     "2️⃣ ✅ = saved for the podcast!\n"
     "3️⃣ 🔁 Post again to replace · 🗑️ Delete to take it back\n"
-    "↩️ Cheering someone on? Use **Reply**.\n"
+    "🎙️ Answers only, please: one per person.\n"
     "-# 🎧 Posting here = OK to use it in this week's podcast."
 )
 THREAD_SAVED_REACTION = "✅"

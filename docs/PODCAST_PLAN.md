@@ -74,7 +74,7 @@ in chat or in git.
   "🎙️ Drop your voice note here" with step-by-step instructions and the weekly question. Members answer with a
   Discord voice message (hold the mic, up to 60 s) or text up to 150 words (the host reads it out). Posting there
   is the consent (the thread says so); the bot reacts ✅ when saved; a new post replaces the earlier one; deleting
-  the message takes it back. Replies to other members are treated as chat. The upload button stays as a fallback.
+  the message takes it back. The thread is for answers only (no Reply tip); a shout-out question brings cheering into the episode. The upload button stays as a fallback.
   Needs the privileged **Message Content** intent (Developer Portal first, then `voice_thread = true`) and the bot
   needs **Create Public Threads** and **Send Messages in Threads** in the channel.
 
