@@ -1,0 +1,23 @@
+[Unit]
+Description=Captain Momentum V2 (Momentum Fleet Discord bot)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=momentum
+Group=momentum
+WorkingDirectory=/opt/momentum-fleet/app
+Environment=PYTHONPATH=/opt/momentum-fleet/app/src
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/etc/momentum-fleet/.env
+ExecStart=/opt/momentum-fleet/venv/bin/python -m momentum_fleet
+Restart=always
+RestartSec=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/momentum-fleet
+
+[Install]
+WantedBy=multi-user.target
