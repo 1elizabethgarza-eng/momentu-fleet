@@ -101,7 +101,7 @@ class TrackerService:
                 return None
             done = sum(1 for u in counted if status[u] == "done")
             pct = 100 * done / len(counted)
-            return f"{progress_bar(pct, theme)}  {done}/{len(counted)} checked in today · **{label}**"
+            return f"{progress_bar(pct, theme)}  {done}/{len(counted)} · **{label} check-ins**"
 
         lines = [x for x in [line("Fleet", list(status))] if x]
         crew = await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)

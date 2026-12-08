@@ -23,7 +23,7 @@ Run on **Android**, **iOS** and **desktop**. Note anything misaligned or confusi
 - [ ] Weekday header (🇲🇹🇼… letters) lines up with the squares. If not, note it; the fallback is plain `M T W T F S S`.
 - [ ] Profiles with **4, 10, 15 and 25 goals** (and 50 for paging): readable, ◀ ▶ pages work, the link stays the same.
 - [ ] Legend and the Daily Reflection text appear under every tracker.
-- [ ] Another member pressing **Update Today's Goals** gets the friendly "not yours" message.
+- [ ] Another member pressing **Check in** gets the friendly "not yours" message.
 
 ## Check-in and proof
 - [ ] The editor defaults to today. After 11:59 PM, Monday's report is marked late and keeps Monday's date.

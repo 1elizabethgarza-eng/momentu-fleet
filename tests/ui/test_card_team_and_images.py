@@ -62,7 +62,7 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     await tick_at(bot, chi(2027, 1, 4, 12))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0/4 checked in today · **Fleet**" in lines
+    assert "⬛⬛⬛⬛⬛  0/4 · **Fleet check-ins**" in lines
     assert lines[-1] == "🤝 Crew is set Monday at 1 PM" and msg.embed.title.startswith("⚓ goals-41 · Week 1")
     await tick_at(bot, chi(2027, 1, 4, 13))               # Monday 1 PM pairing
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
@@ -72,7 +72,7 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     await tick_at(bot, chi(2027, 1, 4, 14, 1))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0/2 checked in today · **Crew**" in lines                      # me + buddy
+    assert "⬛⬛⬛⬛⬛  0/2 · **Crew check-ins**" in lines                      # me + buddy
     assert lines[-1] == " · ".join(f"⏰ <#{500 + u}>" for u in sorted([A, buddy]))   # their goals channels
     edits = len(msg.edits)
     await tick_at(bot, chi(2027, 1, 4, 15, 2))            # nothing changed: no edit

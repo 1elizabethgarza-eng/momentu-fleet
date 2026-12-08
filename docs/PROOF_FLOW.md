@@ -5,7 +5,7 @@ own channel, where others can see and comment on them. The bot stores only messa
 It never downloads, re-uploads or analyzes images.
 
 ## How mapping works (all options)
-1. In **Update Today's Goals**, the member marks goals. Every goal marked Done with progress above zero needs a photo.
+1. In **Check in**, the member marks goals. Every goal marked Done with progress above zero needs a photo.
 2. Photos are offered to the open check-in, then auto-mapped **in goal order** to the goals that still need one.
 3. **Adjust**: pick a goal, then pick which photo shows it (the two swap if needed).
 4. Checks: the photo is the member's own, posted in their own channel, in this server, and is an image. Each

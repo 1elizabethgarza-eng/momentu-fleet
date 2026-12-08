@@ -28,7 +28,7 @@ class NoChannelError(RuntimeError):
 
 def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = False) -> discord.ui.View:
     v = c.view(timeout=None)
-    c.button(v, "Update Today's Goals", c.cid("trk", "upd", eid), style=discord.ButtonStyle.primary, emoji="✏️", row=0)
+    c.button(v, "Check in", c.cid("trk", "upd", eid), style=discord.ButtonStyle.primary, emoji="✅", row=0)
     # Card style switch (owner request 2026-12-07): a button, not a command, so everyone finds it.
     c.button(v, "Show squares" if numbers_only else "Numbers only", c.cid("trk", "style", eid), row=0,
              emoji="🟧" if numbers_only else "🔢")

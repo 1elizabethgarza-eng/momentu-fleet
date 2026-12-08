@@ -400,7 +400,7 @@ async def offer(bot: MomentumBot, interaction: discord.Interaction, message: dis
         raise UserFacingError("That post has no photos. Attach images to a message in your channel first.")
     ed = await bot.checkin_svc.latest_open_editor(interaction.guild_id, interaction.user.id, bot.clock.now())
     if ed is None or not ed.positive_keys():
-        raise UserFacingError("First open **Update Today's Goals** and mark the goals you did as Done, then use "
+        raise UserFacingError("First tap **Check in** and mark the goals you did as Done, then use "
                               "this on your photo post again.")
     notes = await bot.checkin_svc.offer_photos(ed, photos)
     head = f"**{format_date(ed.day)}** · " + ("all photos mapped ✅" if not ed.missing_proof() else "some goals still "
