@@ -71,7 +71,7 @@ def test_no_privileged_intents():
 async def test_commands_registered_to_guild_only(bot):
     names = {c.name for c in bot.tree.get_commands(guild=bot.guild_obj)}
     assert names == {"setup", "timezone", "help", "admin", "weekly-setup", "checkin", "tracker", "history",
-                     "pause", "resume", "mydata", "buddy", "intro", "reminders", "Use as Proof"}
+                     "pause", "resume", "mydata", "buddy", "intro", "reminders"}   # no "Use as Proof" (2026-12-08)
     assert bot.tree.get_commands() == []  # nothing global
     admin = bot.tree.get_command("admin", guild=bot.guild_obj)
     assert {c.name for c in admin.commands} == {"configure", "setting", "bind-member", "status", "post-setup-panel",

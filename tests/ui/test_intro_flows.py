@@ -107,8 +107,9 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
     assert (await bot.repos.members.get(GUILD, NEW)).personal_channel_id == ch.id
     assert "Your channel" in i.last() and ids(i.followups[-1]["view"]) == ["mf:gs:open"]
 
-    (card,) = msgs(bot, ch.id)
-    assert card.pinned and card.embed.title == "🇺🇸 Meet Liz G!!" and ids(card.view) == [f"mf:in:ed:{NEW}"]
+    card, nudge = msgs(bot, ch.id)
+    assert ids(nudge.view) == ["mf:su:open"] and not nudge.content and not nudge.pinned   # ⚓ Set My Goals
+    assert ids(card.view) == [f"mf:in:ed:{NEW}"] and card.pinned and card.embed.title == "🇺🇸 Meet Liz G!!"
     assert card.embed.description.splitlines() == [
         "📍 **From:** Houston, Texas, 38", "🎯 **Main goal:** Gym and reading.",
         "🙌 **Here for:** 🤝 Accountability, 💬 Making friends", "💬 **More about me:** Mom of two.",
@@ -187,7 +188,7 @@ async def test_deleted_introductions_card_is_posted_again_on_edit(bot):
     await press_form(bot, f"mf:in:edm:{NEW}", name="Liz G!!", goal="Balance.")
     (copy,) = msgs(bot, INTROS)
     assert "Balance." in copy.embed.description and len(msgs(bot, BOARD)) == 1    # back, no re-welcome
-    assert len(msgs(bot, bot.guild.created[0].id)) == 1                         # pinned card not duplicated
+    assert len(msgs(bot, bot.guild.created[0].id)) == 2                  # card + Set My Goals, not duplicated
 
 
 async def test_channel_creation_fails_then_retry_keeps_the_intro(bot):
@@ -225,3 +226,14 @@ async def test_data_deletion_removes_intro_and_cards(bot):
     assert await bot.repos.intros.get(GUILD, NEW) is None
     assert msgs(bot, INTROS) == [] and msgs(bot, ch) == []
     assert len(msgs(bot, BOARD)) == 1                                # the welcome post stays
+
+
+async def test_set_my_goals_button_goes_away_once_goals_are_set(bot):
+    from momentum_fleet.ui.intro_ui import GOALS_NUDGE, delete_goals_nudge
+    await submit_intro(bot)
+    ch = bot.guild.created[0].id
+    assert len(msgs(bot, ch)) == 2 and await bot.repos.messages.get(GUILD, GOALS_NUDGE, str(NEW))
+    await delete_goals_nudge(bot, GUILD, NEW)       # what publish_tracker does when their first card is posted
+    (card,) = msgs(bot, ch)
+    assert card.pinned and await bot.repos.messages.get(GUILD, GOALS_NUDGE, str(NEW)) is None
+    await delete_goals_nudge(bot, GUILD, NEW)       # nothing left: no error

@@ -27,7 +27,7 @@ from ..domain.checkin import (
     validate_entry,
     zero_progress_entries,
 )
-from ..domain.enrollment import EnrollmentStatus, Mode
+from ..domain.enrollment import EnrollmentStatus
 from ..domain.goals import GoalDef
 
 DRAFT_KIND = "checkin"
@@ -110,7 +110,9 @@ class Editor:
 
     @property
     def proof_mode(self) -> bool:
-        return self.enrollment.mode == Mode.PROOF
+        """Owner 2026-12-08: photos are for the fleet to see, never checked by the bot. Proof members just post them
+        in their channel (their card shows 📷); check-ins never ask for, map or wait on a photo."""
+        return False
 
     def others(self) -> list[Entry]:
         """Stored entries for other dates, plus this draft — the context for Skip and target checks."""

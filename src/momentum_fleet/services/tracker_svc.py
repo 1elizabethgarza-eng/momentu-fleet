@@ -150,6 +150,7 @@ class TrackerService:
             e.week, wd.theme, wd.goals, wd.entries, get_zone(e.timezone), now, required,
             frozenset(r.local_date for r in wd.reports), personal=e.personal, badges=wd.badges,
             numbers_only=wd.numbers_only, team_lines=wd.team_lines, owner_name=wd.owner_name,
+            proof=e.mode == enr.Mode.PROOF,
         )
 
     def receipt_text(self, wd: WeekData, day: date, member_mention: str, corrected: bool) -> str:

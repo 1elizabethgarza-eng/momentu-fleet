@@ -17,7 +17,6 @@ from momentum_fleet.domain.calendar import WeekId
 from momentum_fleet.domain.enrollment import Mode
 from momentum_fleet.services.admin_svc import AdminService
 from momentum_fleet.services.member_svc import MemberService
-from momentum_fleet.ui.checkin_ui import offer
 from momentum_fleet.ui.router import dispatch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -241,7 +240,7 @@ async def test_full_week_flow(bot):
     eid = await enroll_via_ui(bot)
     personal = bot.channels[PERSONAL]
     tracker = next(iter(personal.messages.values()))  # posted right away, on Sunday, so others see the goals
-    assert tracker.embed.title == "⚓ ana-goals · Week 1" and tracker.pinned   # channel name; Sunday: no day
+    assert tracker.embed.title == "⚓ ana-goals · Week 1 📷" and tracker.pinned   # name; Sunday: no day; 📷 Proof
     assert tracker.embed.footer.text == "⚓ Momentum Fleet"
     assert f"mf:trk:upd:{eid}" in ids(tracker.view)
     i = await press(bot, f"mf:trk:upd:{eid}", ephemeral=False)
@@ -265,33 +264,18 @@ async def test_full_week_flow(bot):
     i = await press(bot, f"mf:ci:st:{eid}:{d}:done")
     assert i.response.calls[0][0] == "modal"  # numeric goal asks for its amount; Gym already marked
     i = await press(bot, f"mf:ci:amtm:{eid}:{d}", modal=True, fields={keys["Book pages"]: "45"})
-    assert "✅ 45 pages" in i.last() and "📷 needed" in i.last()
-
-    i = await press(bot, f"mf:ci:pub:{eid}:{d}")
-    assert "Photo needed for: Gym, Book pages" in i.last()
-
-    photo_post = FakeMessage(personal, attachments=[
-        SimpleNamespace(id=7001, filename="gym.jpg", content_type="image/jpeg"),
-        SimpleNamespace(id=7002, filename="book.png", content_type="image/png"),
-    ], author_id=USER)
-    ctx_menu = FakeInteraction()
-    await offer(bot, ctx_menu, photo_post)
-    assert "all photos mapped" in ctx_menu.last()
-
-    stranger_post = FakeMessage(personal, attachments=photo_post.attachments, author_id=OTHER)
-    with pytest.raises(Exception, match="your own photo posts"):
-        await offer(bot, FakeInteraction(), stranger_post)
+    assert "✅ 45 pages" in i.last() and "📷" not in i.last()        # Proof never asks for photos (2026-12-08)
+    assert not {"Proof", "Use My Photo Post"} & {getattr(x, "label", None) for x in i.response.calls[-1][1]["view"].children}
 
     i = await press(bot, f"mf:ci:pub:{eid}:{d}")
     assert "Check-in published" in i.last() and "on time" in i.last()
     receipt = [m for m in personal.messages.values() if m.content and m.content.startswith(f"✅ <@{USER}> · ")][0]
-    first, photo = receipt.content.split("\n")
-    assert first.startswith(f"✅ <@{USER}> · On time · ") and photo.startswith("📷 [Photo post]")
+    assert receipt.content.startswith(f"✅ <@{USER}> · On time · ") and "\n" not in receipt.content
     # the tracker moved to the bottom: a new pinned post below the summary; the old one is deleted
     assert tracker.id not in personal.messages
     bottom = list(personal.messages.values())[-1]
     assert bottom.embed is not None and bottom.pinned and "🟧" in bottom.embed.description
-    assert bottom.id > receipt.id and bottom.id > photo_post.id and bottom.silent      # only the summary buzzes
+    assert bottom.id > receipt.id and bottom.silent      # only the summary buzzes
     assert (await bot.repos.messages.get(GUILD, "tracker", str(eid)))[1] == bottom.id
 
     # correction edits the same receipt instead of posting a new one

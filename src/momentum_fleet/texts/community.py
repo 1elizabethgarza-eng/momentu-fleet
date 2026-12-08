@@ -17,7 +17,7 @@ RULES = (
     "🌱 just-for-me week: your own tracker for the rest of the week, outside the challenge.\n"
     "**2. Check in every required day.** Each day's check-in is due **by 11:59 PM the same day**, your "
     "local time. A zero-progress check-in is valid and welcome.\n"
-    "**3. Proof or Honor.** Proof members attach a photo for each completed goal; Honor members don't.\n"
+    "**3. Proof or Honor.** Proof members share a photo of their wins in their channel; Honor members don't.\n"
     "**4. Three missed check-ins in a row** end your challenge for that week. A late report still counts as "
     "showing up. Rest days never count against you. **⚔️ Strict mode** (optional, chosen each week in your "
     "setup): one missed check-in ends that week's challenge.\n"
@@ -66,7 +66,7 @@ GET_STARTED_UNKNOWN_ZONE = (
 )
 GET_STARTED_PICK_MODE = (
     "Time zone: **{timezone}**. Now choose how you'll check in:\n"
-    "• **Proof** — attach a photo for each completed goal.\n"
+    "• **Proof** — share a photo of your wins in your channel.\n"
     "• **Honor** — your word is enough; no photos.\n"
     "You can change this later; changes apply from your next week."
 )

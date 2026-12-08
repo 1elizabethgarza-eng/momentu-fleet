@@ -37,7 +37,7 @@ async def test_late_member_gets_a_just_for_me_week(bot):  # noqa: F811
     e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
     assert e.personal and not e.strict and e.first_allowed_date == date(2027, 1, 5)
     tracker = next(iter(bot.channels[PERSONAL].messages.values()))     # posted right away
-    assert tracker.embed.title.endswith("🌱 Just for me") and tracker.pinned
+    assert "🌱 Just for me" in tracker.embed.title and tracker.pinned
 
     assert await bot.repos.enrollments.for_week(GUILD, W1) == []      # outside the challenge
     assert [x.id for x in await bot.repos.enrollments.for_week(GUILD, W1, include_personal=True)] == [e.id]

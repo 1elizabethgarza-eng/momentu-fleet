@@ -94,6 +94,8 @@ class Publisher:
         except discord.HTTPException as exc:
             log.warning("Could not pin tracker %s: %s", e.id, exc)
         await self._unpin_previous(e.guild_id, e.user_id, e.week)
+        from .intro_ui import delete_goals_nudge
+        await delete_goals_nudge(self.bot, e.guild_id, e.user_id)     # goals are set: the new-member button goes
         return msg.id
 
     async def _unpin_previous(self, guild_id: int, user_id: int, week) -> None:

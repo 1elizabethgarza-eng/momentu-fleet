@@ -58,6 +58,7 @@ class TrackerContext:
     numbers_only: bool = False         # member's card style: no daily squares, weekday row or legend
     team_lines: tuple[str, ...] = ()   # Fleet / Crew check-ins today, crew channels (challenge weeks only)
     owner_name: str = ""               # shown in the title so visitors know whose card it is
+    proof: bool = False                # Proof member: 📷 at the end of the title (owner 2026-12-08, no extra text)
 
 
 @dataclass(frozen=True)
@@ -115,7 +116,8 @@ def card_title(ctx: TrackerContext) -> str:
     today = ctx.now.astimezone(ctx.tz).date()
     day = f" · {today:%A}" if ctx.week.monday <= today <= ctx.week.monday + timedelta(days=6) else ""
     who = f"{ctx.owner_name} · " if ctx.owner_name else ""
-    return f"⚓ {who}Week {ctx.week.iso_week}{day}" + (f" · {PERSONAL_TRACKER_TAG}" if ctx.personal else "")
+    tag = f" · {PERSONAL_TRACKER_TAG}" if ctx.personal else ""
+    return f"⚓ {who}Week {ctx.week.iso_week}{day}{tag}" + (" 📷" if ctx.proof else "")
 
 
 def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZE) -> TrackerRender:

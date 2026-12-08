@@ -174,6 +174,8 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
             await msg.pin(reason="Momentum Fleet intro")
         except discord.HTTPException as exc:
             log.warning("Could not pin intro for %s: %s", uid, exc)
+        if welcome:
+            await post_goals_nudge(bot, gid, uid, msg.channel)
     s = await bot.repos.guilds.get(gid)
     intro_ch = s.channel("introductions") if s else 0
     if intro_ch and not intro.intro_message_id:
@@ -190,6 +192,40 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
                                                            users=[discord.Object(id=uid)]))
         await bot.repos.intros.set_refs(gid, uid, now, welcome_message_id=msg.id)
     return link
+
+
+GOALS_NUDGE = "goals_nudge"
+
+
+async def post_goals_nudge(bot: MomentumBot, guild_id: int, user_id: int, channel) -> None:
+    """Owner 2026-12-08: new members finished their intro, went to their new channel and never set goals. Under the
+    intro card, a lone ⚓ Set My Goals button (same look as start-here's), sent silently. It is deleted when their
+    first tracker is posted (publisher.publish_tracker). Members who already have a week never get it."""
+    if await bot.repos.enrollments.for_member(guild_id, user_id, 1):
+        return
+    v = c.view(timeout=None)
+    c.button(v, txt.GOALS_BUTTON, c.cid("su", "open"), style=discord.ButtonStyle.success, emoji="⚓")
+    try:
+        msg = await channel.send(view=v, silent=True, allowed_mentions=NO_MENTIONS)
+    except discord.HTTPException as exc:
+        log.info("Set My Goals button not posted for %s: %s", user_id, exc)
+        return
+    await bot.repos.messages.put(guild_id, GOALS_NUDGE, str(user_id), msg.channel.id, msg.id, bot.clock.now())
+
+
+async def delete_goals_nudge(bot: MomentumBot, guild_id: int, user_id: int) -> None:
+    ref = await bot.repos.messages.get(guild_id, GOALS_NUDGE, str(user_id))
+    if ref is None:
+        return
+    try:
+        ch = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
+        await ch.get_partial_message(ref[1]).delete()  # type: ignore[union-attr]
+    except (discord.NotFound, KeyError):
+        pass
+    except discord.HTTPException as exc:
+        log.info("Set My Goals button %s not deleted: %s", ref[1], exc)
+        return
+    await bot.repos.messages.forget(guild_id, GOALS_NUDGE, str(user_id))
 
 
 async def refresh_cards(bot: MomentumBot, intro: Intro, display: str) -> None:
@@ -221,6 +257,7 @@ async def delete_cards(bot: MomentumBot, intro: Intro | None) -> None:
                 await (await _channel(bot, ch_id)).get_partial_message(msg_id).delete()
             except (discord.HTTPException, KeyError) as exc:
                 log.info("Intro card %s not deleted: %s", msg_id, exc)
+    await delete_goals_nudge(bot, intro.guild_id, intro.user_id)
 
 
 async def _alert(bot: MomentumBot, guild_id: int, text: str) -> None:
