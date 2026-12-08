@@ -7,12 +7,9 @@ from dataclasses import dataclass
 from datetime import date
 
 from ..domain.calendar import WeekId, format_date
-from ..domain.checkin import Entry, EntryStatus, goal_actual
+from ..domain.checkin import Entry, EntryStatus
 from ..domain.goals import GoalDef, format_amount
-from ..domain.scoring import format_percent, score_week
 from ..domain.themes import Theme
-from ..texts.community import REACTIONS_HINT
-from ..texts.messages import REFLECTION_LINE
 from .layout import CONTENT_MAX, truncate
 
 
@@ -36,7 +33,7 @@ def headline(member_mention: str, done: int, reported: int, required: bool, on_t
         icon, when = "🌿", "Rest day"
     else:
         icon, when = ("✅", "On time") if on_time else ("⏰", "Late")
-    return f"{icon} {member_mention} checked in · {done}/{reported} goals · {when}"
+    return f"{icon} {member_mention} · {when} · {done}/{reported} goals"
 
 
 def status_text(goal: GoalDef, entry: Entry) -> str:
@@ -58,29 +55,19 @@ def render_receipt(
     reported = sum(1 for g in goals if g.lineage_key in day_entries)
     done_today = sum(1 for g in goals if (e := day_entries.get(g.lineage_key)) is not None
                      and e.status == EntryStatus.DONE and e.amount > 0)
-    lines = [
-        headline(member_mention, done_today, reported, required, on_time),
-        f"{theme.square} {format_date(day)} · {week.short}" + (" · ✏️ corrected" if corrected else ""),
-    ]
-    done = 0
-    for g in goals:
-        e = day_entries.get(g.lineage_key)
-        if e is None:
-            continue
-        actual = goal_actual(g, all_entries, week)
-        if e.status == EntryStatus.DONE and e.amount > 0:
-            done += 1
-        label = f"{g.emoji} {g.display_title()}" if g.emoji else g.display_title()
-        lines.append(f"• {label}: {status_text(g, e)} · {format_amount(actual)}/{format_amount(g.target)}")
-    if day_entries and done == 0:
-        lines.append("Showing up counts. 💪")
-    score = score_week(list(goals), all_entries, week)
-    lines.append(f"**My progress** {format_percent(score.progress, 0)} · {score.completed}/{score.total}")
-    by_url: dict[str, list[str]] = {}
+    # One line (owner 2026-12-07): everything else is on the goals card posted just below. Extras only when they
+    # matter: the date for a late report, a correction mark, the photo link.
+    first = headline(member_mention, done_today, reported, required, on_time)
+    if required and not on_time:
+        first += f" · {format_date(day)}"
+    if corrected:
+        first += " · ✏️ corrected"
+    lines = [first]
+    links = []
     for p in proofs:
-        by_url.setdefault("unavailable" if p.unavailable else p.jump_url, []).append(p.goal_key)
-    if by_url:
-        links = [("Proof unavailable" if url == "unavailable" else f"[Photo post]({url})") for url in by_url]
+        link = "Proof unavailable" if p.unavailable else f"[Photo post]({p.jump_url})"
+        if link not in links:
+            links.append(link)
+    if links:
         lines.append("📷 " + " · ".join(links))
-    lines += ["", REFLECTION_LINE, f"-# {REACTIONS_HINT}"]
     return truncate("\n".join(lines), CONTENT_MAX)

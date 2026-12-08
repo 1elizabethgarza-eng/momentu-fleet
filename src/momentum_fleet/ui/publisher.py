@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from datetime import date
 from typing import TYPE_CHECKING
@@ -42,7 +43,10 @@ def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = Fals
 
 
 def tracker_embed(r: tracker_render.TrackerRender) -> discord.Embed:
-    return discord.Embed(title=r.title, description=r.description, color=r.color)
+    e = discord.Embed(title=r.title, description=r.description, color=r.color)
+    if r.footer:
+        e.set_footer(text=r.footer)
+    return e
 
 
 class Publisher:
@@ -58,8 +62,17 @@ class Publisher:
             ch = await self.bot.fetch_channel(member.personal_channel_id)
         return ch  # type: ignore[return-value]
 
+    def context(self, wd: WeekData) -> tracker_render.TrackerContext:
+        ctx = self.bot.tracker_svc.tracker_context(wd, self.bot.clock.now())
+        if not ctx.owner_name:   # no intro name: the goals channel's name (most are named after the member)
+            ref_ch = self.bot.get_channel(wd.personal_channel_id) if wd.personal_channel_id else None
+            name = getattr(ref_ch, "name", "")
+            if name:
+                ctx = dataclasses.replace(ctx, owner_name=name)
+        return ctx
+
     def render(self, wd: WeekData, page: int = 0) -> tuple[discord.Embed, discord.ui.View, int]:
-        r = tracker_render.render(self.bot.tracker_svc.tracker_context(wd, self.bot.clock.now()), page)
+        r = tracker_render.render(self.context(wd), page)
         return tracker_embed(r), tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only), r.page
 
     async def publish_tracker(self, enrollment_id: int) -> int:
@@ -109,7 +122,8 @@ class Publisher:
         channel = await self.personal_channel(e.guild_id, e.user_id)
         embed, v, _ = self.render(wd)
         now = self.bot.clock.now()
-        msg = await channel.send(embed=embed, view=v, allowed_mentions=NO_MENTIONS)
+        # silent: the check-in summary just above is the one notification (owner 2026-12-07)
+        msg = await channel.send(embed=embed, view=v, allowed_mentions=NO_MENTIONS, silent=True)
         await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now)
         try:
             await msg.pin(reason=f"Momentum Fleet tracker {e.week}")
@@ -147,8 +161,7 @@ class Publisher:
         for e in await self.bot.repos.enrollments.for_week(guild_id, week, (EnrollmentStatus.ENROLLED,),
                                                              include_personal=True):
             wd = await self.bot.tracker_svc.week_data(e.id, self.bot.clock.now())
-            now = self.bot.clock.now()
-            title = tracker_render.card_title(self.bot.tracker_svc.tracker_context(wd, now))
+            title = tracker_render.card_title(self.context(wd))
             h = notify.content_hash([title, *wd.team_lines])
             seen = await renders.get(guild_id, "team_lines", str(e.id))
             if seen is not None and seen[0] == h:

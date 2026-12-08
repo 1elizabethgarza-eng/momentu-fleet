@@ -241,7 +241,8 @@ async def test_full_week_flow(bot):
     eid = await enroll_via_ui(bot)
     personal = bot.channels[PERSONAL]
     tracker = next(iter(personal.messages.values()))  # posted right away, on Sunday, so others see the goals
-    assert tracker.embed.title == "⚓ Week 1" and tracker.pinned       # Sunday: the week hasn't started
+    assert tracker.embed.title == "⚓ ana-goals · Week 1" and tracker.pinned   # channel name; Sunday: no day
+    assert tracker.embed.footer.text == "⚓ Momentum Fleet"
     assert f"mf:trk:upd:{eid}" in ids(tracker.view)
     i = await press(bot, f"mf:trk:upd:{eid}", ephemeral=False)
     assert "hasn't started" in i.last()                # check-ins still open Monday
@@ -283,14 +284,14 @@ async def test_full_week_flow(bot):
 
     i = await press(bot, f"mf:ci:pub:{eid}:{d}")
     assert "Check-in published" in i.last() and "on time" in i.last()
-    receipt = [m for m in personal.messages.values() if m.content and "Mon, Jan 4 · W01" in m.content][0]
-    assert receipt.content.startswith(f"✅ <@{USER}> checked in · ") and "· On time\n" in receipt.content
-    assert "[Photo post]" in receipt.content
+    receipt = [m for m in personal.messages.values() if m.content and m.content.startswith(f"✅ <@{USER}> · ")][0]
+    first, photo = receipt.content.split("\n")
+    assert first.startswith(f"✅ <@{USER}> · On time · ") and photo.startswith("📷 [Photo post]")
     # the tracker moved to the bottom: a new pinned post below the summary; the old one is deleted
     assert tracker.id not in personal.messages
     bottom = list(personal.messages.values())[-1]
     assert bottom.embed is not None and bottom.pinned and "🟧" in bottom.embed.description
-    assert bottom.id > receipt.id and bottom.id > photo_post.id
+    assert bottom.id > receipt.id and bottom.id > photo_post.id and bottom.silent      # only the summary buzzes
     assert (await bot.repos.messages.get(GUILD, "tracker", str(eid)))[1] == bottom.id
 
     # correction edits the same receipt instead of posting a new one
@@ -298,8 +299,8 @@ async def test_full_week_flow(bot):
     await press(bot, f"mf:ci:amtm:{eid}:{d}", modal=True, fields={keys["Book pages"]: "60"})
     i = await press(bot, f"mf:ci:pub:{eid}:{d}")
     assert "Correction saved" in i.last()
-    receipts = [m for m in personal.messages.values() if m.content and "checked in ·" in m.content]
-    assert len(receipts) == 1 and "corrected" in receipts[0].content and "+60 pages" in receipts[0].content
+    receipts = [m for m in personal.messages.values() if m.content and m.content.startswith(f"✅ <@{USER}> · ")]
+    assert len(receipts) == 1 and "✏️ corrected" in receipts[0].content
     assert list(personal.messages.values())[-1] is bottom and bottom.edits    # corrections edit it in place
 
     i = await press(bot, f"mf:trk:det:{eid}:0", user=OTHER, ephemeral=False)

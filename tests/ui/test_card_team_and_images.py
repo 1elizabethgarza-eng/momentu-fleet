@@ -40,7 +40,7 @@ async def test_numbers_only_button_switches_the_card_and_is_saved(bot):
     kind, kw = i.response.calls[0]
     text = kw["embed"].description
     assert kind == "edit" and "Pending" not in text and "M  T  W" not in text
-    assert "0/5 · Gym 41" in text.split("\n") and "My progress" in text     # no daily squares before the count
+    assert "0/5 · Gym 41" in text.split("\n") and "**Progress**" in text     # no daily squares before the count
     assert await bot.repos.members.numbers_only(GUILD, A)
     labels = [getattr(x, "label", None) for x in kw["view"].children]
     assert "Show squares" in labels
@@ -61,8 +61,9 @@ def test_card_view_button_label_follows_the_style():
 async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot):
     await tick_at(bot, chi(2027, 1, 4, 12))
     _, msg = await card(bot, A)
-    assert "**Fleet**  ⬛⬛⬛⬛⬛  0% · 0/4" in msg.embed.description.split("\n")   # nobody finished yet, of 4
-    assert "Your crew" not in msg.embed.description
+    lines = msg.embed.description.split("\n")
+    assert "⬛⬛⬛⬛⬛  0/4 checked in today · **Fleet**" in lines
+    assert lines[-1] == "🤝 Crew is set Monday at 1 PM" and msg.embed.title.startswith("⚓ goals-41 · Week 1")
     await tick_at(bot, chi(2027, 1, 4, 13))               # Monday 1 PM pairing
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
     edits = len(msg.edits)
@@ -70,11 +71,13 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     assert len(msg.edits) == edits
     await tick_at(bot, chi(2027, 1, 4, 14, 1))
     _, msg = await card(bot, A)
-    assert buddy and "**Your crew**  ⬛⬛⬛⬛⬛  0% · 0/2" in msg.embed.description.split("\n")   # me + buddy
+    lines = msg.embed.description.split("\n")
+    assert "⬛⬛⬛⬛⬛  0/2 checked in today · **Crew**" in lines                      # me + buddy
+    assert lines[-1] == " · ".join(f"⏰ <#{500 + u}>" for u in sorted([A, buddy]))   # their goals channels
     edits = len(msg.edits)
     await tick_at(bot, chi(2027, 1, 4, 15, 2))            # nothing changed: no edit
     assert len(msg.edits) == edits
-    e = await bot.repos.enrollments.for_member_week(GUILD, D, W1)   # someone's progress moves the Fleet line
+    e = await bot.repos.enrollments.for_member_week(GUILD, D, W1)   # someone checks in: the Fleet line moves
     goal = (await bot.repos.enrollments.goals(e.id))[0]
     await bot.repos.checkins.publish(enrollment_id=e.id, local_date=W1.monday, required=True,
                                      submitted_at=chi(2027, 1, 4, 15), on_time=True,
@@ -87,9 +90,10 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
 async def test_team_lines_skip_just_for_me_weeks(bot):
     e = await bot.repos.enrollments.for_member_week(GUILD, A, W1)
     theme = await bot.setup_svc.theme_for(GUILD, W1, bot.clock.now(), freeze=True)
-    assert await bot.tracker_svc.team_lines(e, theme)
+    now = bot.clock.now()
+    assert await bot.tracker_svc.team_lines(e, theme, now)
     from dataclasses import replace
-    assert await bot.tracker_svc.team_lines(replace(e, personal=True), theme) == ()
+    assert await bot.tracker_svc.team_lines(replace(e, personal=True), theme, now) == ()
 
 
 # ------------------------------------------------------------------ Monday images

@@ -62,7 +62,8 @@ async def test_set_result_creates_late_report_audits_and_tells_member(bot):
     assert "An admin corrected your check-in" in dm and "Photo was valid" in dm
     audit = await bot.db.fetchone("SELECT * FROM audit_log WHERE action = 'correct-report.set'")
     assert audit["actor_id"] == ADMIN and audit["reason"] == "Photo was valid, bot rejected it"
-    assert any(m.content and "Book pages" in m.content for m in bot.channels[PERSONAL].messages.values())
+    assert any(m.content and m.content.startswith(f"⏰ <@{USER}> · Late · ")
+               for m in bot.channels[PERSONAL].messages.values())
     # the confirmation can't be replayed
     assert "already applied" in (await press(bot, f"mf:cr:ok:{token(i)}", user=ADMIN)).last()
 

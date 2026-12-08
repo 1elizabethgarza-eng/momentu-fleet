@@ -12,7 +12,7 @@ from ..domain.checkin import CellState, Entry, cell_state, goal_actual
 from ..domain.goals import GoalDef, format_amount
 from ..domain.scoring import format_percent, score_week
 from ..domain.themes import EMPTY_SQUARE, Theme, progress_bar
-from ..texts.messages import PERSONAL_TRACKER_TAG, REFLECTION_LINE
+from ..texts.messages import CARD_FOOTER, PERSONAL_TRACKER_TAG
 from .layout import pages
 
 TRACKER_PAGE_SIZE = 20
@@ -56,7 +56,8 @@ class TrackerContext:
     personal: bool = False             # a "just for me" week (outside the challenge)
     badges: str = ""                   # streak / personal best / perfect week line (may be empty)
     numbers_only: bool = False         # member's card style: no daily squares, weekday row or legend
-    team_lines: tuple[str, ...] = ()   # "Your crew" / "Fleet" progress lines (challenge weeks only)
+    team_lines: tuple[str, ...] = ()   # Fleet / Crew check-ins today, crew channels (challenge weeks only)
+    owner_name: str = ""               # shown in the title so visitors know whose card it is
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,7 @@ class TrackerRender:
     title: str
     description: str
     color: int
+    footer: str
     page: int
     page_count: int
 
@@ -112,7 +114,8 @@ def card_title(ctx: TrackerContext) -> str:
     """⚓ Week 50 · Monday: the member's own today while the card's week is on, just the week otherwise."""
     today = ctx.now.astimezone(ctx.tz).date()
     day = f" · {today:%A}" if ctx.week.monday <= today <= ctx.week.monday + timedelta(days=6) else ""
-    return f"⚓ Week {ctx.week.iso_week}{day}" + (f" · {PERSONAL_TRACKER_TAG}" if ctx.personal else "")
+    who = f"{ctx.owner_name} · " if ctx.owner_name else ""
+    return f"⚓ {who}Week {ctx.week.iso_week}{day}" + (f" · {PERSONAL_TRACKER_TAG}" if ctx.personal else "")
 
 
 def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZE) -> TrackerRender:
@@ -128,17 +131,17 @@ def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZ
         lines.append(f"*Goals page {page + 1}/{len(goal_pages)}*")
     lines += [
         "",
-        f"**My progress**  {progress_bar(progress, ctx.theme)}  {format_percent(score.progress, 0)} · "
-        f"{score.completed}/{score.total}",
+        # Bars first so the three start in the same place (owner 2026-12-07); Progress is % only (which goals
+        # are complete shows on each goal's own line above).
+        f"{progress_bar(progress, ctx.theme)}  {format_percent(score.progress, 0)} · **Progress**",
         *ctx.team_lines,
         *([ctx.badges] if ctx.badges else []),
-        "",
-        REFLECTION_LINE,
     ]
     return TrackerRender(
         title=card_title(ctx),
         description="\n".join(lines),
         color=ctx.theme.accent_int,
+        footer=CARD_FOOTER,
         page=page,
         page_count=len(goal_pages),
     )

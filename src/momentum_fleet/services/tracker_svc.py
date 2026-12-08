@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
-from fractions import Fraction
 
 from ..db.repos import Repos
 from ..db.repos.checkins import DailyReport
@@ -16,10 +15,11 @@ from ..domain.calendar import WeekId, get_zone
 from ..domain.checkin import Entry
 from ..domain.enrollment import EnrollmentStatus
 from ..domain.goals import GoalDef
-from ..domain.scoring import WeeklyScore, format_percent, score_week
+from ..domain.scoring import WeeklyScore, score_week
 from ..domain.themes import Theme, progress_bar
 from ..render import tracker as tracker_render
 from ..render.receipt import ProofLink, render_receipt
+from ..texts.messages import CREW_COMING
 from .enrollment_svc import EnrollmentService
 
 
@@ -34,6 +34,8 @@ class WeekData:
     badges: str = ""
     numbers_only: bool = False
     team_lines: tuple[str, ...] = ()
+    owner_name: str = ""
+    personal_channel_id: int | None = None
 
     @property
     def score(self) -> WeeklyScore:
@@ -56,40 +58,77 @@ class TrackerService:
         return WeekData(e, goals, entries, await self.r.checkins.reports(e.id),
                         await self.r.evidence.for_enrollment(e.id), theme, line,
                         await self.r.members.numbers_only(e.guild_id, e.user_id),
-                        await self.team_lines(e, theme) if with_badges else ())
+                        await self.team_lines(e, theme, now) if with_badges else (),
+                        await self.owner_name(e), await self.channel_of(e))
 
-    async def team_progress(self, guild_id: int, week: WeekId) -> dict[int, tuple[Fraction, bool]]:
-        """Everyone still in that week's challenge: (weekly progress, finished all their goals), submitted
-        check-ins only."""
-        out: dict[int, tuple[Fraction, bool]] = {}
+    async def owner_name(self, e: Enrollment) -> str:
+        """Name for the card title: the intro card's name, else the goals channel's name (filled in by the
+        publisher, which can see channels)."""
+        intro = await self.r.intros.get(e.guild_id, e.user_id)
+        return intro.name if intro and intro.name else ""
+
+    async def channel_of(self, e: Enrollment) -> int | None:
+        m = await self.r.members.get(e.guild_id, e.user_id)
+        return m.personal_channel_id if m else None
+
+    async def today_status(self, guild_id: int, week: WeekId, now: datetime) -> dict[int, str]:
+        """Everyone still in that week's challenge, by their own local today: "done" (published a check-in for
+        today), "due" (today is a check-in day, nothing published yet) or "rest" (not a check-in day for them)."""
+        out: dict[int, str] = {}
         for x in await self.r.enrollments.for_week(guild_id, week, (EnrollmentStatus.ENROLLED,)):
-            goals, entries = await self.r.enrollments.goals(x.id), await self.r.checkins.entries(x.id)
-            s = score_week(goals, entries, week)
-            out[x.user_id] = (s.progress or Fraction(0), s.total > 0 and s.completed == s.total)
+            today = now.astimezone(get_zone(x.timezone)).date()
+            if today in {r.local_date for r in await self.r.checkins.reports(x.id)}:
+                out[x.user_id] = "done"
+            elif today in enr.required_days(x.week, x.active_days, x.first_allowed_date):
+                out[x.user_id] = "due"
+            else:
+                out[x.user_id] = "rest"
         return out
 
-    async def team_lines(self, e: Enrollment, theme: Theme) -> tuple[str, ...]:
-        """🤝 Your crew (the member's buddy group, members still in the challenge) and ⚓ Fleet (everyone in the
-        challenge) on the goals card (owner request 2026-12-07). Not for "just for me" weeks."""
+    async def team_lines(self, e: Enrollment, theme: Theme, now: datetime) -> tuple[str, ...]:
+        """Fleet and Crew on the goals card (owner decisions 2026-12-07): how many checked in today, each person
+        counting once, then the crew's goals channels with ✅ / ⏰ (🌿 rest day). Not for "just for me" weeks.
+        Shown on everyone's card, so the wording is neutral (no "your")."""
         if e.personal:
             return ()
-        progress = await self.team_progress(e.guild_id, e.week)
-        if not progress:
+        status = await self.today_status(e.guild_id, e.week, now)
+        if not status:
             return ()
-        def line(label: str, people: list[int]) -> str:
-            # "1/4" = people who finished all their goals, out of the group: each person counts once, however
-            # many goals they set (owner 2026-12-07).
-            avg = sum((progress[u][0] for u in people), Fraction(0)) / len(people)
-            done = sum(1 for u in people if progress[u][1])
-            return f"**{label}**  {progress_bar(float(avg), theme)}  {format_percent(avg, 0)} · {done}/{len(people)}"
 
-        lines = []
+        def line(label: str, people: list[int]) -> str | None:
+            counted = [u for u in people if status[u] != "rest"]
+            if not counted:
+                return None
+            done = sum(1 for u in counted if status[u] == "done")
+            pct = 100 * done / len(counted)
+            return f"{progress_bar(pct, theme)}  {done}/{len(counted)} checked in today · **{label}**"
+
+        lines = [x for x in [line("Fleet", list(status))] if x]
         crew = await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)
-        in_crew = [u for u in [e.user_id, *crew] if u in progress]
+        in_crew = [u for u in [e.user_id, *crew] if u in status]
         if crew and in_crew:
-            lines.append(line("Your crew", in_crew))
-        lines.append(line("Fleet", list(progress)))
+            crew_line = line("Crew", in_crew)
+            if crew_line:
+                lines.append(crew_line)
+            icons = {"done": "✅", "due": "⏰", "rest": "🌿"}
+            names = []
+            for u in sorted(in_crew):
+                m = await self.r.members.get(e.guild_id, u)
+                names.append(f"{icons[status[u]]} " + (f"<#{m.personal_channel_id}>" if m and m.personal_channel_id
+                                                        else f"<@{u}>"))
+            lines.append(" · ".join(names))
+        elif await self.crew_coming(e, now):
+            lines.append(CREW_COMING)
         return tuple(lines)
+
+    async def crew_coming(self, e: Enrollment, now: datetime) -> bool:
+        """Before Monday's pairing: buddies are on, the week isn't paired yet and the member didn't opt out."""
+        s = await self.r.guilds.get(e.guild_id)
+        if not (s and s.buddies_enabled) or await self.r.buddies.is_paired(e.guild_id, e.week):
+            return False
+        if now.astimezone(get_zone(e.timezone)).date() > e.week.monday:
+            return False
+        return not (await self.r.buddies.profiles(e.guild_id, [e.user_id]))[e.user_id].opted_out
 
     async def past_weeks(self, e: Enrollment, limit: int = 8) -> list[badges.PastWeek]:
         """The member's earlier weeks (newest first), for badges."""
@@ -110,7 +149,7 @@ class TrackerService:
         return tracker_render.TrackerContext(
             e.week, wd.theme, wd.goals, wd.entries, get_zone(e.timezone), now, required,
             frozenset(r.local_date for r in wd.reports), personal=e.personal, badges=wd.badges,
-            numbers_only=wd.numbers_only, team_lines=wd.team_lines,
+            numbers_only=wd.numbers_only, team_lines=wd.team_lines, owner_name=wd.owner_name,
         )
 
     def receipt_text(self, wd: WeekData, day: date, member_mention: str, corrected: bool) -> str:
