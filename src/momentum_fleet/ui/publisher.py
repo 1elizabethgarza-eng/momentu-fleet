@@ -11,7 +11,7 @@ import discord
 
 from ..domain.enrollment import EnrollmentStatus
 from ..render import tracker as tracker_render
-from ..render.layout import mention
+from ..render.layout import AVATARS, mention
 from ..services.tracker_svc import WeekData
 from . import components as c
 
@@ -73,8 +73,14 @@ class Publisher:
         return ctx
 
     def render(self, wd: WeekData, page: int = 0) -> tuple[discord.Embed, discord.ui.View, int]:
-        r = tracker_render.render(self.context(wd), page)
-        return tracker_embed(r), tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only), r.page
+        ctx = self.context(wd)
+        r = tracker_render.render(ctx, page)
+        embed = tracker_embed(r)
+        avatar = AVATARS.get(wd.enrollment.user_id)
+        if avatar and ctx.owner_name:   # small profile picture next to the name (owner 2026-12-09)
+            embed.set_author(name=ctx.owner_name, icon_url=avatar)
+            embed.title = (embed.title or "").replace(f"{ctx.owner_name} · ", "", 1)
+        return embed, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only), r.page
 
     async def publish_tracker(self, enrollment_id: int) -> int:
         """Post (or re-render) the one tracker for this member/week, pin it and unpin last week's."""

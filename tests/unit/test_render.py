@@ -208,3 +208,21 @@ def test_known_names_show_as_plain_text():
         assert layout.mention(-1) == "_former member_"
     finally:
         layout.NAMES.pop(77)
+
+
+def test_quick_card_shows_the_profile_picture_by_the_name():
+    """Owner 2026-12-09: a small profile picture next to the member's name on their cards."""
+    from datetime import date
+
+    from momentum_fleet.db.repos.quick_cards import QuickCard
+    from momentum_fleet.render import layout
+    from momentum_fleet.ui.quick_ui import card_embed
+    card = QuickCard(1, 2, 55, date(2027, 1, 5), "Steffi")
+    assert card_embed(card, 0).author.icon_url is None and "Steffi" in card_embed(card, 0).title
+    layout.AVATARS[55] = "https://cdn.discordapp.com/avatars/55/x.png?size=64"
+    try:
+        e = card_embed(card, 0)
+        assert e.author.name == "Steffi" and e.author.icon_url.endswith("size=64")
+        assert e.title == "🎯 Quick goals · Tuesday"
+    finally:
+        layout.AVATARS.pop(55)

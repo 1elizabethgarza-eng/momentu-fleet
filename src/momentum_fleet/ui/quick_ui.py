@@ -24,6 +24,7 @@ import discord
 from ..db.repos.quick_cards import QuickCard, QuickGoal
 from ..domain.calendar import local_date
 from ..domain.reminders import WHAT_MAX, WhenError, parse_when
+from ..render.layout import AVATARS
 from . import components as c
 from . import notify
 from .publisher import NO_MENTIONS
@@ -81,7 +82,11 @@ def card_embed(card: QuickCard, now_ts: int) -> discord.Embed:
     title = f"🎯 {card.name} · Quick goals · {card.local_date:%A}{mark}"
     lines = [_line(g, now_ts) for g in card.goals] or ["_No goals yet._"]
     lines.append(f"-# {sum(g.done for g in card.goals)}/{len(card.goals)} done")
-    return discord.Embed(title=title, description="\n".join(lines), color=COLOR_DONE if card.all_done else COLOR_OPEN)
+    e = discord.Embed(title=title, description="\n".join(lines), color=COLOR_DONE if card.all_done else COLOR_OPEN)
+    if AVATARS.get(card.user_id):   # small profile picture next to the name (owner 2026-12-09)
+        e.set_author(name=card.name, icon_url=AVATARS[card.user_id])
+        e.title = title.replace(f"{card.name} · ", "", 1)
+    return e
 
 
 def card_view(card: QuickCard) -> discord.ui.View | None:

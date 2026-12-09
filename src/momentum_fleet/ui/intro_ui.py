@@ -30,7 +30,7 @@ from ..domain.intros import (
     hope_labels,
     unique_name,
 )
-from ..render.layout import mention
+from ..render.layout import AVATARS, mention
 from ..texts import intros as txt
 from . import components as c
 from .notify import post_to_id
@@ -82,6 +82,8 @@ def card_embed(intro: Intro, name: str, channel_id: int | None) -> discord.Embed
     e = discord.Embed(title=txt.CARD_TITLE.format(emoji=header_emoji(intro.location, intro.user_id), name=name),
                       description="\n".join(lines), color=CARD_COLOR)
     e.set_footer(text=txt.CARD_FOOTER)
+    if AVATARS.get(intro.user_id):   # their profile picture on the intro card (owner 2026-12-09)
+        e.set_thumbnail(url=AVATARS[intro.user_id])
     return e
 
 

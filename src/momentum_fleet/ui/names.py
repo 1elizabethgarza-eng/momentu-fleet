@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 
 import discord
 
-from ..render.layout import NAMES
+from ..render.layout import AVATARS, NAMES
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
@@ -36,9 +36,11 @@ async def refresh_names(bot: MomentumBot, now: datetime) -> None:
             member = await guild.fetch_member(m.user_id)
         except discord.NotFound:
             NAMES.pop(m.user_id, None)      # left the server: keep the plain mention
+            AVATARS.pop(m.user_id, None)
         except discord.HTTPException as exc:
             log.warning("Could not look up member %s: %s", m.user_id, exc)
             continue                        # try again next tick
         else:
             NAMES[m.user_id] = member.display_name
+            AVATARS[m.user_id] = member.display_avatar.replace(size=64).url
         _checked[m.user_id] = now

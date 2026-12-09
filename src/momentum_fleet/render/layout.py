@@ -65,6 +65,7 @@ def split_text(lines: Sequence[str], limit: int = CONTENT_MAX) -> list[str]:
 # Display names the bot looked up (ui/names.py). The bot sends mentions muted, and Discord then often shows
 # "@Unknown User" for members the reader's app hasn't loaded, so a known name is shown as plain text (owner 2026-12-09).
 NAMES: dict[int, str] = {}
+AVATARS: dict[int, str] = {}   # profile picture URLs, shown as a small icon by the name on cards (owner 2026-12-09)
 _MD = re.compile(r"([\\*_~`|>])")
 
 
