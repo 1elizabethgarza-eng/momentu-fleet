@@ -28,7 +28,8 @@ class NoChannelError(RuntimeError):
 
 
 def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = False,
-                 monthly_user: int | None = None, progress_label: str = "Monthly") -> discord.ui.View:
+                 monthly_user: int | None = None, progress_label: str = "Monthly",
+                 intro_user: int | None = None) -> discord.ui.View:
     v = c.view(timeout=None)
     c.button(v, "Check in", c.cid("trk", "upd", eid), style=discord.ButtonStyle.primary, emoji="✅", row=0)
     # Card style switch (owner request 2026-12-07): a button, not a command, so everyone finds it.
@@ -37,6 +38,8 @@ def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = Fals
     c.button(v, "View Goal Details", c.cid("trk", "det", eid, 0), row=1, emoji="🔎")
     c.button(v, "View History", c.cid("trk", "his", eid), row=1, emoji="🗓️")
     c.button(v, "Color", c.cid("trk", "color", eid), row=1, emoji="🎨")   # owner only (owner 2026-12-09)
+    if intro_user:   # their intro card, privately, closed with Dismiss (owner 2026-12-09)
+        c.button(v, "My intro", c.cid("in", "show", intro_user), row=1, emoji="🪪")
     if monthly_user:   # 📊 Monthly: the month so far and 1/3/6-month charts, private (owner 2026-12-09)
         c.button(v, progress_label, c.cid("mo", "view", monthly_user), row=0, emoji="📊")
     if page_count > 1:
@@ -85,7 +88,8 @@ class Publisher:
             embed.set_thumbnail(url=avatar)
         monthly = wd.enrollment.user_id if wd.month_notes or wd.reach_notes else None
         label = "Monthly" if wd.month_notes else "Progress"     # 📊 also shows number goals (owner 2026-12-09)
-        return embed, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only, monthly, label), r.page
+        return embed, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only, monthly, label,
+                                   wd.enrollment.user_id), r.page
 
     async def publish_tracker(self, enrollment_id: int) -> int:
         """Post (or re-render) the one tracker for this member/week, pin it and unpin last week's."""

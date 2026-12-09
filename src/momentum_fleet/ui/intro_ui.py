@@ -361,6 +361,22 @@ async def intro_make_channel(bot, interaction, args) -> None:
     await _finish(bot, interaction, intro)
 
 
+@route("in", "show")
+async def intro_show(bot, interaction, args) -> None:
+    """🪪 My intro on the goals card: the intro card, privately, with its goals; Dismiss closes it (owner 2026-12-09)."""
+    uid = int(args[0])
+    gid = _gid(bot, interaction)
+    intro = await bot.repos.intros.get(gid, uid)
+    if intro is None:
+        raise UserFacingError(txt.NO_INTRO_YET if uid == interaction.user.id else "They haven't made an intro card yet.")
+    member = await bot.repos.members.get(gid, uid)
+    own = member.personal_channel_id if member else None
+    months = await month_lines(bot, gid, uid)
+    extra = {"view": card_view(uid, bool(months))} if uid == interaction.user.id else {}   # their own: the buttons
+    await interaction.response.send_message(embed=card_embed(intro, card_name(intro, _display(interaction)), own, months),
+                                            ephemeral=True, allowed_mentions=NO_MENTIONS, **extra)
+
+
 @route("in", "ed")
 async def intro_edit(bot, interaction, args) -> None:
     uid = int(args[0])

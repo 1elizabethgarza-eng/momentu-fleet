@@ -238,3 +238,18 @@ async def test_set_my_goals_button_goes_away_once_goals_are_set(bot):
     (card,) = msgs(bot, ch)
     assert card.pinned and await bot.repos.messages.get(GUILD, GOALS_NUDGE, str(NEW)) is None
     await delete_goals_nudge(bot, GUILD, NEW)       # nothing left: no error
+
+
+async def test_my_intro_button_shows_the_card_privately(bot):
+    from momentum_fleet.ui.publisher import tracker_view
+    assert f"mf:in:show:{NEW}" in ids(tracker_view(1, 0, 1, intro_user=NEW))      # 🪪 My intro, next to 🎨 Color
+    i = await press(bot, f"mf:in:show:{NEW}", user=NEW)
+    assert txt.NO_INTRO_YET in i.last()
+    await submit_intro(bot)
+    i = await press(bot, f"mf:in:show:{NEW}", user=NEW)
+    kind, kw = i.response.calls[0]
+    assert kind == "send" and kw["ephemeral"] and kw["embed"].title == "🇺🇸 Meet Liz G!!"
+    assert ids(kw["view"]) == [f"mf:in:ed:{NEW}", f"mf:mo:list:{NEW}", f"mf:rg:list:{NEW}"]
+    i = await press(bot, f"mf:in:show:{NEW}", user=A)                              # someone else: read only
+    kind, kw = i.response.calls[0]
+    assert kw["ephemeral"] and kw["embed"].title == "🇺🇸 Meet Liz G!!" and kw.get("view") is None
