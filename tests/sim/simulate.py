@@ -89,7 +89,7 @@ class Msg:
         self.channel.calls.hit("edit", self.channel.id)
         self.edits += 1
         self.content = kw.get("content", self.content)
-        self.embed = kw.get("embed", self.embed)
+        self.embed = kw["embeds"][-1] if kw.get("embeds") else kw.get("embed", self.embed)
 
     async def pin(self, reason=None):
         self.channel.calls.hit("pin", self.channel.id)
@@ -104,9 +104,10 @@ class Chan:
     def __init__(self, cid, calls):
         self.id, self.calls, self.messages = cid, calls, {}
 
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False, files=None):
+    async def send(self, content=None, *, embed=None, embeds=None, view=None, allowed_mentions=None, silent=False,
+                   files=None):
         self.calls.hit("send", self.id)
-        m = Msg(self, content, embed, view)
+        m = Msg(self, content, embeds[-1] if embeds else embed, view)
         m.files = list(files or [])
         m.allowed_mentions = allowed_mentions
         self.messages[m.id] = m

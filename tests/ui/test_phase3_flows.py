@@ -28,9 +28,10 @@ def chi(y, m, d, hh, mm=0, ss=0):
 
 
 class MentionChannel(FakeChannel):
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False, files=None):
-        m = await super().send(content, embed=embed, view=view, allowed_mentions=allowed_mentions, silent=silent,
-                               files=files)
+    async def send(self, content=None, *, embed=None, embeds=None, view=None, allowed_mentions=None, silent=False,
+                   files=None):
+        m = await super().send(content, embed=embed, embeds=embeds, view=view, allowed_mentions=allowed_mentions,
+                               silent=silent, files=files)
         m.allowed_mentions = allowed_mentions
         return m
 

@@ -38,11 +38,11 @@ async def update(bot: MomentumBot, interaction: discord.Interaction, args: list[
 async def page(bot: MomentumBot, interaction: discord.Interaction, args: list[str]) -> None:
     e = await _enrollment(bot, args[0])
     wd = await bot.tracker_svc.week_data(e.id, bot.clock.now())
-    embed, v, _ = bot.publisher.render(wd, int(args[1]))
+    embeds, v, _ = bot.publisher.render(wd, int(args[1]))
     if e.user_id == interaction.user.id:
-        await interaction.response.edit_message(embed=embed, view=v)
+        await interaction.response.edit_message(embeds=embeds, view=v)
     else:  # viewers page privately so the shared message doesn't jump around
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.response.send_message(embeds=embeds, ephemeral=True)
 
 
 @route("trk", "style")
@@ -55,8 +55,8 @@ async def style(bot: MomentumBot, interaction: discord.Interaction, args: list[s
     on = not await bot.repos.members.numbers_only(e.guild_id, e.user_id)
     await bot.repos.members.set_numbers_only(e.guild_id, e.user_id, on, now)
     wd = await bot.tracker_svc.week_data(e.id, now)
-    embed, v, _ = bot.publisher.render(wd)
-    await interaction.response.edit_message(embed=embed, view=v)
+    embeds, v, _ = bot.publisher.render(wd)
+    await interaction.response.edit_message(embeds=embeds, view=v)
 
 
 # Owner 2026-12-09: each member picks the color of the done squares on their card; the week's color stays on

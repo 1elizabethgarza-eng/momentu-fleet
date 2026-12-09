@@ -30,22 +30,24 @@ class NoChannelError(RuntimeError):
 def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = False,
                  monthly_user: int | None = None, progress_label: str = "Monthly",
                  intro_user: int | None = None) -> discord.ui.View:
+    # Rows of two or three short buttons so phones don't leave one alone on a line (owner 2026-12-09):
+    # Check in · Numbers only / Monthly · My intro · Color / Goal Details · History.
     v = c.view(timeout=None)
     c.button(v, "Check in", c.cid("trk", "upd", eid), style=discord.ButtonStyle.primary, emoji="✅", row=0)
     # Card style switch (owner request 2026-12-07): a button, not a command, so everyone finds it.
     c.button(v, "Show squares" if numbers_only else "Numbers only", c.cid("trk", "style", eid), row=0,
              emoji="🟧" if numbers_only else "🔢")
-    c.button(v, "View Goal Details", c.cid("trk", "det", eid, 0), row=1, emoji="🔎")
-    c.button(v, "View History", c.cid("trk", "his", eid), row=1, emoji="🗓️")
-    c.button(v, "Color", c.cid("trk", "color", eid), row=1, emoji="🎨")   # owner only (owner 2026-12-09)
+    if monthly_user:   # 📊 Monthly: the month so far and 1/3/6-month charts, private (owner 2026-12-09)
+        c.button(v, progress_label, c.cid("mo", "view", monthly_user), row=1, emoji="📊")
     if intro_user:   # their intro card, privately, closed with Dismiss (owner 2026-12-09)
         c.button(v, "My intro", c.cid("in", "show", intro_user), row=1, emoji="🪪")
-    if monthly_user:   # 📊 Monthly: the month so far and 1/3/6-month charts, private (owner 2026-12-09)
-        c.button(v, progress_label, c.cid("mo", "view", monthly_user), row=0, emoji="📊")
+    c.button(v, "Color", c.cid("trk", "color", eid), row=1, emoji="🎨")   # owner only (owner 2026-12-09)
+    c.button(v, "Goal Details", c.cid("trk", "det", eid, 0), row=2, emoji="🔎")
+    c.button(v, "History", c.cid("trk", "his", eid), row=2, emoji="🗓️")
     if page_count > 1:
-        c.button(v, "◀ Prev", c.cid("trk", "pg", eid, max(0, page - 1)), row=2, disabled=page == 0)
-        c.button(v, f"Page {page + 1}/{page_count}", c.cid("trk", "noop", eid), row=2, disabled=True)
-        c.button(v, "Next ▶", c.cid("trk", "pg", eid, min(page_count - 1, page + 1)), row=2,
+        c.button(v, "◀ Prev", c.cid("trk", "pg", eid, max(0, page - 1)), row=3, disabled=page == 0)
+        c.button(v, f"Page {page + 1}/{page_count}", c.cid("trk", "noop", eid), row=3, disabled=True)
+        c.button(v, "Next ▶", c.cid("trk", "pg", eid, min(page_count - 1, page + 1)), row=3,
                  disabled=page >= page_count - 1)
     return v
 
@@ -79,17 +81,24 @@ class Publisher:
                 ctx = dataclasses.replace(ctx, owner_name=name)
         return ctx
 
-    def render(self, wd: WeekData, page: int = 0) -> tuple[discord.Embed, discord.ui.View, int]:
+    def render(self, wd: WeekData, page: int = 0) -> tuple[list[discord.Embed], discord.ui.View, int]:
+        """The goals card: one message with two parts when there's a profile picture (owner 2026-12-09): a badge on
+        top (the title, the picture large on the right) and the goals below it at full width, so the picture doesn't
+        squeeze the goal lines onto two rows. Both parts carry the week's color stripe."""
         ctx = self.context(wd)
         r = tracker_render.render(ctx, page)
         embed = tracker_embed(r)
+        embeds = [embed]
         avatar = AVATARS.get(wd.enrollment.user_id)
-        if avatar:   # their profile picture, large on the right like the intro card (owner 2026-12-09)
-            embed.set_thumbnail(url=avatar)
+        if avatar:
+            badge = discord.Embed(title=embed.title, color=embed.color)
+            badge.set_thumbnail(url=avatar)
+            embed.title = None
+            embeds = [badge, embed]
         monthly = wd.enrollment.user_id if wd.month_notes or wd.reach_notes else None
         label = "Monthly" if wd.month_notes else "Progress"     # 📊 also shows number goals (owner 2026-12-09)
-        return embed, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only, monthly, label,
-                                   wd.enrollment.user_id), r.page
+        return embeds, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only, monthly, label,
+                                    wd.enrollment.user_id), r.page
 
     async def publish_tracker(self, enrollment_id: int) -> int:
         """Post (or re-render) the one tracker for this member/week, pin it and unpin last week's."""
@@ -101,8 +110,8 @@ class Publisher:
             await self.refresh_tracker(enrollment_id)
             return existing[1]
         channel = await self.personal_channel(e.guild_id, e.user_id)
-        embed, v, _ = self.render(wd)
-        msg = await channel.send(embed=embed, view=v, allowed_mentions=NO_MENTIONS)
+        embeds, v, _ = self.render(wd)
+        msg = await channel.send(embeds=embeds, view=v, allowed_mentions=NO_MENTIONS)
         await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now)
         try:
             await msg.pin(reason=f"Momentum Fleet tracker {e.week}")
@@ -138,10 +147,10 @@ class Publisher:
         if ref is None or not latest or latest[0].id != e.id:
             return await self.refresh_tracker(enrollment_id)
         channel = await self.personal_channel(e.guild_id, e.user_id)
-        embed, v, _ = self.render(wd)
+        embeds, v, _ = self.render(wd)
         now = self.bot.clock.now()
         # silent: the check-in summary just above is the one notification (owner 2026-12-07)
-        msg = await channel.send(embed=embed, view=v, allowed_mentions=NO_MENTIONS, silent=True)
+        msg = await channel.send(embeds=embeds, view=v, allowed_mentions=NO_MENTIONS, silent=True)
         await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now)
         try:
             await msg.pin(reason=f"Momentum Fleet tracker {e.week}")
@@ -160,10 +169,10 @@ class Publisher:
         ref = await self.bot.repos.messages.get(wd.enrollment.guild_id, "tracker", str(enrollment_id))
         if ref is None:
             return False
-        embed, v, _ = self.render(wd, page)
+        embeds, v, _ = self.render(wd, page)
         try:
             channel = self.bot.get_channel(ref[0]) or await self.bot.fetch_channel(ref[0])
-            await channel.get_partial_message(ref[1]).edit(embed=embed, view=v)  # type: ignore[union-attr]
+            await channel.get_partial_message(ref[1]).edit(embeds=embeds, view=v)  # type: ignore[union-attr]
             return True
         except discord.NotFound:
             log.warning("Tracker message for enrollment %s is gone; /admin rebuild-tracker can recreate it", enrollment_id)

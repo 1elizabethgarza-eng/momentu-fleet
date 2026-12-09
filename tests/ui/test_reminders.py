@@ -149,8 +149,9 @@ async def test_limits_and_bad_input(bot):
 class QuickChannel(MentionChannel):
     """Remembers silent sends and its newest message, like Discord's channel.last_message_id."""
 
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False):
-        return await super().send(content, embed=embed, view=view, allowed_mentions=allowed_mentions, silent=silent)
+    async def send(self, content=None, *, embed=None, embeds=None, view=None, allowed_mentions=None, silent=False):
+        return await super().send(content, embed=embed, embeds=embeds, view=view, allowed_mentions=allowed_mentions,
+                                  silent=silent)
 
     @property
     def last_message_id(self):

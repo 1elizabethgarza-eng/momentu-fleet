@@ -38,14 +38,14 @@ async def test_numbers_only_button_switches_the_card_and_is_saved(bot):
     assert not await bot.repos.members.numbers_only(GUILD, A)
     i = await press(bot, f"mf:trk:style:{e.id}", A, ephemeral=False)
     kind, kw = i.response.calls[0]
-    text = kw["embed"].description
+    text = kw["embeds"][-1].description
     assert kind == "edit" and "Pending" not in text and "M  T  W" not in text
     assert "0/5 · Gym 41" in text.split("\n") and "**Progress**" in text     # no daily squares before the count
     assert await bot.repos.members.numbers_only(GUILD, A)
     labels = [getattr(x, "label", None) for x in kw["view"].children]
     assert "Show squares" in labels
     i = await press(bot, f"mf:trk:style:{e.id}", A, ephemeral=False)
-    assert "⬛" in i.response.calls[0][1]["embed"].description
+    assert "⬛" in i.response.calls[0][1]["embeds"][-1].description
     assert not await bot.repos.members.numbers_only(GUILD, A)
 
 

@@ -58,6 +58,8 @@ class FakeMessage:
         for k in ("content", "embed"):
             if k in kw:
                 setattr(self, k, kw[k])
+        if "embeds" in kw:                       # the goals card: badge + goals; .embed is the goals part
+            self.embeds, self.embed = list(kw["embeds"]), kw["embeds"][-1]
         if "attachments" in kw:
             self.files = list(kw["attachments"])
 
@@ -66,8 +68,10 @@ class FakeChannel:
     def __init__(self, cid, name):
         self.id, self.name, self.messages = cid, name, {}
 
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False, files=None):
-        m = FakeMessage(self, content, embed, view)
+    async def send(self, content=None, *, embed=None, embeds=None, view=None, allowed_mentions=None, silent=False,
+                   files=None):
+        m = FakeMessage(self, content, embeds[-1] if embeds else embed, view)
+        m.embeds = list(embeds) if embeds else [embed] if embed else []
         m.silent, m.files = silent, list(files or [])
         self.messages[m.id] = m
         return m

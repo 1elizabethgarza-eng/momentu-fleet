@@ -169,14 +169,21 @@ async def test_intro_cards_get_the_button_once_after_deploy(bot):  # noqa: F811
     assert item is not None and item.payload == {"what": "intros"}
 
 
-async def test_goals_card_shows_the_profile_picture_on_the_right(bot):  # noqa: F811
+async def test_goals_card_has_a_badge_with_the_picture_above_the_goals(bot):  # noqa: F811
     from momentum_fleet.render import layout
     eid = await enroll_via_ui(bot)
     wd = await bot.tracker_svc.week_data(eid, bot.clock.now())
     layout.AVATARS[USER] = "https://cdn.discordapp.com/avatars/42/x.png?size=128"
     try:
-        embed, _, _ = bot.publisher.render(wd)
-        assert embed.thumbnail.url.endswith("size=128") and embed.author.icon_url is None
+        (badge, goals), view, _ = bot.publisher.render(wd)      # one message, two parts (owner 2026-12-09)
+        assert badge.thumbnail.url.endswith("size=128") and badge.title and not badge.description
+        assert goals.title is None and goals.thumbnail.url is None and goals.description
+        assert badge.color == goals.color
+        rows = {}
+        for b in view.children:
+            rows.setdefault(b.row, []).append(b.label)
+        assert rows[0] == ["Check in", "Numbers only"] and rows[1] == ["My intro", "Color"]
+        assert rows[2] == ["Goal Details", "History"]
     finally:
         layout.AVATARS.pop(USER)
 
@@ -185,7 +192,7 @@ async def test_goals_cards_are_redrawn_once_after_deploy(bot):  # noqa: F811
     from momentum_fleet.ui.monthly_ui import deliver, queue
     eid = await enroll_via_ui(bot)
     await queue(bot, bot.clock.now())
-    item = await bot.repos.outbox.get(f"monthly:trackers:{GUILD}:v2")
+    item = await bot.repos.outbox.get(f"monthly:trackers:{GUILD}:v3")
     assert item is not None and item.payload == {"what": "trackers"}
     calls = []
     real = bot.publisher.refresh_tracker
