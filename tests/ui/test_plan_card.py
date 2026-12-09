@@ -36,6 +36,7 @@ async def test_under_100_card_then_plan_required_then_cleared(bot):  # noqa: F81
     bot.clock.set(MON_9PM + timedelta(days=1))
     i = await press(bot, f"mf:ci:open:{eid}:2027-01-05", ephemeral=False)
     assert "Write your plan first" in i.last()                                    # no plan, no next check-in
+    assert ids(i.view()) == [f"mf:pl:open:{eid}:2027-01-04"]                      # button works even if card deleted
 
     i = await press(bot, f"mf:pl:open:{eid}:2027-01-04", user=43, ephemeral=False)
     assert "another member" in i.last()

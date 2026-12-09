@@ -35,8 +35,8 @@ def headline(member_mention: str, done: int, reported: int, required: bool, on_t
         icon, when = "🌿", "Rest day"
     else:
         icon, when = ("✅", "On time") if on_time else ("⏰", "Late")
-        if strict:
-            when = f"{round(100 * done / reported) if reported else 100}%"   # all skipped: nothing missed
+        if strict and reported:   # every goal skipped (nothing due today): keep On time / Late, not a fake 100%
+            when = f"{round(100 * done / reported)}%"
     return f"{icon} {member_mention} · {when} · {done}/{reported} goals"
 
 

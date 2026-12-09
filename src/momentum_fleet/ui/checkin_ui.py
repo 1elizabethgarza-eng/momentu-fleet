@@ -119,7 +119,8 @@ async def show_editor(bot: MomentumBot, interaction: discord.Interaction, eid: i
     except CheckinError as exc:
         raise UserFacingError(str(exc)) from exc
     from . import plan_ui
-    await plan_ui.require_plan(bot, ed.enrollment, ed.day)
+    if await plan_ui.require_plan(bot, interaction, ed.enrollment, ed.day):
+        return
     if page is not None:
         ed.draft.page = page
         await bot.checkin_svc.save(ed)
@@ -436,7 +437,8 @@ async def publish(bot, interaction, args) -> None:
         await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed, notice=_problems(blockers))
         return
     from . import plan_ui
-    await plan_ui.require_plan(bot, ed.enrollment, ed.day)   # Strict mode: no plan, no next check-in
+    if await plan_ui.require_plan(bot, interaction, ed.enrollment, ed.day):   # Strict mode: no plan, no check-in
+        return
     await interaction.response.defer()
     result = await bot.checkin_svc.publish(ed)
     receipt_url = None

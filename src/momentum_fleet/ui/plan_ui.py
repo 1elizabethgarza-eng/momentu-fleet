@@ -21,7 +21,7 @@ from ..domain.enrollment import EnrollmentStatus
 from ..render.receipt import day_counts
 from . import components as c
 from .publisher import NO_MENTIONS
-from .router import UserFacingError, route
+from .router import UserFacingError, reply, route
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
@@ -46,7 +46,7 @@ MODAL_TITLE = "Your plan for tomorrow"
 FIELD = "Your plan (short is fine)"
 PLAN_MAX = 500
 SAVED = "✅ Plan saved. Now go hit 100%."
-NEED_PLAN = "✍️ **Write your plan first.** Strict mode: your plan for tomorrow comes before your next check-in. {link}"
+NEED_PLAN = "✍️ **Write your plan first.** Strict mode: your plan for tomorrow comes before your next check-in."
 NOT_YOURS = "That plan belongs to another member. 🙂"
 
 
@@ -76,11 +76,17 @@ async def _delete(bot: MomentumBot, channel_id: int, message_id: int) -> None:
         pass
 
 
-async def require_plan(bot: MomentumBot, e: Enrollment, day: date) -> None:
-    """Strict mode: a check-in for a later day waits until the open plan is written."""
+async def require_plan(bot: MomentumBot, interaction: discord.Interaction, e: Enrollment, day: date) -> bool:
+    """Strict mode: a check-in for a later day waits until the open plan is written. When blocked, answers privately
+    with a Write my plan button (works even if the card was deleted) and returns True."""
     p = await bot.repos.plans.unwritten_before(e.id, day)
-    if p is not None:
-        raise UserFacingError(NEED_PLAN.format(link=c.jump(e.guild_id, p.channel_id, p.message_id)))
+    if p is None:
+        return False
+    v = c.view()
+    c.button(v, WRITE, c.cid("pl", "open", e.id, p.local_date.isoformat()), style=discord.ButtonStyle.primary,
+             emoji="✍️")
+    await reply(interaction, NEED_PLAN, view=v)
+    return True
 
 
 async def after_publish(bot: MomentumBot, e: Enrollment, day: date, created: bool) -> None:
