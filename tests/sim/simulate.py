@@ -432,8 +432,8 @@ class Sim:
             for m in boards:
                 found = re.search(r"· (\d+)/(\d+)$", m.content.splitlines()[0])
                 lines = m.content.splitlines()
-                done = sum(x.count("<@") for x in lines if x.startswith("✅"))
-                due = done + sum(x.count("<@") for x in lines if x.startswith("👀"))
+                done = sum(1 for x in lines if x.startswith("✅"))
+                due = done + sum(1 for x in lines if x.startswith("👀"))
                 if found and (int(found.group(1)), int(found.group(2))) != (done, due):
                     prob.append(f"board counts {found.group(0)} != {done}/{due}")
         # scoring sanity: every snapshot progress within 0..1
