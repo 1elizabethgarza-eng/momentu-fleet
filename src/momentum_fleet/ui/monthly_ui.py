@@ -316,9 +316,9 @@ async def queue(bot: MomentumBot, now: datetime) -> None:
     """Every tick: the one-time offer after a member's first week, and the month-end check on the 1st (8 AM)."""
     gid = bot.cfg.guild.guild_id
     svc = bot.setup_svc.monthly
-    # Once after the deploy: intro cards posted before monthly goals get the 🎯 Monthly goals button (edits only,
+    # Once after a deploy that adds intro card buttons (v1: 🎯 Monthly goals, v2: 🏁 Number goals; edits only,
     # no notifications) (owner 2026-12-09).
-    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:intros:{gid}:v1", kind="monthly", guild_id=gid,
+    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:intros:{gid}:v2", kind="monthly", guild_id=gid,
                                    payload={"what": "intros"}, due=now, now=now)
     for m in await bot.repos.members.list_bound(gid):
         uid = m.user_id

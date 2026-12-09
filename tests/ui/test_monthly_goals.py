@@ -165,7 +165,7 @@ async def test_intro_cards_get_the_button_once_after_deploy(bot):  # noqa: F811
     from momentum_fleet.ui.monthly_ui import queue
     await queue(bot, bot.clock.now())
     await queue(bot, bot.clock.now())
-    item = await bot.repos.outbox.get(f"monthly:intros:{GUILD}:v1")
+    item = await bot.repos.outbox.get(f"monthly:intros:{GUILD}:v2")
     assert item is not None and item.payload == {"what": "intros"}
 
 
