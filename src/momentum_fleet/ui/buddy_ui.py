@@ -13,6 +13,7 @@ import discord
 from discord import app_commands
 
 from ..domain.calendar import WeekId
+from ..render.layout import mention
 from ..services.buddy_svc import BuddyError, names
 from ..texts import buddies as txt
 from ..texts import community as ctxt
@@ -93,7 +94,7 @@ async def report_submit(bot, interaction, args) -> None:
     s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
     if s and s.alert_channel_id:
         r = await bot.repos.buddies.report(rid)
-        text = txt.REPORT_ADMIN.format(id=rid, week=week, reporter=f"<@{uid}>", buddies=names(r.buddy_ids),
+        text = txt.REPORT_ADMIN.format(id=rid, week=week, reporter=mention(uid), buddies=names(r.buddy_ids),
                                        note=f"> {r.note}\n" if r.note else "")
         try:
             from . import notify

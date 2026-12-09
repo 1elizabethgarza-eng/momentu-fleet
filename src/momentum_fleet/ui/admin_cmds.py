@@ -11,6 +11,7 @@ from discord import app_commands
 
 from ..db.repos.guilds import ALL_CHANNEL_KEYS
 from ..domain import permissions as perms
+from ..render.layout import mention
 from ..services.admin_svc import EDITABLE_SETTINGS, NotConfiguredError
 
 if TYPE_CHECKING:
@@ -101,7 +102,7 @@ def register(bot: MomentumBot) -> None:
             return
         previous = await bot.admin_svc.bind_member(interaction.guild_id, interaction.user.id, member.id, channel.id,
                                                    bot.clock.now(), reason)
-        note = f" It was previously linked to <@{previous}>, who now has no channel." if previous else ""
+        note = f" It was previously linked to {mention(previous)}, who now has no channel." if previous else ""
         miss = perms.missing("personal", {n for n in perms.REQUIRED["personal"]
                                           if getattr(channel.permissions_for(interaction.guild.me), n, False)})
         warn = f"\n⚠️ The bot is missing in that channel: {', '.join(miss)}." if miss else ""
@@ -242,7 +243,7 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
             c.button(v, "Withdraw week", c.cid("pr", "dec", x.id, "withdraw"))
             c.button(v, "Deny", c.cid("pr", "dec", x.id, "deny"), style=discord.ButtonStyle.danger)
             await interaction.followup.send(
-                f"<@{e.user_id}> · **{e.week}** · pause {format_date(p.plan.start)} → back "
+                f"{mention(e.user_id)} · **{e.week}** · pause {format_date(p.plan.start)} → back "
                 f"{format_date(p.plan.return_date)}. Approval only covers days from today on.",
                 view=v, ephemeral=True, allowed_mentions=NO_MENTIONS)
 
@@ -323,7 +324,7 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
                                      action="post-voice-call", target=str(week), now=bot.clock.now())
         how = " with the “Drop your voice note here” thread" if bot.cfg.voice_thread else ""
-        who = ", ".join(f"<@{u}>" for u in invited) or "nobody new"
+        who = ", ".join(mention(u) for u in invited) or "nobody new"
         await interaction.followup.send(f"Call for voice notes posted{how}. Invited: {who}.", ephemeral=True,
                                         allowed_mentions=discord.AllowedMentions.none())
 
@@ -349,7 +350,7 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         for n in notes:
             secs = f" · {round(n.duration_secs)} s" if n.duration_secs else ""
             topic = f" · “{n.topic}”" if n.topic else ""
-            lines.append(f"• <@{n.user_id}> · {label[n.status]}{secs}{topic}")
+            lines.append(f"• {mention(n.user_id)} · {label[n.status]}{secs}{topic}")
             if n.kind == "text":
                 lines.append(f"  ✍️ {n.text_body}")
             elif n.status != "draft" and n.file_path and Path(n.file_path).exists() and len(files) < 10:
@@ -372,7 +373,7 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         if not rows:
             await interaction.response.send_message(head + "\nNone yet.", ephemeral=True)
             return
-        lines = [f"{'🧪' if r['dry_run'] else '📣'} stage {r['stage']} · <@{r['user_id']}> · {r['iso_week']} · "
+        lines = [f"{'🧪' if r['dry_run'] else '📣'} stage {r['stage']} · {mention(r['user_id'])} · {r['iso_week']} · "
                  f"{r['local_date']}" for r in rows]
         await interaction.response.send_message(head + "\n" + "\n".join(lines) +
                                                 "\n🧪 = recorded only (not sent) · 📣 = sent", ephemeral=True,
@@ -470,7 +471,7 @@ def register_community(bot: MomentumBot, group: app_commands.Group, admin_check)
             c.button(v, "Anonymize", c.cid("dr", "dec", r.id, "anonymize"), style=discord.ButtonStyle.primary)
             c.button(v, "Delete", c.cid("dr", "dec", r.id, "delete"), style=discord.ButtonStyle.danger)
             c.button(v, "Deny", c.cid("dr", "dec", r.id, "deny"))
-            await interaction.followup.send(f"Request #{r.id} from <@{r.user_id}> · {r.created_at[:10]}", view=v,
+            await interaction.followup.send(f"Request #{r.id} from {mention(r.user_id)} · {r.created_at[:10]}", view=v,
                                             ephemeral=True, allowed_mentions=NO_MENTIONS)
 
 

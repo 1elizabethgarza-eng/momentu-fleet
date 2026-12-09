@@ -18,6 +18,7 @@ from ..domain.goals import GoalDef
 from ..domain.scoring import WeeklyScore, score_week
 from ..domain.themes import Theme, progress_bar
 from ..render import tracker as tracker_render
+from ..render.layout import mention
 from ..render.receipt import ProofLink, render_receipt
 from ..texts.messages import CREW_COMING
 from .enrollment_svc import EnrollmentService
@@ -126,7 +127,7 @@ class TrackerService:
             for u in sorted(u for u in [e.user_id, *crew] if u in shown):
                 m = await self.r.members.get(e.guild_id, u)
                 names.append(f"{icons[shown[u]]} " + (f"<#{m.personal_channel_id}>" if m and m.personal_channel_id
-                                                       else f"<@{u}>"))
+                                                       else mention(u)))
             lines.append(" · ".join(names))
         elif await self.crew_coming(e, now):
             lines.append(CREW_COMING)

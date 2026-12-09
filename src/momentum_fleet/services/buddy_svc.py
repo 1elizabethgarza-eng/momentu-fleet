@@ -28,7 +28,7 @@ from ..domain.calendar import (
     week_finalize_instant,
 )
 from ..domain.enrollment import EnrollmentStatus
-from ..render.layout import CONTENT_MAX, truncate
+from ..render.layout import CONTENT_MAX, mention, truncate
 from ..texts import approved
 from ..texts import buddies as txt
 from .accountability_svc import AccountabilityService
@@ -45,7 +45,7 @@ class BuddyError(ValueError):
 
 
 def names(user_ids: list[int] | tuple[int, ...]) -> str:
-    ms = [f"<@{u}>" for u in user_ids]
+    ms = [mention(u) for u in user_ids]
     return ms[0] if len(ms) == 1 else ", ".join(ms[:-1]) + " and " + ms[-1] if ms else "your buddy"
 
 
@@ -131,7 +131,7 @@ class BuddyService:
         lines = [head, ""]
         profiles = await self.r.buddies.profiles(self.guild_id, buddies)
         for b in buddies:
-            lines.append(txt.GOALS_HEADER.format(name=f"<@{b}>"))
+            lines.append(txt.GOALS_HEADER.format(name=mention(b)))
             lines += await self.goal_lines(week, b)
             if profiles[b].big_why:
                 lines.append(txt.BIG_WHY_OF.format(why=profiles[b].big_why))
@@ -238,10 +238,10 @@ class BuddyService:
                     self._dry_logged.add(key)
                     log.info("DRY_RUN buddy (not applied): <@%s> would lose their buddy for %s (Strict miss)",
                              s.user_id, week)
-                    out.append(f"DRY_RUN strict_miss <@{s.user_id}>")
+                    out.append(f"DRY_RUN strict_miss {mention(s.user_id)}")
                 continue
             if await self.r.buddies.remove(self.guild_id, week, s.user_id, reason, now):
-                out.append(f"{reason} <@{s.user_id}>")
+                out.append(f"{reason} {mention(s.user_id)}")
                 await self.r.audit.record(guild_id=self.guild_id, actor_id=0, action=f"buddies.out.{reason}",
                                           target=f"{s.user_id}:{week}", now=now)
                 if reason == "strict_miss":
@@ -278,7 +278,7 @@ class BuddyService:
         for m in target.members:
             mtz = await self._tz(week, m)
             await self._queue(f"buddy:joined:{self.guild_id}:{week}:{m}:{alone}:{stamp}", m,
-                              txt.JOINED_YOU.format(member=f"<@{alone}>"), now, due=morning(now, mtz),
+                              txt.JOINED_YOU.format(member=mention(alone)), now, due=morning(now, mtz),
                               not_after=week_finalize_instant(week, mtz), buttons=cheer_buttons(week, m), week=week)
 
     # ------------------------------------------------------------------ nudges, halfway check, thank-you
@@ -307,7 +307,7 @@ class BuddyService:
                     due = max(now, local_instant(d + timedelta(days=1), rules.NUDGE_TIME, btz))
                     n += await self._queue(
                         f"buddy:nudge:{self.guild_id}:{week}:{e.user_id}:{d}:{b}", b,
-                        txt.NUDGE.format(buddy=f"<@{e.user_id}>"), now, due=due,
+                        txt.NUDGE.format(buddy=mention(e.user_id)), now, due=due,
                         not_after=local_instant(d + timedelta(days=2), time(0), btz),
                         buttons=cheer_buttons(week, b), week=week,
                         extra={"unless_reported": [e.id, d.isoformat()]})
@@ -326,7 +326,7 @@ class BuddyService:
                 half = rules.halfway_instant(week, tz)
                 if half <= now < local_instant(week.monday + timedelta(days=4), time(0), tz):
                     why = profiles[u].big_why
-                    lines = [txt.HALFWAY.format(member=f"<@{u}>"),
+                    lines = [txt.HALFWAY.format(member=mention(u)),
                              txt.HALFWAY_WHY.format(why=why) if why else txt.HALFWAY_NO_WHY.format(
                                  line=approved.PRINCIPLE),
                              txt.HALFWAY_BUDDIES.format(buddies=names(others), verb="is" if len(others) == 1 else "are")]
@@ -338,7 +338,7 @@ class BuddyService:
                 if thanks <= now < until:
                     n += await self._queue(
                         f"buddy:thanks:{self.guild_id}:{week}:{u}", u,
-                        txt.THANKS_PROMPT.format(member=f"<@{u}>", buddies=names(others)), now, not_after=until,
+                        txt.THANKS_PROMPT.format(member=mention(u), buddies=names(others)), now, not_after=until,
                         buttons=[["🙏 Thank my buddy", f"mf:bd:ty:{week}:{u}"]], week=week)
         return n
 
@@ -357,7 +357,7 @@ class BuddyService:
         for b in buddies:
             key = f"buddy:cheer:{self.guild_id}:{week}:{sender}:{b}:{kind}:{today}"
             btz = await self._tz(week, b)
-            if await self._queue(key, b, line.format(sender=f"<@{sender}>"), now,
+            if await self._queue(key, b, line.format(sender=mention(sender)), now,
                                  not_after=week_finalize_instant(week, btz) + timedelta(days=1),
                                  buttons=cheer_buttons(week, b), week=week):
                 sent.append(b)
@@ -371,7 +371,7 @@ class BuddyService:
         if not buddies:
             raise BuddyError(txt.NOT_PAIRED)
         note = " ".join(note.split())[:300]
-        content = txt.THANKS_RECEIVED.format(sender=f"<@{sender}>") + (
+        content = txt.THANKS_RECEIVED.format(sender=mention(sender)) + (
             "\n" + txt.THANKS_NOTE.format(note=note) if note else "")
         sent, keys = [], []
         for b in buddies:
@@ -416,7 +416,7 @@ class BuddyService:
         for i, g in enumerate(groups, 1):
             tags = []
             for u in g.members:
-                t = f"<@{u}>"
+                t = mention(u)
                 if profiles[u].delivery == "dm":
                     t += " ✉️" + ("⚠️" if profiles[u].dm_blocked else "")
                 if u in moved:
@@ -425,14 +425,14 @@ class BuddyService:
             lines.append(f"{i}. {'⚔️ ' if g.strict else ''}{' · '.join(tags)}")
         removed = [s for s in slots if s.status == "removed"]
         if removed:
-            lines.append("**Out this week:** " + ", ".join(f"<@{s.user_id}> ({s.reason})" for s in removed))
+            lines.append("**Out this week:** " + ", ".join(f"{mention(s.user_id)} ({s.reason})" for s in removed))
         blocks = await self.r.buddies.blocks(self.guild_id)
         if blocks:
-            lines.append("**Don't pair again:** " + ", ".join(" & ".join(f"<@{u}>" for u in sorted(b)) for b in blocks))
+            lines.append("**Don't pair again:** " + ", ".join(" & ".join(mention(u) for u in sorted(b)) for b in blocks))
         reports = await self.r.buddies.reports(self.guild_id, status="open")
         if reports:
             lines.append("**Open reports:** " + "; ".join(
-                f"#{r.id} <@{r.reporter_id}> ({r.week})" + (f": {r.note}" if r.note else "") for r in reports))
+                f"#{r.id} {mention(r.reporter_id)} ({r.week})" + (f": {r.note}" if r.note else "") for r in reports))
         lines.append("_✉️ = gets buddy messages by DM · ⚠️ = DMs closed, using their channel_")
         return lines
 
@@ -443,7 +443,7 @@ class BuddyService:
     async def _active_group(self, week: WeekId, user_id: int) -> BuddyGroup:
         s = await self.r.buddies.slot(self.guild_id, week, user_id)
         if s is None or s.status != "active":
-            raise BuddyError(f"<@{user_id}> isn't in a buddy group in {week}.")
+            raise BuddyError(f"{mention(user_id)} isn't in a buddy group in {week}.")
         g = next((g for g in await self.r.buddies.groups(self.guild_id, week) if g.id == s.group_id), None)
         assert g is not None
         return g
@@ -456,7 +456,8 @@ class BuddyService:
                 raise BuddyError("Those two are already in the same group.")
             new_a = [b if m == a else m for m in ga.members]
             new_b = [a if m == b else m for m in gb.members]
-            lines = [f"**Swap** <@{a}> ⇄ <@{b}> for {week}:", f"• {names(sorted(new_a))}", f"• {names(sorted(new_b))}"]
+            lines = [f"**Swap** {mention(a)} ⇄ {mention(b)} for {week}:",
+                     f"• {names(sorted(new_a))}", f"• {names(sorted(new_b))}"]
         elif kind == "move":
             gb = await self._active_group(week, b)
             if ga.id == gb.id:
@@ -464,7 +465,7 @@ class BuddyService:
             if len(gb.members) >= rules.MAX_GROUP:
                 raise BuddyError("That group already has three members. Use `/admin pairs-swap` instead.")
             left = [m for m in ga.members if m != a]
-            lines = [f"**Move** <@{a}> into the group of {names(gb.members)} for {week}:",
+            lines = [f"**Move** {mention(a)} into the group of {names(gb.members)} for {week}:",
                      f"• New group: {names(sorted([*gb.members, a]))}"]
             if len(left) == 1:
                 lines.append(f"• {names(left)} would be left alone, so they'll be placed in another group "
@@ -473,7 +474,7 @@ class BuddyService:
                 lines.append(f"• {names(left)} stay together.")
         elif kind == "out":
             left = [m for m in ga.members if m != a]
-            lines = [f"**Take** <@{a}> **out of buddies** for {week}."]
+            lines = [f"**Take** {mention(a)} **out of buddies** for {week}."]
             if len(left) == 1:
                 lines.append(f"• {names(left)} will be placed in another group (or finish solo).")
         else:

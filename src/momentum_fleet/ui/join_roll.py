@@ -16,6 +16,7 @@ import discord
 
 from ..domain.calendar import WeekId
 from ..domain.enrollment import EnrollmentStatus
+from ..render.layout import mention
 from .publisher import NO_MENTIONS
 
 if TYPE_CHECKING:
@@ -31,7 +32,7 @@ Joined = list[tuple[int, int | None]]   # (user ID, goals channel ID or None), i
 
 
 def _entry(user_id: int, channel_id: int | None) -> str:
-    return f"<@{user_id}> 👉 <#{channel_id}>" if channel_id else f"<@{user_id}>"
+    return f"{mention(user_id)} 👉 <#{channel_id}>" if channel_id else mention(user_id)
 
 
 def lines(week: WeekId, people: Joined) -> list[str]:

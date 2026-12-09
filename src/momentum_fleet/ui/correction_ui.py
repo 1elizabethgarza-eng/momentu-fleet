@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import discord
 
 from ..domain.calendar import format_date
+from ..render.layout import mention
 from ..services.correction_svc import ACTIONS, CorrectionError, CorrectionPlan
 from ..texts import messages
 from . import components as c
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
 
 def preview_text(p: CorrectionPlan) -> str:
     lines = [f"**Correction preview — {ACTIONS[p.action]}**",
-             f"Member: <@{p.user_id}> · Date: **{format_date(p.date)}**",
+             f"Member: {mention(p.user_id)} · Date: **{format_date(p.date)}**",
              f"Before: {p.before}" if p.before else "",
              f"After: **{p.after}**",
              f"Reason (shown to the member): {p.reason}"]

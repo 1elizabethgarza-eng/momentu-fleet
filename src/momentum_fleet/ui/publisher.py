@@ -11,6 +11,7 @@ import discord
 
 from ..domain.enrollment import EnrollmentStatus
 from ..render import tracker as tracker_render
+from ..render.layout import mention
 from ..services.tracker_svc import WeekData
 from . import components as c
 
@@ -184,7 +185,7 @@ class Publisher:
         wd = await self.bot.tracker_svc.week_data(enrollment_id, now)
         e = wd.enrollment
         report = next(r for r in wd.reports if r.local_date == day)
-        text = self.bot.tracker_svc.receipt_text(wd, day, f"<@{e.user_id}>", corrected)
+        text = self.bot.tracker_svc.receipt_text(wd, day, mention(e.user_id), corrected)
         channel = await self.personal_channel(e.guild_id, e.user_id)
         if report.receipt_message_id:
             try:

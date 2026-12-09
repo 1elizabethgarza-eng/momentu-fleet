@@ -196,3 +196,15 @@ def test_board_star_for_a_comeback():
     rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.COMEBACK), BoardRow(3, BoardStatus.LOST)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
     assert lines == ["📋 **Fleet status · Tue, Jan 5** · 1/1", "✅ <@1>", "🌟 <@2>", "💀 <@3>"]
+
+
+def test_known_names_show_as_plain_text():
+    """Owner 2026-12-09: muted mentions showed as "@Unknown User"; a known name is shown in bold instead."""
+    from momentum_fleet.render import layout
+    layout.NAMES[77] = "Steffi_*"
+    try:
+        assert layout.mention(77) == r"**Steffi\_\***"
+        assert layout.mention(78) == "<@78>"       # not looked up yet: still a mention
+        assert layout.mention(-1) == "_former member_"
+    finally:
+        layout.NAMES.pop(77)

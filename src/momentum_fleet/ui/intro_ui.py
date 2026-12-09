@@ -30,6 +30,7 @@ from ..domain.intros import (
     hope_labels,
     unique_name,
 )
+from ..render.layout import mention
 from ..texts import intros as txt
 from . import components as c
 from .notify import post_to_id
@@ -162,11 +163,11 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
     member = await bot.repos.members.get(gid, uid)
     own = member.personal_channel_id if member else None
     display = card_name(intro, display)
-    embed, mention = card_embed(intro, display, own), f"<@{uid}>"
+    embed, who = card_embed(intro, display, own), mention(uid)
     refs: dict[str, int | None] = {}
     link = None
     if own and (not intro.card_message_id or intro.card_channel_id != own):   # none yet, or the channel was replaced
-        msg = await (await _channel(bot, own)).send(mention, embed=embed, view=card_view(uid),
+        msg = await (await _channel(bot, own)).send(who, embed=embed, view=card_view(uid),
                                                     allowed_mentions=NO_MENTIONS)
         refs.update(card_channel_id=own, card_message_id=msg.id)
         link = msg.jump_url
@@ -179,14 +180,14 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
     s = await bot.repos.guilds.get(gid)
     intro_ch = s.channel("introductions") if s else 0
     if intro_ch and not intro.intro_message_id:
-        msg = await (await _channel(bot, intro_ch)).send(mention, embed=card_embed(intro, display, own),
+        msg = await (await _channel(bot, intro_ch)).send(who, embed=card_embed(intro, display, own),
                                                          view=card_view(uid), allowed_mentions=NO_MENTIONS)
         refs.update(intro_channel_id=intro_ch, intro_message_id=msg.id)
         link = msg.jump_url
     await bot.repos.intros.set_refs(gid, uid, now, **refs)
     board = s.channel("main_board") if s else 0
     if welcome and board and not intro.welcome_message_id and link:
-        text = txt.WELCOME.format(member=mention, link=link, channel=f"<#{own}>" if own else "their channel")
+        text = txt.WELCOME.format(member=who, link=link, channel=f"<#{own}>" if own else "their channel")
         msg = await (await _channel(bot, board)).send(
             text, allowed_mentions=discord.AllowedMentions(everyone=False, roles=False,
                                                            users=[discord.Object(id=uid)]))
@@ -306,13 +307,13 @@ async def _finish(bot: MomentumBot, interaction: discord.Interaction, intro: Int
             try:
                 await create_personal_channel(bot, gid, uid, intro.channel_name, display)
             except ChannelError as exc:
-                await _alert(bot, gid, txt.ADMIN_FAILED.format(member=f"<@{uid}>", error=exc))
+                await _alert(bot, gid, txt.ADMIN_FAILED.format(member=mention(uid), error=exc))
                 await reply(interaction, txt.CHANNEL_FAILED)
                 return
         await post_cards(bot, await bot.repos.intros.get(gid, uid), display, welcome=True)
         member = await bot.repos.members.get(gid, uid)
         channel = f"<#{member.personal_channel_id}>"
-        await _alert(bot, gid, txt.ADMIN_NEW.format(member=f"<@{uid}>", channel=channel))
+        await _alert(bot, gid, txt.ADMIN_NEW.format(member=mention(uid), channel=channel))
         await reply(interaction, txt.CREATED.format(channel=channel), view=_continue_view())
     finally:
         _busy.discard(uid)

@@ -36,6 +36,7 @@ from ..domain.calendar import (
 )
 from ..domain.enrollment import EnrollmentStatus
 from ..domain.scoring import attendance, score_week
+from ..render.layout import mention
 from ..render.leaderboard import LeaderRow
 from ..render.status_board import BoardRow, BoardStatus
 from ..texts import approved, messages
@@ -270,7 +271,7 @@ class AccountabilityService:
             for action in strikes.due_actions(state, lost, e.strict):
                 if not await self.r.strikes.record(e.id, action.day, action.stage, self.dry_run, now):
                     continue
-                line = f"stage {action.stage} · <@{e.user_id}> · {e.week} · {format_date(action.day)}"
+                line = f"stage {action.stage} · {mention(e.user_id)} · {e.week} · {format_date(action.day)}"
                 if self.dry_run:
                     log.info("DRY_RUN strike (not sent): %s", line)
                     out.append("DRY_RUN " + line)

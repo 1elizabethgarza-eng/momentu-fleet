@@ -29,6 +29,7 @@ from ..render.status_board import render_board
 from ..render.theme_post import render_reflection, render_theme_post
 from ..texts import messages
 from ..ui import notify
+from ..ui.names import refresh_names
 from ..ui.publisher import NoChannelError
 from .jobs import (
     ANNOUNCEMENT_GRACE,
@@ -82,6 +83,11 @@ class Worker:
         acc = bot.accountability
         s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
         await bot.repos.heartbeat.tick(now)
+        if not bot.dry_run:
+            try:
+                await refresh_names(bot, now)   # plain-text names instead of "@Unknown User" (owner 2026-12-09)
+            except Exception:
+                log.exception("name lookup failed")
         await acc.end_pauses(now)
         await acc.queue_registration_reminders(now)
         await acc.queue_daily_reminders(now)

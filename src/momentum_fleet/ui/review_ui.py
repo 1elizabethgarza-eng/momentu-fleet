@@ -20,6 +20,7 @@ from ..domain import enrollment as enr
 from ..domain.calendar import WeekId, get_zone, local_date
 from ..domain.enrollment import EnrollmentStatus
 from ..domain.scoring import format_percent, score_week
+from ..render.layout import mention
 from . import components as c
 from . import notify
 from .publisher import NO_MENTIONS
@@ -113,7 +114,7 @@ async def save(bot, interaction, args) -> None:
     if not text:
         raise UserFacingError("Write a few words first. 🙂")
     review = "\n".join(f"> {line}" if line.strip() else ">" for line in text.splitlines())
-    content = POST_TEXT.format(member=f"<@{e.user_id}>", week=e.week.iso_week, totals=await totals(bot, e),
+    content = POST_TEXT.format(member=mention(e.user_id), week=e.week.iso_week, totals=await totals(bot, e),
                                review=review)
     channel = await notify.channel_for(bot, "weekly_leaderboard")
     ref = await bot.repos.messages.get(e.guild_id, POST, str(e.id))
