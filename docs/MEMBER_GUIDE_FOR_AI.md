@@ -48,6 +48,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   your goals card to the bottom of your channel.
 - Rest days never count against you.
 - **Three missed check-ins in a row** end your challenge for that week (one miss in Strict mode).
+- Missed a day? At 8 AM your time you get "📅 No check-in yesterday" in your channel, with a button to report it
+  late. It disappears once you check in. Nothing from the bot notifies anyone between midnight and 8 AM.
 - If you miss a check-in, the bot posts a short, neutral notice in your goals channel.
 
 ## Your goals card
@@ -58,7 +60,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **Progress**: your % for the week.
 - **Challenge fleet**: how many people who joined the challenge on time checked in today (people on a rest day aren't counted).
 - **Your crew**: how many in your buddy crew checked in today, followed by links to their channels
-  (⛵ checked in, ⚓ not yet, 💤 rest day, 💀 out of this week's challenge).
+  (⛵ checked in, 👀 not yet, 💤 rest day, 💀 out of this week's challenge).
 - Before Monday's pairing the card says "Crew is set Monday at 1 PM".
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
@@ -91,7 +93,7 @@ join it (up to 20). Times show a live countdown.
   ("🎯 Name · 7/10 quick goals · 70%"). Your card closes; tomorrow you start a new one.
 - When a goal's time is up, the card shows ⏰ and you get a private DM (if your DMs are open).
 - The channel is notified once a day per member: when you finish **all** your goals ("🏆 Name · 3/3 quick goals ·
-  100% 🎉"), or, if some are left, when your day ends at midnight your time ("🎯 Name · 3/5 quick goals · 60%").
+  100% 🎉"), or, if some are left, at 8 AM the next morning, your time ("🎯 Name · 3/5 quick goals · 60%").
 - A new day's card offers to bring over goals you didn't finish. Unfinished cards disappear after 3 days.
 - Plain messages in quick-goals are still welcome; the card is optional.
 
@@ -102,7 +104,7 @@ you're paused, your goals channel moves to the On Pause / Vacation section and r
 
 ## Mondays: weekly results
 
-Every Monday the weekly-leaderboard gets one post (the only one there that notifies): **Momentum Weekly** with
+Every Monday at 8 AM the weekly-leaderboard gets one post (the only one there that notifies): **Momentum Weekly** with
 the week's mindset theme, plus two images, **Fleet Standings** (everyone's progress, with PERFECT, STREAK and
 COMEBACK badges) and **Momentum Weekly** (crews).
 

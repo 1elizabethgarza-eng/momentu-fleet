@@ -143,6 +143,13 @@ class OutboxRepo:
             "ORDER BY next_attempt_utc, id", (len(prefix), prefix))
         return [_item(r) for r in rows]
 
+    async def sent_prefix(self, prefix: str) -> list[OutboxItem]:
+        """Delivered items whose key starts with ``prefix`` (e.g. one member's missed check-in notices)."""
+        rows = await self.db.fetchall(
+            "SELECT * FROM outbox WHERE status = 'sent' AND substr(dedupe_key, 1, ?) = ? AND result_message_id "
+            "IS NOT NULL ORDER BY id", (len(prefix), prefix))
+        return [_item(r) for r in rows]
+
     async def by_status(self, guild_id: int, status: str, limit: int = 50) -> list[OutboxItem]:
         rows = await self.db.fetchall(
             "SELECT * FROM outbox WHERE guild_id = ? AND status = ? ORDER BY updated_at DESC LIMIT ?",

@@ -376,7 +376,7 @@ class Worker:
         d = date.fromisoformat(item.payload["date"])
         s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
         parts = render_board(d, await bot.accountability.board_rows(d, bot.clock.now()), board_tz_label=s.board_timezone)
-        mid = await notify.post_parts(bot, "daily_status", "board", str(d), parts)
+        mid = await notify.post_parts(bot, "daily_status", "board", str(d), parts, silent=True)   # posted at midnight
         await bot.repos.renders.put(s.guild_id, "board", str(d), notify.content_hash(parts), bot.clock.now())
         return mid
 

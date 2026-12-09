@@ -27,6 +27,7 @@ from ..domain.calendar import (
     get_zone,
     local_date,
     local_instant,
+    not_before_morning,
     parse_reminder,
     parse_warning,
     registration_closes,
@@ -282,10 +283,12 @@ class AccountabilityService:
         key = f"strike:{self.guild_id}:{e.user_id}:{e.week}:{action.day}:{action.stage}"
         mention = f"<@{e.user_id}>"
         recovery = recovery_buttons(e.id)   # Recovery Mode rides on the existing warnings, never a new message
+        quiet = not_before_morning(now, mw.tz)   # a midnight miss is told at 8 AM their time, not at midnight
         if action.stage == 1:
             # In the member's goals channel, not a DM (owner request 2026-12-07): DM settings differ per person.
             content = messages.MISSED_NOTICE.format(member=mention, date=format_date(action.day))
-            await self.r.outbox.enqueue(dedupe_key=key, kind="dm", guild_id=self.guild_id, now=now, due=now, payload={
+            await self.r.outbox.enqueue(dedupe_key=key, kind="dm", guild_id=self.guild_id, now=now, due=quiet,
+                                        payload={
                 "user_id": e.user_id, "content": content, "channel": True,
                 "buttons": [["Report it now", f"mf:ci:open:{e.id}:{action.day.isoformat()}"], *recovery],
                 "unless_reported": [e.id, action.day.isoformat()]})
@@ -296,7 +299,8 @@ class AccountabilityService:
             else:
                 content = approved.STRIKE_2_PUBLIC.format(member=mention) + "\n" + messages.STRIKE_2_NEXT_DEADLINE.format(
                     date=format_date(nxt), deadline=format_deadline(nxt, mw.tz))
-            await self.r.outbox.enqueue(dedupe_key=key, kind="post", guild_id=self.guild_id, now=now, due=now, payload={
+            await self.r.outbox.enqueue(dedupe_key=key, kind="post", guild_id=self.guild_id, now=now, due=quiet,
+                                        payload={
                 "channel_key": "daily_status", "content": content + "\n\n" + messages.RECOVERY_LINE,
                 "mention_user_id": e.user_id, "buttons": recovery,
                 "unless_reported": [e.id, action.day.isoformat()]})
@@ -305,7 +309,8 @@ class AccountabilityService:
             if current and current.status == EnrollmentStatus.ENROLLED:
                 await self.r.enrollments.set_status(e.id, EnrollmentStatus.LOST, current.version, now)
             lost_text = messages.STRICT_CHALLENGE_LOST if e.strict else approved.CHALLENGE_LOST
-            await self.r.outbox.enqueue(dedupe_key=key, kind="post", guild_id=self.guild_id, now=now, due=now, payload={
+            await self.r.outbox.enqueue(dedupe_key=key, kind="post", guild_id=self.guild_id, now=now, due=quiet,
+                                        payload={
                 "channel_key": "daily_status",
                 "content": lost_text.format(member=mention) + "\n\n" + messages.COMEBACK_LINE,
                 "mention_user_id": e.user_id, "buttons": recovery})
@@ -340,7 +345,9 @@ class AccountabilityService:
         es = await self.r.enrollments.for_week(self.guild_id, week, STATUS_LIVE)
         if not es:
             return None
-        return max(week_finalize_instant(week, get_zone(e.timezone)) for e in es) + timedelta(minutes=delay_min)
+        # Monday 8 AM (latest member's time), not just after midnight: no pings at night (owner 2026-12-09).
+        return max(week_finalize_instant(week, get_zone(e.timezone)) for e in es) + timedelta(hours=8,
+                                                                                               minutes=delay_min)
 
     async def leaderboard_data(self, week: WeekId, preview: bool) -> tuple[list[LeaderRow], list[int], int, int]:
         """(eligible rows, lost user ids, withdrawn count, late changes since cutoff)."""

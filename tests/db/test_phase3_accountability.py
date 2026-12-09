@@ -114,7 +114,8 @@ async def test_three_consecutive_misses_escalate_to_lost(repos, setup_svc):
     out = await a.evaluate_strikes(chi(2027, 1, 5, 0))
     assert len(out) == 1 and "stage 1" in out[0]
     s1 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{MON}:1")
-    assert s1.kind == "dm" and s1.payload["channel"] and "no check-in for **Mon, Jan 4** yet" in s1.payload["content"]
+    assert s1.kind == "dm" and s1.payload["channel"] and "No check-in yesterday" in s1.payload["content"]
+    assert s1.next_attempt_utc == chi(2027, 1, 5, 8)        # told at 8 AM their time, never at midnight
     assert await a.evaluate_strikes(chi(2027, 1, 5, 1)) == []  # never twice
     await a.evaluate_strikes(chi(2027, 1, 6, 0))
     s2 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{TUE}:2")
@@ -175,8 +176,8 @@ async def test_dry_run_skips_board_and_leaderboard_posts(repos, setup_svc):
     live = acc(repos, setup_svc)
     assert await live.queue_board(chi(2027, 1, 4, 0, 1), "America/Chicago")  # Monday midnight: Monday's board
     assert await pending_keys(repos, "board:") == [f"board:{GUILD}:{MON}"]
-    assert not await live.queue_leaderboard(chi(2027, 1, 11, 0, 4), 5)  # Sunday 11:59 PM cutoff + 5 min not reached
-    assert await live.queue_leaderboard(chi(2027, 1, 11, 0, 5), 5)
+    assert not await live.queue_leaderboard(chi(2027, 1, 11, 8, 4), 5)  # Monday 8 AM + 5 min not reached (quiet nights)
+    assert await live.queue_leaderboard(chi(2027, 1, 11, 8, 5), 5)
     assert await pending_keys(repos, "leaderboard:") == [f"leaderboard:{GUILD}:{W1}"]
 
 
@@ -196,7 +197,9 @@ async def test_board_categories(repos, setup_svc):
     assert {r.status for r in await a.board_rows(sat, chi(2027, 1, 5, 12))} == {BoardStatus.REST}
     assert {r.status for r in await a.board_rows(THU, chi(2027, 1, 5, 12))} == {BoardStatus.UPCOMING}
     text = "\n".join(render_board(MON, await a.board_rows(MON, chi(2027, 1, 5, 12)), board_tz_label="America/Chicago"))
-    assert "✅ Checked in (1)" in text and "❌ Overdue (1)" in text and "2 enrolled member(s)" in text
+    assert text.splitlines()[0] == "📋 **Check-ins · Mon, Jan 4** · 1/2"
+    assert any(x.startswith("⛵ <@") for x in text.splitlines()) and any(x.startswith("👀 <@") for x in text.splitlines())
+    assert "deadline" not in text and "enrolled" not in text                    # no explanations (owner 2026-12-09)
 
 
 def test_rank_ties_share_rank_and_lost_section():

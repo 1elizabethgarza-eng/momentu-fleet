@@ -110,7 +110,7 @@ async def test_strict_member_who_reports_on_time_is_safe(repos, svc):
 def test_badges_on_board_and_leaderboard():
     text = "\n".join(render_board(MON, [BoardRow(USER, BoardStatus.PENDING, strict=True),
                                         BoardRow(OTHER, BoardStatus.PENDING)], board_tz_label="America/Chicago"))
-    assert f"<@{USER}> ⚔️" in text and f"<@{OTHER}> ⚔️" not in text and "Strict mode" in text
+    assert f"<@{USER}> ⚔️" in text and f"<@{OTHER}> ⚔️" not in text and "Strict mode" not in text  # no legend
     plain = "\n".join(render_board(MON, [BoardRow(OTHER, BoardStatus.PENDING)], board_tz_label="America/Chicago"))
     assert "⚔️" not in plain
     theme = load_library(ROOT / "themes.toml").themes[0]

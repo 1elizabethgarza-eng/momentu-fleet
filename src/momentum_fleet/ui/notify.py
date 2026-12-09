@@ -123,11 +123,12 @@ def content_hash(parts: Sequence[str]) -> str:
     return hashlib.sha256("\x1e".join(parts).encode("utf-8")).hexdigest()
 
 
-async def post_parts(bot: MomentumBot, key: str, kind: str, scope: str, parts: Sequence[str]) -> int:
+async def post_parts(bot: MomentumBot, key: str, kind: str, scope: str, parts: Sequence[str], *,
+                     silent: bool = False) -> int:
     channel = await channel_for(bot, key)
     first = 0
     for i, text in enumerate(parts):
-        msg = await channel.send(text, allowed_mentions=NO_MENTIONS)
+        msg = await channel.send(text, allowed_mentions=NO_MENTIONS, silent=silent)
         await bot.repos.messages.put(bot.cfg.guild.guild_id, kind, f"{scope}:{i}", channel.id, msg.id, bot.clock.now())
         first = first or msg.id
     return first

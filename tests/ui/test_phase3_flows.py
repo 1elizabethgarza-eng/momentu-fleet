@@ -125,16 +125,21 @@ async def test_reminder_dm_and_cancel_when_reported(live):
 async def test_live_strikes_dm_then_targeted_public_warning_then_lost(live):
     await enroll_via_ui(live)
     await tick_at(live, chi(2027, 1, 5, 0))
-    notice = [m for m in posts(live, PERSONAL) if m.content and "no check-in for" in m.content]
-    assert len(notice) == 1 and not any("no check-in for" in t for t in dms(live))   # their channel, not a DM
+    assert not any("No check-in yesterday" in (m.content or "") for m in posts(live, PERSONAL))   # quiet night
+    await tick_at(live, chi(2027, 1, 5, 8))
+    notice = [m for m in posts(live, PERSONAL) if m.content and "No check-in yesterday" in m.content]
+    assert len(notice) == 1 and not any("No check-in" in t for t in dms(live))   # their channel, not a DM
+    assert "only you were notified" in notice[0].content
     await tick_at(live, chi(2027, 1, 6, 0))
+    assert not any("at risk" in (m.content or "") for m in posts(live, STATUS_CH))
+    await tick_at(live, chi(2027, 1, 6, 8))
     warn = [m for m in posts(live, STATUS_CH) if m.content and "at risk" in m.content]
     assert len(warn) == 1 and f"<@{USER}>" in warn[0].content
     am = warn[0].allowed_mentions
     assert not am.everyone and not am.roles and [u.id for u in am.users] == [USER]
-    await tick_at(live, chi(2027, 1, 7, 0))
+    await tick_at(live, chi(2027, 1, 7, 8))
     assert sum(1 for m in posts(live, STATUS_CH) if m.content and "CHALLENGE LOST" in m.content) == 1
-    await tick_at(live, chi(2027, 1, 7, 0, 1))
+    await tick_at(live, chi(2027, 1, 7, 8, 1))
     assert sum(1 for m in posts(live, STATUS_CH) if m.content and "CHALLENGE LOST" in m.content) == 1
 
 
@@ -148,7 +153,7 @@ async def test_dry_run_posts_nothing_public_and_sends_no_strike_dms(dry):
     assert all("THE CLOCK IS TICKING" in t for t in dms(dry)) and len(dms(dry)) == 2  # reminders only
     last = [m for m in posts(dry, PERSONAL) if m.content and "to stay in this week's challenge" in m.content]
     assert len(last) == 1 and "Wed, Jan 6" in last[0].content           # day 3: the final warning instead
-    assert not any("no check-in for" in (m.content or "") for m in posts(dry, PERSONAL))   # no strike notices
+    assert not any("No check-in yesterday" in (m.content or "") for m in posts(dry, PERSONAL))   # no strike notices
     assert (await dry.repos.enrollments.get(eid)).status.value == "enrolled"
     assert len(await dry.repos.strikes.for_enrollment(eid)) == 3
 
@@ -159,37 +164,38 @@ async def test_dry_run_posts_nothing_public_and_sends_no_strike_dms(dry):
 async def test_board_posted_then_debounced_edit(live):
     eid = await enroll_via_ui(live)
     await tick_at(live, chi(2027, 1, 4, 0, 5))
-    boards = [m for m in posts(live, STATUS_CH) if m.content and "DAILY CHECK-IN STATUS" in m.content]
-    assert len(boards) == 1 and "Mon, Jan 4" in boards[0].content and "⏳ Pending (1)" in boards[0].content
+    boards = [m for m in posts(live, STATUS_CH) if m.content and "Check-ins ·" in m.content]
+    assert len(boards) == 1 and "Mon, Jan 4" in boards[0].content and f"👀 <@{USER}>" in boards[0].content
+    assert boards[0].silent                              # posted at midnight: no sound for anyone
     await report(live, eid, W1.monday, chi(2027, 1, 4, 0, 5, 10))
     await tick_at(live, chi(2027, 1, 4, 0, 5, 20))
     assert boards[0].edits == []                         # changed, but inside the 30-second debounce
     await tick_at(live, chi(2027, 1, 4, 0, 6))
-    assert len(boards[0].edits) == 1 and "✅ Checked in (1)" in boards[0].content
+    assert len(boards[0].edits) == 1 and f"⛵ <@{USER}>" in boards[0].content and "· 1/1" in boards[0].content
     await tick_at(live, chi(2027, 1, 4, 0, 8))
     assert len(boards[0].edits) == 1                     # unchanged: no edit
-    assert len([m for m in posts(live, STATUS_CH) if m.content and "DAILY CHECK-IN STATUS" in m.content]) == 1
+    assert len([m for m in posts(live, STATUS_CH) if m.content and "Check-ins ·" in m.content]) == 1
 
 
 async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(live):
     eid = await enroll_via_ui(live)
     for d in range(4, 9):
         await report(live, eid, W1.monday.replace(day=d), chi(2027, 1, d, 20))
-    await tick_at(live, chi(2027, 1, 11, 0, 4))
-    assert leaderboards(live) == []
-    await tick_at(live, chi(2027, 1, 11, 0, 5))
+    await tick_at(live, chi(2027, 1, 11, 8, 4))
+    assert leaderboards(live) == []                       # Monday 8 AM + 5 min: no pings at night
+    await tick_at(live, chi(2027, 1, 11, 8, 5))
     lb = leaderboards(live)
     assert len(lb) == 1 and "MOMENTUM WEEKLY · Week 1" in lb[0].content and "🧠" in lb[0].content
     assert [f.filename for f in lb[0].files] == ["fleet-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
-    await tick_at(live, chi(2027, 1, 11, 0, 10))
+    await tick_at(live, chi(2027, 1, 11, 8, 10))
     assert lb[0].edits == []  # nothing changed: no edit
     goal = (await live.repos.enrollments.goals(eid))[0]
     from momentum_fleet.domain.checkin import Entry, EntryStatus
     await live.repos.checkins.publish(enrollment_id=eid, local_date=W1.monday, required=True,
-                                      submitted_at=chi(2027, 1, 11, 1), on_time=False,
+                                      submitted_at=chi(2027, 1, 11, 9), on_time=False,
                                       entries=[Entry(goal.lineage_key, W1.monday, EntryStatus.DONE)],
                                       goal_ids={goal.lineage_key: goal.goal_id})
-    await tick_at(live, chi(2027, 1, 11, 1, 1))
+    await tick_at(live, chi(2027, 1, 11, 9, 1))
     assert len(lb[0].edits) == 1 and len(lb[0].edits[0]["attachments"]) == 2   # images redrawn in place
     assert len(leaderboards(live)) == 1
 

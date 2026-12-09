@@ -408,8 +408,8 @@ class Sim:
                     prob.append(f"non-joiner {p.uid} got no registration reminder")
         # public channels
         status_ch, board_ch = self.chans[CHANNELS["daily_status"]], self.chans[CHANNELS["weekly_leaderboard"]]
-        boards = [m for m in status_ch.messages.values() if m.content and "DAILY CHECK-IN STATUS" in m.content]
-        warnings = [m for m in status_ch.messages.values() if m.content and "DAILY CHECK-IN STATUS" not in m.content]
+        boards = [m for m in status_ch.messages.values() if m.content and m.content.startswith("📋 **Check-ins ·")]
+        warnings = [m for m in status_ch.messages.values() if m.content and not m.content.startswith("📋 **Check-ins ·")]
         leaderboards = [m for m in board_ch.messages.values() if m.content and "MOMENTUM WEEKLY ·" in m.content]
         res.facts.update(boards=len(boards), public_warnings=len(warnings), leaderboards=len(leaderboards),
                          board_edits=sum(m.edits for m in boards), leaderboard_edits=sum(m.edits for m in leaderboards))
@@ -417,7 +417,7 @@ class Sim:
             if boards or warnings or leaderboards:
                 prob.append("DRY_RUN posted public accountability messages")
         else:
-            dates = [m.content.split("—")[1].split("**")[0].strip() for m in boards]
+            dates = [m.content.split("·")[1].split("**")[0].strip() for m in boards]
             if len(dates) != len(set(dates)):
                 prob.append("duplicate status boards for a date")
             weeks = [m.content.split("·")[1].split("**")[0].strip() for m in leaderboards]
@@ -430,12 +430,12 @@ class Sim:
                 if am is None or am.everyone or am.roles or len(am.users) != 1:
                     prob.append("a warning could ping more than its member")
             for m in boards:
-                found = re.search(r"_(\d+) enrolled member", m.content)
-                total = int(found.group(1)) if found else 0
-                counted = sum(int(x.split("(")[1].split(")")[0]) for x in m.content.splitlines()
-                              if x[:1] in "✅⏳🕐❌💤🚩" and "(" in x)
-                if total and counted != total:
-                    prob.append(f"board counts {counted} != {total}")
+                found = re.search(r"· (\d+)/(\d+)$", m.content.splitlines()[0])
+                lines = m.content.splitlines()
+                done = sum(x.count("<@") for x in lines if x.startswith("⛵"))
+                due = done + sum(x.count("<@") for x in lines if x.startswith("👀"))
+                if found and (int(found.group(1)), int(found.group(2))) != (done, due):
+                    prob.append(f"board counts {found.group(0)} != {done}/{due}")
         # scoring sanity: every snapshot progress within 0..1
         for r in await db.fetchall("SELECT payload_json FROM weekly_score_snapshot"):
             pg = json.loads(r["payload_json"])["progress"]

@@ -178,15 +178,19 @@ async def deliver_due(bot: MomentumBot, payload: dict) -> int:
 
 
 async def day_end(bot: MomentumBot) -> int:
-    """When a member's day is over (midnight their time) and their card still has goals left, post their result once:
+    """When a member's day is over (posted 8 AM the next morning, their time) and their card still has goals left,
+    post their result once:
     "🎯 Liz · 3/5 quick goals · 60%". It notifies, like the 🏆 (owner choice 2026-12-09)."""
     now = bot.clock.now()
     sent = 0
     for card in await bot.repos.quick_cards.awaiting_summary((now - timedelta(days=2)).date()):
         if not card.goals or not card.channel_id:
             continue
-        if local_date(now, await _member_zone(bot, card.guild_id, card.user_id)) <= card.local_date:
+        local = now.astimezone(await _member_zone(bot, card.guild_id, card.user_id))
+        if local.date() <= card.local_date:
             continue                                   # their day isn't over yet
+        if local.date() == card.local_date + timedelta(days=1) and local.hour < 8:
+            continue                                   # posted at 8 AM next morning: no pings at night (2026-12-09)
         try:
             await post_result(bot, card)
         except (discord.HTTPException, KeyError) as exc:

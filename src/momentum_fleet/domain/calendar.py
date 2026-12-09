@@ -176,6 +176,17 @@ def reminder_instant(d: date, tz: ZoneInfo, at: time | None = None) -> datetime:
 # Any whole hour from 6 AM to 10 PM (owner request 2026-12-07: "during the day" too). Daily reminder: one of these
 # or "off". Final warning (the day one more miss removes them from the challenge): one of these, never off.
 REMINDER_CHOICES = tuple(f"{h:02d}:00" for h in range(6, 23))
+QUIET_UNTIL = time(8, 0)   # owner 2026-12-09: nothing that notifies goes out between midnight and 8 AM
+
+
+def not_before_morning(now: datetime, tz: ZoneInfo) -> datetime:
+    """``now``, or 8 AM local today when ``now`` falls between midnight and 8 AM there (quiet night hours)."""
+    local = now.astimezone(tz)
+    if local.time() >= QUIET_UNTIL:
+        return now
+    return datetime.combine(local.date(), QUIET_UNTIL, tz).astimezone(now.tzinfo)
+
+
 WARNING_TIME = time(18, 0)                 # default final-warning time
 
 

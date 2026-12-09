@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
@@ -429,6 +429,26 @@ async def latest_post(bot, interaction, args) -> None:
 # ------------------------------------------------------------------ publish
 
 
+async def clear_missed_notices(bot: MomentumBot, e, day: date) -> None:
+    """A check-in deletes the "📅 No check-in yesterday" notices of the past week from the member's channel
+    (owner request 2026-12-09)."""
+    prefix = f"strike:{e.guild_id}:{e.user_id}:"
+    channel = None
+    for item in await bot.repos.outbox.sent_prefix(prefix):
+        parts = item.dedupe_key.split(":")
+        try:
+            missed = date.fromisoformat(parts[-2])
+        except (ValueError, IndexError):
+            continue
+        if parts[-1] != "1" or not day - timedelta(days=8) <= missed <= day:
+            continue
+        try:
+            channel = channel or await bot.publisher.personal_channel(e.guild_id, e.user_id)
+            await channel.get_partial_message(item.result_message_id).delete()
+        except (discord.HTTPException, KeyError):
+            pass                                    # already gone
+
+
 @route("ci", "pub")
 async def publish(bot, interaction, args) -> None:
     ed = await _ed(bot, interaction, args)
@@ -446,6 +466,7 @@ async def publish(bot, interaction, args) -> None:
         receipt_url = await bot.publisher.post_receipt(ed.enrollment.id, ed.day, corrected=not result.created)
         if result.created:   # new check-in: the tracker moves below the day's photos and summary
             await bot.publisher.move_tracker_to_bottom(ed.enrollment.id)
+            await clear_missed_notices(bot, ed.enrollment, ed.day)
             from . import review_ui
             if review_ui.is_last_day(ed.enrollment, ed.day):   # week done: silent "Write my review" offer
                 await review_ui.offer(bot, ed.enrollment)

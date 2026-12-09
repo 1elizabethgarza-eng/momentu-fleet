@@ -121,7 +121,9 @@ async def test_day_end_result_posted_once_with_percent(bot):
     cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
     await press(bot, f"mf:qg:tick:{cid}", values=["1", "2", "3"])
     assert await quick_ui.day_end(bot) == 0                    # still their day
-    bot.clock.set(SUN_9AM + timedelta(hours=16))               # past midnight Chicago
+    bot.clock.set(SUN_9AM + timedelta(hours=16))               # past midnight Chicago: quiet until 8 AM
+    assert await quick_ui.day_end(bot) == 0
+    bot.clock.set(SUN_9AM + timedelta(hours=23))               # 8 AM next morning
     assert await quick_ui.day_end(bot) == 1
     assert await quick_ui.day_end(bot) == 0                    # once only
     (res,) = [m for m in posts(bot, QUICK) if m.embed is None]

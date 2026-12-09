@@ -29,14 +29,15 @@ class BoardRow:
     strict: bool = False       # shown with the ⚔️ Strict mode badge
 
 
+# Owner 2026-12-09: short, the same icons as the goals cards' crew line, no explanations.
+NOT_YET = "👀"
 SECTIONS = (
-    (BoardStatus.CHECKED_IN, "✅ Checked in"),
-    (BoardStatus.PENDING, "⏳ Pending"),
-    (BoardStatus.UPCOMING, "🕐 Not open yet (their local date)"),
-    (BoardStatus.OVERDUE, "❌ Overdue"),
-    (BoardStatus.REST, "💤 Rest / paused"),
-    (BoardStatus.LOST, "🚩 Challenge lost"),
+    ((BoardStatus.CHECKED_IN,), "⛵"),
+    ((BoardStatus.PENDING, BoardStatus.UPCOMING, BoardStatus.OVERDUE), NOT_YET),
+    ((BoardStatus.REST,), "💤"),
+    ((BoardStatus.LOST,), "💀"),
 )
+DUE = (BoardStatus.CHECKED_IN, BoardStatus.PENDING, BoardStatus.UPCOMING, BoardStatus.OVERDUE)
 
 
 def _name(r: BoardRow) -> str:
@@ -45,21 +46,13 @@ def _name(r: BoardRow) -> str:
 
 def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limit: int = CONTENT_MAX) -> list[str]:
     """Return one or more message bodies. Mentions are rendered but callers must send with no pings."""
-    by: dict[BoardStatus, list[BoardRow]] = {s: [] for s, _ in SECTIONS}
-    for r in rows:
-        by[r.status].append(r)
-    lines = [f"📋 **DAILY CHECK-IN STATUS — {format_date(d)}** (check-in date)",
-             f"_Each member's deadline is 11:59 PM the same day in their own time zone. Board date: {board_tz_label}._"]
-    for status, label in SECTIONS:
-        members = sorted(by[status], key=lambda r: r.user_id)
-        if not members:
-            continue
-        lines.append(f"{label} ({len(members)}): " + " ".join(_name(r) for r in members))
-        if status == BoardStatus.CHECKED_IN:
-            late = sum(1 for r in members if not r.on_time)
-            lines.append(f"   ↳ On time {len(members) - late} · Late {late}")
-    total = len(rows)
-    if any(r.strict for r in rows):
-        lines.append(f"_{STRICT_BADGE} = Strict mode: one missed check-in ends the week._")
-    lines.append(f"_{total} enrolled member(s) for this date._" if total else "_No enrolled members for this date._")
+    done = sum(1 for r in rows if r.status == BoardStatus.CHECKED_IN)
+    due = sum(1 for r in rows if r.status in DUE)
+    lines = [f"📋 **Check-ins · {format_date(d)}**" + (f" · {done}/{due}" if due else "")]
+    for statuses, icon in SECTIONS:
+        members = sorted((r for r in rows if r.status in statuses), key=lambda r: r.user_id)
+        if members:
+            lines.append(f"{icon} " + " ".join(_name(r) for r in members))
+    if not rows:
+        lines.append("Nobody this week yet.")
     return split_text(lines, limit)

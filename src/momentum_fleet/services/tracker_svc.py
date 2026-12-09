@@ -87,7 +87,7 @@ class TrackerService:
 
     async def team_lines(self, e: Enrollment, theme: Theme, now: datetime) -> tuple[str, ...]:
         """Fleet and Crew on the goals card (owner decisions 2026-12-07): how many checked in today, each person
-        counting once, then the crew's goals channels with ⛵ checked in / ⚓ not yet / 💤 rest day / 💀 out of the
+        counting once, then the crew's goals channels with ⛵ checked in / 👀 not yet / 💤 rest day / 💀 out of the
         challenge (owner 2026-12-08). "Challenge fleet" counts only members who joined on time (no just-for-me weeks)
         and are still in. Not for "just for me" weeks.
         Shown on everyone's card, so the wording is neutral (no "your")."""
@@ -112,7 +112,7 @@ class TrackerService:
             crew_line = line("Your crew", in_crew)
             if crew_line:
                 lines.append(crew_line)
-            icons = {"done": "⛵", "due": "⚓", "rest": "💤", "out": "💀"}
+            icons = {"done": "⛵", "due": "👀", "rest": "💤", "out": "💀"}   # 👀 not yet (owner 2026-12-09)
             shown = dict(status)
             for u in crew:
                 if u not in shown:

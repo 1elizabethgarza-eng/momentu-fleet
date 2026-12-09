@@ -61,8 +61,8 @@ REMINDER_PUBLIC_NEXT = (
     "yourself. You can still keep it tonight. 💪"
 )
 STRIKE_1_DETAILS = "Missed check-in: **{date}** (deadline was {deadline}, your local time)."
-# Owner request 2026-12-07: missed-check-in notice in the member's own goals channel, short and neutral.
-MISSED_NOTICE = "📅 {member}, no check-in for **{date}** yet. You can still report it (it counts as late)."
+# Owner 2026-12-07: in the member's own goals channel. 2026-12-09: sent at 8 AM, minimal, deleted on check-in.
+MISSED_NOTICE = "📅 {member} · No check-in yesterday (only you were notified)"
 # The day one more miss removes them from the challenge, at the member's chosen time (/reminders), in their channel.
 FINAL_WARNING = "⚠️ {member}, check in for **{date}** by 11:59 PM tonight to stay in this week's challenge."
 STRIKE_2_NEXT_DEADLINE = "Next required check-in: **{date}**, due by **{deadline}** (their local time)."
