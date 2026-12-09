@@ -72,7 +72,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 ## Quote for the week ✍️
 - Optional: on the **Review** step of your weekly goals, tap ✍️ **Quote for the week** and write a short phrase
   (up to 150 characters) to guide your week. It shows on your goals card next to your picture, for everyone who
-  visits your channel. Each week asks again; leave it blank for none.
+  visits your channel. Each week asks again (🔁 **Last week's quote** reuses your last one); blank = none.
 
 ## Monthly goals 🎯
 - A monthly total, such as 200 calls or 20 workouts, on the days you choose. Add one with 🎯 **Monthly goals**

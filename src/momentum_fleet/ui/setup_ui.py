@@ -453,6 +453,8 @@ async def review(bot, interaction, args) -> None:
     if not ctx.personal and await bot.buddy_svc.enabled():
         c.button(v, "Big why", c.cid("bd", "why", "su"), emoji="💭")
     c.button(v, "Quote for the week", c.cid("su", "quote"), emoji="✍️")     # optional (owner 2026-12-09)
+    if not quote and await bot.repos.members.last_quote(ctx.guild_id, ctx.user_id, str(ctx.week)):
+        c.button(v, "Last week's quote", c.cid("su", "quoterep"), emoji="🔁")
     c.button(v, "Back to goals", c.cid("su", "back"))
     await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
 
@@ -468,6 +470,18 @@ async def quote_open(bot, interaction, args) -> None:
     await interaction.response.send_modal(c.modal("Quote for the week", c.cid("su", "quotem"), [
         c.text_input("A quote to guide your week (blank = none)", "quote", default=cur, required=False,
                      max_length=150, long=True, placeholder="Small steps every day.")]))
+
+
+@route("su", "quoterep")
+async def quote_repeat(bot, interaction, args) -> None:
+    """🔁 Last week's quote: reuse their most recent one (owner 2026-12-09)."""
+    ctx = await _ctx(bot, interaction)
+    last = await bot.repos.members.last_quote(ctx.guild_id, ctx.user_id, str(ctx.week))
+    if last:
+        await bot.repos.members.set_quote(ctx.guild_id, ctx.user_id, str(ctx.week), last, bot.clock.now())
+        if ctx.enrollment is not None:
+            await bot.publisher.refresh_tracker(ctx.enrollment.id)
+    await review(bot, interaction, [])
 
 
 @route("su", "quotem")

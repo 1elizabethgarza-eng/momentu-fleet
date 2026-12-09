@@ -226,3 +226,18 @@ async def test_quote_for_the_week_on_the_review_and_the_card(bot):  # noqa: F811
     finally:
         layout.AVATARS.pop(USER)
     assert await bot.repos.members.quote(GUILD, USER, "2027-W02") == ""          # once a week: next week asks again
+
+
+async def test_last_weeks_quote_button(bot):  # noqa: F811
+    now = bot.clock.now()
+    await bot.repos.members.set_quote(GUILD, USER, "2026-W50", "Old one.", now)
+    await bot.repos.members.set_quote(GUILD, USER, "2026-W52", "Keep going.", now)
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    await press(bot, "mf:su:addm:habit", modal=True,
+                fields={"title": "Gym", "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
+    i = await press(bot, "mf:su:review")
+    assert "mf:su:quoterep" in ids(i.view())
+    i = await press(bot, "mf:su:quoterep")
+    assert "Your quote for the week: *Keep going.*" in i.last() and "mf:su:quoterep" not in ids(i.view())
+    assert await bot.repos.members.quote(GUILD, USER, "2027-W01") == "Keep going."

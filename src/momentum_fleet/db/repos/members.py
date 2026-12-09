@@ -98,6 +98,12 @@ class MemberRepo:
                                      (guild_id, user_id, week))
         return row["quote"] if row else ""
 
+    async def last_quote(self, guild_id: int, user_id: int, before_week: str) -> str:
+        """Their most recent quote from an earlier week ('' if none)."""
+        row = await self.db.fetchone("SELECT quote FROM week_quote WHERE guild_id = ? AND user_id = ? AND iso_week < ? "
+                                     "ORDER BY iso_week DESC LIMIT 1", (guild_id, user_id, before_week))
+        return row["quote"] if row else ""
+
     async def set_quote(self, guild_id: int, user_id: int, week: str, quote: str, now: datetime) -> None:
         async with self.db.transaction():
             if quote:
