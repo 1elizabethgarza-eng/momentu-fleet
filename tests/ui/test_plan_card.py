@@ -84,3 +84,19 @@ async def test_skip_is_not_a_miss(bot):  # noqa: F811
     assert any((m.content or "").startswith(f"✅ <@{USER}> · 100% · 1/1 goals")
                for m in bot.channels[PERSONAL].messages.values())
     assert not cards(bot)                                     # skipped "Book pages" isn't a miss
+
+
+async def test_week_signature_with_real_discord_ids(bot):  # noqa: F811
+    """Real Discord IDs are ~1e18: summing several overflowed SQLite (live bug 2026-12-09)."""
+    eid = await enroll_via_ui(bot)
+    big = [1574281148702654584 - k for k in range(8)]   # 8 real-size IDs: their sum passes 2**63
+    for uid in big:
+        await bot.repos.members.ensure(1000, uid, bot.clock.now())
+    async with bot.db.transaction():
+        await bot.db.execute("UPDATE enrollment SET user_id = ? WHERE id = ?", (big[0], eid))
+        cols = [r[1] for r in await bot.db.fetchall("PRAGMA table_info(enrollment)") if r[1] not in ("id", "user_id")]
+        for uid in big[1:]:
+            await bot.db.execute(f"INSERT INTO enrollment (user_id, {', '.join(cols)}) SELECT ?, {', '.join(cols)} "
+                                 "FROM enrollment WHERE id = ?", (uid, eid))
+    e = await bot.repos.enrollments.get(eid)
+    assert await bot.repos.checkins.week_signature(e.guild_id, str(e.week))

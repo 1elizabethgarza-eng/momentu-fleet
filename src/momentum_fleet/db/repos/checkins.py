@@ -101,7 +101,7 @@ class CheckinRepo:
         e = "SELECT id FROM enrollment WHERE guild_id = ? AND iso_week = ?"
         row = await self.db.fetchone(
             "SELECT "
-            "(SELECT COUNT(*) || ':' || IFNULL(MAX(updated_at), '') || ':' || IFNULL(SUM(user_id), 0) "
+            "(SELECT COUNT(*) || ':' || IFNULL(MAX(updated_at), '') || ':' || IFNULL(GROUP_CONCAT(user_id), '') "
             " FROM enrollment WHERE guild_id = ? AND iso_week = ?) AS en, "
             f"(SELECT COUNT(*) || ':' || IFNULL(MAX(updated_at), '') FROM daily_report WHERE enrollment_id IN ({e})) AS dr, "
             "(SELECT COUNT(*) || ':' || IFNULL(MAX(ge.updated_at), '') FROM goal_entry ge JOIN goal_snapshot gs "
