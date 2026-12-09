@@ -109,7 +109,8 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
 
     card, nudge = msgs(bot, ch.id)
     assert ids(nudge.view) == ["mf:su:open"] and not nudge.content and not nudge.pinned   # ⚓ Set My Goals
-    assert ids(card.view) == [f"mf:in:ed:{NEW}"] and card.pinned and card.embed.title == "🇺🇸 Meet Liz G!!"
+    assert ids(card.view) == [f"mf:in:ed:{NEW}", f"mf:mo:list:{NEW}"]       # ✏️ Edit intro, 🎯 Monthly goals
+    assert card.pinned and card.embed.title == "🇺🇸 Meet Liz G!!"
     assert card.embed.description.splitlines() == [
         "📍 **From:** Houston, Texas, 38", "🎯 **Main goal:** Gym and reading.",
         "🙌 **Here for:** 🤝 Accountability, 💬 Making friends", "💬 **More about me:** Mom of two.",

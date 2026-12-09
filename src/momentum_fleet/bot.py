@@ -111,6 +111,7 @@ class MomentumBot(commands.Bot):
             correction_ui,
             intro_ui,
             member_cmds,
+            monthly_ui,
             panels,
             pause_ui,
             plan_ui,

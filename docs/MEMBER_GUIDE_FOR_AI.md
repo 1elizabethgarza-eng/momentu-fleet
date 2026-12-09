@@ -69,6 +69,21 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
 
+## Monthly goals 🎯
+- A monthly total, such as 200 calls or 20 workouts, on the days you choose. Add one with 🎯 **Monthly goals**
+  on your intro card, or with the offer you get after your first week (**No thanks** removes that message).
+- The form asks for the goal (an emoji first if you like), the monthly target and unit ("200 calls"), the days
+  ("Mon, Wed, Thu", blank = every day) and an optional category for your card.
+- It joins your goals card **next week**, as a number goal with that week's share. What's left of the month is
+  spread over your chosen days that are left, so after a slow week the share goes up a little. At check-in,
+  enter how many you did that day. The card line also shows the month, for example "130/200 Jan".
+- Forgot a day? Catch it up within the same week as usual; the month total follows.
+- Your intro card shows **🎯 This month** with progress bars in your 🎨 color (**📊 Bars** switches to plain
+  numbers). The goals card's **📊 Monthly** button shows the month so far and 1, 3 and 6 month charts, just for you.
+- On the 1st you get a monthly check with **Keep**, **Raise** or **Lower** for each goal. At about 60% or less it
+  suggests a smaller goal. No answer keeps the same goal.
+- Edit, reorder (⬆ ⬇) or remove them any time from 🎯 **Monthly goals**.
+
 ## Accountability buddy 🤝
 
 - Every Monday around **1 PM** you're put in a crew of **three** (two only when the numbers don't divide evenly)

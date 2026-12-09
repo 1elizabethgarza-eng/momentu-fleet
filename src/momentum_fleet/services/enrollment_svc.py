@@ -95,6 +95,15 @@ class EnrollmentService:
         self.r = repos
         self.themes = themes
         self.max_goals = max_goals
+        from .monthly_svc import MonthlyService
+        self.monthly = MonthlyService(repos)
+
+    async def with_monthly(self, ctx: SetupContext, draft: SetupDraft) -> SetupDraft:
+        """Monthly goals join every week's draft with that week's share (owner 2026-12-09)."""
+        draft.goals, draft.groups = await self.monthly.apply_to_goals(ctx.guild_id, ctx.user_id, ctx.week,
+                                                                     draft.goals, draft.groups)
+        draft.normalize()
+        return draft
 
     # ------------------------------------------------------------------ context
 
@@ -153,7 +162,7 @@ class EnrollmentService:
         await self.r.drafts.delete(ctx.guild_id, ctx.user_id, DRAFT_KIND, str(ctx.week))
 
     async def start_fresh(self, ctx: SetupContext, now: datetime) -> SetupDraft:
-        return await self.save(ctx, SetupDraft(personal=ctx.personal), now)
+        return await self.save(ctx, await self.with_monthly(ctx, SetupDraft(personal=ctx.personal)), now)
 
     async def start_personal(self, ctx: SetupContext, now: datetime) -> SetupContext:
         """Begin a "just for me" draft for the current week; returns the context that now points at it."""
@@ -175,7 +184,8 @@ class EnrollmentService:
         for g in goals:
             if g.group and g.group not in groups:
                 groups.append(g.group)
-        return await self.save(ctx, SetupDraft(goals, groups, prev.active_days, personal=ctx.personal), now)
+        draft = SetupDraft(goals, groups, prev.active_days, personal=ctx.personal)
+        return await self.save(ctx, await self.with_monthly(ctx, draft), now)
 
     async def edit_existing(self, ctx: SetupContext, now: datetime) -> SetupDraft:
         """Start a draft from the confirmed enrollment (only while edits are allowed)."""
@@ -184,7 +194,7 @@ class EnrollmentService:
         goals = await self.r.enrollments.goals(ctx.enrollment.id)
         draft = SetupDraft([replace(g, goal_id=None) for g in goals], [], ctx.enrollment.active_days,
                            strict=ctx.enrollment.strict)
-        return await self.save(ctx, draft, now)
+        return await self.save(ctx, await self.with_monthly(ctx, draft), now)
 
     # ------------------------------------------------------------------ goal builder
 
@@ -263,6 +273,7 @@ class EnrollmentService:
         return res, conflicts
 
     async def confirm(self, ctx: SetupContext, draft: SetupDraft, now: datetime) -> Enrollment:
+        draft = await self.with_monthly(ctx, draft)
         res, conflicts = self.review(draft, ctx.max_goals)
         if not res.ok:
             raise SetupError("\n".join(res.errors[:10]))

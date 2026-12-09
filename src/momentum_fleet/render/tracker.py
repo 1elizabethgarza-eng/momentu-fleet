@@ -64,6 +64,7 @@ class TrackerContext:
     team_lines: tuple[str, ...] = ()   # Fleet / Crew check-ins today, crew channels (challenge weeks only)
     owner_name: str = ""               # shown in the title so visitors know whose card it is
     proof: bool = False                # Proof member: 📷 at the end of the title (owner 2026-12-08, no extra text)
+    month_notes: tuple[tuple[str, str], ...] = ()   # monthly goals: (lineage key, "130/200 Dec") (owner 2026-12-09)
 
 
 @dataclass(frozen=True)
@@ -95,6 +96,9 @@ def row(goal: GoalDef, ctx: TrackerContext) -> str:
     label = f"{goal.emoji} {goal.display_title()}" if goal.emoji else goal.display_title()
     due = goal.due_text()
     text = f"{count} · {label}" + (f" · {due}" if due else "")
+    month = dict(ctx.month_notes).get(goal.lineage_key)
+    if month:
+        text += f" · {month}"
     if ctx.numbers_only:
         return text
     squares = "".join(ctx.theme.square if c == CellState.DONE else GLYPHS[c] for c in cells(goal, ctx))

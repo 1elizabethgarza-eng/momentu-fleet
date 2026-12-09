@@ -12,7 +12,7 @@ from ..db.repos.enrollments import Enrollment
 from ..db.repos.evidence import Evidence
 from ..domain import badges
 from ..domain import enrollment as enr
-from ..domain.calendar import WeekId, get_zone
+from ..domain.calendar import WeekId, get_zone, local_date
 from ..domain.checkin import Entry
 from ..domain.enrollment import EnrollmentStatus
 from ..domain.goals import GoalDef
@@ -39,6 +39,7 @@ class WeekData:
     owner_name: str = ""
     personal_channel_id: int | None = None
     card_color: str | None = None      # member's own done square (owner 2026-12-09); None = the week's
+    month_notes: tuple[tuple[str, str], ...] = ()   # monthly goals' month progress (owner 2026-12-09)
 
     @property
     def score(self) -> WeeklyScore:
@@ -63,7 +64,9 @@ class TrackerService:
                         await self.r.members.numbers_only(e.guild_id, e.user_id),
                         await self.team_lines(e, theme, now) if with_badges else (),
                         await self.owner_name(e), await self.channel_of(e),
-                        await self.r.members.card_color(e.guild_id, e.user_id))
+                        await self.r.members.card_color(e.guild_id, e.user_id),
+                        await self.setup.monthly.month_notes(e.guild_id, e.user_id, e.week,
+                                                             local_date(now, get_zone(e.timezone))))
 
     async def owner_name(self, e: Enrollment) -> str:
         """Name for the card title: the intro card's name, else the goals channel's name (filled in by the
@@ -167,7 +170,7 @@ class TrackerService:
             e.week, theme, wd.goals, wd.entries, get_zone(e.timezone), now, required,
             frozenset(r.local_date for r in wd.reports), personal=e.personal, badges=wd.badges,
             numbers_only=wd.numbers_only, team_lines=wd.team_lines, owner_name=wd.owner_name,
-            proof=e.mode == enr.Mode.PROOF,
+            proof=e.mode == enr.Mode.PROOF, month_notes=wd.month_notes,
         )
 
     def receipt_text(self, wd: WeekData, day: date, member_mention: str, corrected: bool) -> str:

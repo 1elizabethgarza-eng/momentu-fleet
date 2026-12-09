@@ -1,0 +1,151 @@
+"""Monthly goals (owner request 2026-12-09, docs/MONTHLY_GOALS_PLAN.md)."""
+
+from datetime import UTC, date, datetime, timedelta
+from decimal import Decimal
+
+from test_flows import GUILD, OTHER, USER, bot, enroll_via_ui, ids, press  # noqa: F401  (bot is a fixture)
+
+from momentum_fleet.domain import monthly as mo
+from momentum_fleet.domain.calendar import WeekId
+from momentum_fleet.render.monthly_chart import MonthBar, Panel, render_chart
+
+D = Decimal
+
+
+# ------------------------------------------------------------------ math
+
+
+def test_week_share_spreads_what_is_left_over_the_days_left():
+    days = frozenset({0, 2, 3})                     # Mon, Wed, Thu: 12 such days in January 2027
+    w1 = WeekId(2027, 1)                            # Mon Jan 4: Mon, Wed, Thu = 3 days
+    assert mo.week_share(w1, days, lambda _k: D(200), lambda _k, _d: D(0)) == 50
+    w2 = w1.next()                                  # a slow first week (20 done): 180 left over 9 days
+    assert mo.week_share(w2, days, lambda _k: D(200), lambda _k, _d: D(20)) == 60
+    assert mo.week_share(w2, days, lambda _k: D(200), lambda _k, _d: D(90)) == 37      # ahead: it eases off
+
+
+def test_week_that_crosses_two_months_adds_both_parts():
+    week = WeekId.of(date(2027, 3, 29))             # Mon Mar 29 .. Sun Apr 4
+    days = frozenset(range(7))
+    targets = {"2027-03": D(31), "2027-04": D(30)}  # one a day in each month, on track so far
+    done = {"2027-03": D(28), "2027-04": D(0)}
+    share = mo.week_share(week, days, lambda k: targets[k], lambda k, _d: done[k])
+    assert share == 3 + 4                           # Mar 29-31 and Apr 1-4
+
+
+def test_month_end_suggestions():
+    low = mo.suggest(D(200), D(110))
+    assert low.percent == 55 and low.nudge_lower and low.lower_to == 140          # owner's example
+    hit = mo.suggest(D(200), D(205))
+    assert hit.nudge_raise and hit.raise_to == 220 and not hit.nudge_lower
+    ok = mo.suggest(D(200), D(170))
+    assert not ok.nudge_lower and not ok.nudge_raise and ok.lower_to < 200 < ok.raise_to
+
+
+def test_bar_and_pace():
+    assert mo.bar(D(130), D(200), "🟩") == "🟩" * 7 + "⬛" * 3
+    assert mo.bar(D(0), D(200), "🟩") == "⬛" * 10
+    assert mo.on_pace(D(50), D(200), frozenset({0, 2, 3}), date(2027, 1, 7)) == 200   # 3 of 12 days, 50 done
+
+
+def test_chart_is_a_png():
+    png = render_chart([Panel("Phone calls (calls)", [MonthBar("Nov", D(140), D(200)), MonthBar("Dec", D(210), D(200))])])
+    assert png.startswith(b"\x89PNG")
+
+
+# ------------------------------------------------------------------ buttons and the weekly card
+
+
+FORM = {"goal": "📞 Phone calls", "target": "200 calls", "days": "Mon, Wed, Thu", "category": "Real estate"}
+
+
+async def test_monthly_goal_joins_next_weeks_card_with_its_share(bot):  # noqa: F811
+    i = await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
+    assert "joins your goals card next week" in i.last()
+    [g] = await bot.setup_svc.monthly.goals(GUILD, USER)
+    assert (g.emoji, g.title, g.unit, g.days, g.category) == ("📞", "Phone calls", "calls", frozenset({0, 2, 3}),
+                                                              "Real estate")
+    await press(bot, "mf:su:open", ephemeral=False)
+    i = await press(bot, "mf:su:fresh")             # the monthly goal is already in next week's draft
+    assert "Phone calls" in i.last() and "No goals yet" not in i.last()
+    await press(bot, "mf:su:review")
+    i = await press(bot, "mf:su:confirm")
+    assert "You're in for 2027-W01" in i.last()
+    eid = (await bot.repos.enrollments.for_member_week(GUILD, USER, WeekId(2027, 1))).id
+    goal = next(x for x in await bot.repos.enrollments.goals(eid) if x.lineage_key == g.lineage_key)
+    assert goal.target == 50 and goal.eligible_days == frozenset({0, 2, 3}) and goal.group == "Real estate"
+    wd = await bot.tracker_svc.week_data(eid, bot.clock.now())
+    assert wd.month_notes == ((g.lineage_key, "0/200 Jan"),)
+    _, view, _ = bot.publisher.render(wd)
+    assert f"mf:mo:view:{USER}" in ids(view)
+
+
+async def test_monthly_buttons_are_owner_only(bot):  # noqa: F811
+    for cid in (f"mf:mo:list:{USER}", f"mf:mo:add:{USER}", f"mf:mo:bars:{USER}", f"mf:mo:view:{USER}"):
+        i = await press(bot, cid, user=OTHER)
+        assert "another member's monthly goals" in i.last()
+
+
+async def test_list_edit_order_and_remove(bot):  # noqa: F811
+    await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
+    await press(bot, f"mf:mo:addm:{USER}", modal=True,
+                fields={"goal": "Open houses", "target": "4", "days": "Sat", "category": ""})
+    a, b = await bot.setup_svc.monthly.goals(GUILD, USER)
+    assert b.unit == "times" and b.days == frozenset({5})
+    i = await press(bot, f"mf:mo:list:{USER}")
+    assert "Phone calls" in i.last() and "200 calls a month" in i.last()
+    await press(bot, f"mf:mo:up:{USER}:{b.id}")
+    assert [g.title for g in await bot.setup_svc.monthly.goals(GUILD, USER)] == ["Open houses", "Phone calls"]
+    await press(bot, f"mf:mo:edm:{USER}:{a.id}", modal=True, fields={**FORM, "target": "150 calls"})
+    assert await bot.setup_svc.monthly.target(a, "2027-01") == 150
+    await press(bot, f"mf:mo:rm:{USER}:{b.id}")
+    assert [g.title for g in await bot.setup_svc.monthly.goals(GUILD, USER)] == ["Phone calls"]
+
+
+async def test_bad_target_is_explained(bot):  # noqa: F811
+    i = await press(bot, f"mf:mo:addm:{USER}", modal=True, fields={**FORM, "target": "lots of calls"})
+    assert "should start with a number" in i.last()
+    assert await bot.setup_svc.monthly.goals(GUILD, USER) == []
+
+
+async def test_intro_lines_use_bars_in_their_color_and_switch_to_numbers(bot):  # noqa: F811
+    await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
+    await bot.repos.members.set_card_color(GUILD, USER, "🟪", bot.clock.now())
+    lines = await bot.setup_svc.monthly.intro_lines(GUILD, USER, bot.clock.now())
+    assert lines[0] == "🎯 **This month · January**" and lines[1] == "📞 Phone calls " + "⬛" * 10 + " 0/200"
+    await press(bot, f"mf:mo:bars:{USER}")
+    lines = await bot.setup_svc.monthly.intro_lines(GUILD, USER, bot.clock.now())
+    assert lines[1] == "📞 Phone calls · 0/200"
+
+
+async def test_month_end_check_and_keep_raise_lower(bot):  # noqa: F811
+    from momentum_fleet.ui.monthly_ui import review_message
+    await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
+    [g] = await bot.setup_svc.monthly.goals(GUILD, USER)
+    text, view = await review_message(bot, GUILD, USER, "2027-01")
+    assert "January is done" in text and "0/200" in text and "want to try" in text      # gentle lower nudge
+    assert f"mf:mo:set:{USER}:{g.id}:2027-02:200" in ids(view)
+    i = await press(bot, f"mf:mo:set:{USER}:{g.id}:2027-02:150")
+    assert "150 calls" in i.last() and "February" in i.last()
+    assert await bot.setup_svc.monthly.target(g, "2027-02") == 150
+    assert await bot.setup_svc.monthly.target(g, "2027-03") == 150                     # it carries on
+    assert await bot.setup_svc.monthly.target(g, "2027-01") == 200
+
+
+async def test_offer_after_the_first_week_once(bot):  # noqa: F811
+    from momentum_fleet.ui.monthly_ui import queue
+    await enroll_via_ui(bot)
+    await queue(bot, bot.clock.now())                                  # first week not over yet
+    assert await bot.repos.outbox.get(f"monthly:offer:{GUILD}:{USER}") is None
+    monday = datetime(2027, 1, 11, 6, 0, tzinfo=UTC)                   # Mon Jan 11, midnight Chicago
+    await queue(bot, monday)
+    item = await bot.repos.outbox.get(f"monthly:offer:{GUILD}:{USER}")
+    assert item is not None and item.payload["what"] == "offer"
+    assert item.next_attempt_utc == monday + timedelta(hours=8)        # 8 AM Chicago, never at night
+
+
+async def test_chart_button_sends_an_image(bot):  # noqa: F811
+    await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
+    i = await press(bot, f"mf:mo:chart:{USER}:3")
+    kind, kw = i.response.calls[0]
+    assert kind == "send" and kw["ephemeral"] and kw["file"].filename == "monthly.png"

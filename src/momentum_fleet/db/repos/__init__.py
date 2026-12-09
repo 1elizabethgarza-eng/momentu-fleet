@@ -13,6 +13,7 @@ from .evidence import EvidenceRepo, WeekThemeRepo
 from .guilds import GuildRepo
 from .intros import IntroRepo
 from .members import MemberRepo
+from .monthly import MonthlyRepo
 from .ops import AuditRepo, DraftRepo, HeartbeatRepo, MessageRefRepo, PauseRepo
 from .outbox import OutboxRepo
 from .plans import PlanRepo
@@ -46,6 +47,7 @@ class Repos:
     voice_notes: VoiceNoteRepo
     quick_cards: QuickCardRepo
     plans: PlanRepo
+    monthly: MonthlyRepo
 
     @classmethod
     def of(cls, db: Database) -> Repos:
@@ -53,4 +55,4 @@ class Repos:
                    DraftRepo(db), PauseRepo(db), MessageRefRepo(db), AuditRepo(db), HeartbeatRepo(db),
                    EvidenceRepo(db), WeekThemeRepo(db), StrikeRepo(db), ExemptRepo(db), OutageRepo(db),
                    SnapshotRepo(db), ExceptionRepo(db), RenderStateRepo(db), BuddyRepo(db), IntroRepo(db),
-                   VoiceNoteRepo(db), QuickCardRepo(db), PlanRepo(db))
+                   VoiceNoteRepo(db), QuickCardRepo(db), PlanRepo(db), MonthlyRepo(db))

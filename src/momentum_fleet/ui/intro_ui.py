@@ -67,7 +67,7 @@ def card_name(intro: Intro, display: str) -> str:
     return intro.name or intro.channel_name or display
 
 
-def card_embed(intro: Intro, name: str, channel_id: int | None) -> discord.Embed:
+def card_embed(intro: Intro, name: str, channel_id: int | None, month_lines: list[str] | None = None) -> discord.Embed:
     lines = []
     if intro.location:
         lines.append(txt.CARD_FROM.format(location=intro.location))
@@ -79,6 +79,8 @@ def card_embed(intro: Intro, name: str, channel_id: int | None) -> discord.Embed
         lines.append(txt.CARD_EXTRA.format(extra=intro.extra))
     if channel_id:
         lines.append(txt.CARD_CHANNEL.format(channel=f"<#{channel_id}>"))
+    if month_lines:                       # 🎯 This month (owner 2026-12-09)
+        lines += ["", *month_lines]
     e = discord.Embed(title=txt.CARD_TITLE.format(emoji=header_emoji(intro.location, intro.user_id), name=name),
                       description="\n".join(lines), color=CARD_COLOR)
     e.set_footer(text=txt.CARD_FOOTER)
@@ -87,10 +89,21 @@ def card_embed(intro: Intro, name: str, channel_id: int | None) -> discord.Embed
     return e
 
 
-def card_view(user_id: int) -> discord.ui.View:
+def card_view(user_id: int, monthly: bool = False) -> discord.ui.View:
     v = c.view(timeout=None)
     c.button(v, txt.EDIT_BUTTON, c.cid("in", "ed", user_id), emoji="✏️")
+    c.button(v, "Monthly goals", c.cid("mo", "list", user_id), emoji="🎯")      # owner only (owner 2026-12-09)
+    if monthly:
+        c.button(v, "Bars", c.cid("mo", "bars", user_id), emoji="📊")
     return v
+
+
+async def month_lines(bot: MomentumBot, guild_id: int, user_id: int) -> list[str]:
+    try:
+        return await bot.setup_svc.monthly.intro_lines(guild_id, user_id, bot.clock.now())
+    except Exception:
+        log.exception("monthly lines for %s", user_id)
+        return []
 
 
 def intro_modal(custom_id: str, *, title: str, new: bool, intro: Intro | None = None,
@@ -165,11 +178,12 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
     member = await bot.repos.members.get(gid, uid)
     own = member.personal_channel_id if member else None
     display = card_name(intro, display)
-    embed, who = card_embed(intro, display, own), mention(uid)
+    months = await month_lines(bot, gid, uid)
+    embed, who = card_embed(intro, display, own, months), mention(uid)
     refs: dict[str, int | None] = {}
     link = None
     if own and (not intro.card_message_id or intro.card_channel_id != own):   # none yet, or the channel was replaced
-        msg = await (await _channel(bot, own)).send(who, embed=embed, view=card_view(uid),
+        msg = await (await _channel(bot, own)).send(who, embed=embed, view=card_view(uid, bool(months)),
                                                     allowed_mentions=NO_MENTIONS)
         refs.update(card_channel_id=own, card_message_id=msg.id)
         link = msg.jump_url
@@ -182,8 +196,9 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
     s = await bot.repos.guilds.get(gid)
     intro_ch = s.channel("introductions") if s else 0
     if intro_ch and not intro.intro_message_id:
-        msg = await (await _channel(bot, intro_ch)).send(who, embed=card_embed(intro, display, own),
-                                                         view=card_view(uid), allowed_mentions=NO_MENTIONS)
+        msg = await (await _channel(bot, intro_ch)).send(who, embed=card_embed(intro, display, own, months),
+                                                         view=card_view(uid, bool(months)),
+                                                         allowed_mentions=NO_MENTIONS)
         refs.update(intro_channel_id=intro_ch, intro_message_id=msg.id)
         link = msg.jump_url
     await bot.repos.intros.set_refs(gid, uid, now, **refs)
@@ -235,12 +250,14 @@ async def refresh_cards(bot: MomentumBot, intro: Intro, display: str) -> None:
     member = await bot.repos.members.get(intro.guild_id, intro.user_id)
     own = member.personal_channel_id if member else None
     pinned = (intro.card_channel_id, intro.card_message_id) if intro.card_channel_id == own else (None, None)
+    months = await month_lines(bot, intro.guild_id, intro.user_id)
     for prefix, (ch_id, msg_id) in (("card", pinned), ("intro", (intro.intro_channel_id, intro.intro_message_id))):
         if not (ch_id and msg_id):                                    # (the old channel's card is skipped)
             continue
         try:
             await (await _channel(bot, ch_id)).get_partial_message(msg_id).edit(
-                embed=card_embed(intro, card_name(intro, display), own), view=card_view(intro.user_id))
+                embed=card_embed(intro, card_name(intro, display), own, months),
+                view=card_view(intro.user_id, bool(months)))
         except discord.NotFound:                                      # deleted: forget it so post_cards re-posts it
             log.info("Intro card %s is gone; it will be posted again", msg_id)
             await bot.repos.intros.set_refs(intro.guild_id, intro.user_id, bot.clock.now(),

@@ -95,6 +95,12 @@ class Worker:
         await acc.evaluate_strikes(now)
         await acc.finalize_due(now)
         await bot.buddy_svc.tick(now)
+        if not bot.dry_run:
+            try:
+                from ..ui.monthly_ui import queue as queue_monthly
+                await queue_monthly(bot, now)     # monthly goals: first-week offer, month-end check (owner 2026-12-09)
+            except Exception:
+                log.exception("monthly goals queue failed")
         if s is not None:
             await acc.queue_leaderboard(now, s.leaderboard_delay_min)
             await acc.queue_board(now, s.board_timezone)
@@ -258,7 +264,7 @@ class Worker:
             "pause_return": self._pause_return, "board_create": self._board_create,
             "leaderboard_post": self._leaderboard_post, "buddy": self._buddy, "voice_call": self._voice_call,
             "pod_invite": self._pod_invite, "reminder": self._reminder, "qg_due": self._quick_due,
-            "reminder_panel": self._reminder_panel,
+            "reminder_panel": self._reminder_panel, "monthly": self._monthly,
         }
         try:
             handler = handlers.get(item.kind)
@@ -326,6 +332,10 @@ class Worker:
     async def _reminder(self, item: OutboxItem) -> int:
         from ..ui.reminder_ui import deliver
         return await deliver(self.bot, item.dedupe_key, item.payload)
+
+    async def _monthly(self, item: OutboxItem) -> int:
+        from ..ui.monthly_ui import deliver
+        return await deliver(self.bot, item.payload)
 
     async def _quick_due(self, item: OutboxItem) -> int:
         from ..ui.quick_ui import deliver_due

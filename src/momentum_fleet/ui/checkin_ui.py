@@ -492,6 +492,10 @@ async def publish(bot, interaction, args) -> None:
                                                                             behind[0].isoformat()),
                  style=discord.ButtonStyle.primary, emoji="▶️")
     await interaction.edit_original_response(embed=discord.Embed(description=text), view=view)
+    e = ed.enrollment
+    if await bot.setup_svc.monthly.goals(e.guild_id, e.user_id):   # the intro card's "This month" bars move too
+        from .monthly_ui import refresh_intro
+        await refresh_intro(bot, e.guild_id, e.user_id, interaction)
 
 
 # ------------------------------------------------------------------ recovery mode (owner request 2026-12-06)
