@@ -320,6 +320,9 @@ async def queue(bot: MomentumBot, now: datetime) -> None:
     # no notifications) (owner 2026-12-09).
     await bot.repos.outbox.enqueue(dedupe_key=f"monthly:intros:{gid}:v2", kind="monthly", guild_id=gid,
                                    payload={"what": "intros"}, due=now, now=now)
+    # Once: redraw this week's goals cards so they show the larger profile picture (edits only) (owner 2026-12-09).
+    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:trackers:{gid}:v1", kind="monthly", guild_id=gid,
+                                   payload={"what": "trackers"}, due=now, now=now)
     for m in await bot.repos.members.list_bound(gid):
         uid = m.user_id
         tz_name = await svc.timezone(gid, uid, now)
@@ -346,6 +349,17 @@ async def deliver(bot: MomentumBot, payload: dict) -> int:
     if payload["what"] == "intros":
         for m in await bot.repos.members.list_bound(gid):
             await refresh_intro(bot, gid, m.user_id)
+        return 0
+    if payload["what"] == "trackers":
+        from ..services.accountability_svc import STATUS_LIVE
+        week = WeekId.of(bot.clock.now().date())
+        es = [e for w in (week, week.next())          # next week's cards are posted on Sunday
+              for e in await bot.repos.enrollments.for_week(gid, w, STATUS_LIVE, include_personal=True)]
+        for e in es:
+            try:
+                await bot.publisher.refresh_tracker(e.id)
+            except Exception:
+                log.exception("goals card not redrawn for %s", e.user_id)
         return 0
     uid = int(payload["user_id"])
     if payload["what"] == "offer":
