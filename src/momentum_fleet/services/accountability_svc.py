@@ -7,6 +7,7 @@ removal but posts nothing punitive or public and does not change enrollment stat
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -439,7 +440,8 @@ class AccountabilityService:
                 rows.append(BoardRow(e.user_id, BoardStatus.PENDING, strict=e.strict))
             else:
                 rows.append(BoardRow(e.user_id, BoardStatus.OVERDUE, strict=e.strict))
-        return rows
+        channels = {m.user_id: m.personal_channel_id for m in await self.r.members.list_bound(self.guild_id)}
+        return [dataclasses.replace(r, channel_id=channels.get(r.user_id)) for r in rows]   # #links (owner 2026-12-09)
 
     async def queue_board(self, now: datetime, board_tz: str) -> bool:
         """At each board-timezone midnight, open the board for 'today' (check-ins are due the same day)."""

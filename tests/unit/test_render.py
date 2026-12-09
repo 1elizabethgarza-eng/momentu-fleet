@@ -185,7 +185,7 @@ def test_board_lists_late_joiners_with_everyone():
     rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.PENDING),
             BoardRow(7, BoardStatus.CHECKED_IN, personal=True), BoardRow(9, BoardStatus.REST, personal=True)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
-    assert lines == ["📋 **Fleet status · Tue, Jan 5** · 2/3", "✅ <@1> <@7>", "👀 <@2>", "➖ <@9>"]
+    assert lines == ["📋 **Fleet status · Tue, Jan 5** · 2/3", "✅ <@1>", "✅ <@7>", "👀 <@2>", "➖ <@9>"]
 
 
 def test_board_star_for_a_comeback():

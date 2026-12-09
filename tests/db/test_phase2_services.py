@@ -271,3 +271,18 @@ async def test_honor_mode_needs_no_photo(repos, lib):
     ed = await cs.open(e.id, 77, datetime(2027, 1, 4, 15, 0, tzinfo=UTC))
     await cs.mark(ed, [ed.goals[0].lineage_key], EntryStatus.DONE)
     assert (await cs.publish(ed)).report.on_time
+
+
+async def test_one_time_goal_done_is_not_asked_again(week):
+    """Owner 2026-12-09: the dentist was done Monday and Tuesday's check-in still asked for it."""
+    e, svc = week
+    mon = await svc.open(e.id, USER, chi(2027, 1, 4, 21))
+    keys = {g.title: g.lineage_key for g in mon.goals}
+    await svc.mark(mon, [keys["Gym"], keys["Read"], keys["Call mom"]], EntryStatus.DONE)
+    await svc.set_amounts(mon, {keys["Pages"]: Decimal("10")})
+    await svc.publish(mon)
+    tue = await svc.open(e.id, USER, chi(2027, 1, 5, 21))
+    assert "Call mom" not in [g.title for g in tue.eligible]
+    assert "Call mom" not in [g.title for g in tue.unspecified()]
+    again = await svc.open(e.id, USER, chi(2027, 1, 5, 21), date(2027, 1, 4))   # editing Monday still shows it
+    assert "Call mom" in [g.title for g in again.eligible]

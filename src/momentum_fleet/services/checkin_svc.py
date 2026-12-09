@@ -21,6 +21,7 @@ from ..domain.checkin import (
     Entry,
     EntryStatus,
     can_skip,
+    goal_actual,
     normalize_amount,
     positive_goals,
     unspecified_goals,
@@ -28,7 +29,7 @@ from ..domain.checkin import (
     zero_progress_entries,
 )
 from ..domain.enrollment import EnrollmentStatus
-from ..domain.goals import GoalDef
+from ..domain.goals import GoalDef, GoalType
 
 DRAFT_KIND = "checkin"
 
@@ -96,9 +97,16 @@ class Editor:
     def week(self) -> WeekId:
         return self.enrollment.week
 
+    def done_before(self, goal: GoalDef) -> bool:
+        """A one-time goal already done on another day isn't asked again (owner 2026-12-09: the dentist was
+        done Monday and Tuesday's check-in still asked for it)."""
+        if goal.type != GoalType.ONE_TIME:
+            return False
+        return goal_actual(goal, [e for e in self.stored if e.day != self.day], self.week) >= goal.target
+
     @property
     def eligible(self) -> list[GoalDef]:
-        return [g for g in self.goals if g.eligible_on(self.day)]
+        return [g for g in self.goals if g.eligible_on(self.day) and not self.done_before(g)]
 
     @property
     def required(self) -> bool:
@@ -119,7 +127,8 @@ class Editor:
         return [e for e in self.stored if e.day != self.day] + list(self.draft.entries.values())
 
     def unspecified(self) -> list[GoalDef]:
-        return unspecified_goals(self.goals, self.day, self.draft.entries.values())
+        return [g for g in unspecified_goals(self.goals, self.day, self.draft.entries.values())
+                if not self.done_before(g)]
 
     def positive_keys(self) -> list[str]:
         order = [g.lineage_key for g in self.goals]
@@ -266,7 +275,8 @@ class CheckinService:
     async def zero_progress(self, ed: Editor) -> None:
         """Explicit 'nothing done today': presence with no completed goals."""
         others = [x for x in ed.stored if x.day != ed.day]
-        ed.draft.entries = {x.goal_key: x for x in zero_progress_entries(ed.goals, ed.day, ed.week, others)}
+        open_goals = [g for g in ed.goals if not ed.done_before(g)]
+        ed.draft.entries = {x.goal_key: x for x in zero_progress_entries(open_goals, ed.day, ed.week, others)}
         ed.draft.proof = []
         await self.save(ed)
 

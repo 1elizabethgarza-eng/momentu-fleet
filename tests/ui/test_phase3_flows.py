@@ -165,13 +165,13 @@ async def test_board_posted_then_debounced_edit(live):
     eid = await enroll_via_ui(live)
     await tick_at(live, chi(2027, 1, 4, 0, 5))
     boards = [m for m in posts(live, STATUS_CH) if m.content and "Fleet status ·" in m.content]
-    assert len(boards) == 1 and "Mon, Jan 4" in boards[0].content and f"👀 <@{USER}>" in boards[0].content
+    assert len(boards) == 1 and "Mon, Jan 4" in boards[0].content and "👀 <#500>" in boards[0].content
     assert boards[0].silent                              # posted at midnight: no sound for anyone
     await report(live, eid, W1.monday, chi(2027, 1, 4, 0, 5, 10))
     await tick_at(live, chi(2027, 1, 4, 0, 5, 20))
     assert boards[0].edits == []                         # changed, but inside the 30-second debounce
     await tick_at(live, chi(2027, 1, 4, 0, 6))
-    assert len(boards[0].edits) == 1 and f"✅ <@{USER}>" in boards[0].content and "· 1/1" in boards[0].content
+    assert len(boards[0].edits) == 1 and "✅ <#500>" in boards[0].content and "· 1/1" in boards[0].content
     await tick_at(live, chi(2027, 1, 4, 0, 8))
     assert len(boards[0].edits) == 1                     # unchanged: no edit
     assert len([m for m in posts(live, STATUS_CH) if m.content and "Fleet status ·" in m.content]) == 1

@@ -29,6 +29,7 @@ class BoardRow:
     on_time: bool = True
     strict: bool = False       # shown with the ⚔️ Strict mode badge
     personal: bool = False     # late joiner ("just for me" week): listed and counted like everyone (owner 2026-12-09)
+    channel_id: int | None = None   # their goals channel: shown as a tappable #link that never says "Unknown User"
 
 
 # Owner 2026-12-09: short, the same icons as the goals cards' crew line, no explanations.
@@ -45,7 +46,8 @@ DUE = (BoardStatus.CHECKED_IN, BoardStatus.PENDING, BoardStatus.UPCOMING, BoardS
 
 
 def _name(r: BoardRow) -> str:
-    return f"{mention(r.user_id)} {STRICT_BADGE}" if r.strict else mention(r.user_id)
+    who = f"<#{r.channel_id}>" if r.channel_id else mention(r.user_id)
+    return f"{who} {STRICT_BADGE}" if r.strict else who
 
 
 def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limit: int = CONTENT_MAX) -> list[str]:
@@ -56,7 +58,7 @@ def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limi
     for statuses, icon in SECTIONS:
         members = sorted((r for r in rows if r.status in statuses), key=lambda r: r.user_id)
         if members:
-            lines.append(f"{icon} " + " ".join(_name(r) for r in members))
+            lines += [f"{icon} {_name(r)}" for r in members]   # one person per line (owner 2026-12-09)
     if not rows:
         lines.append("Nobody this week yet.")
     return split_text(lines, limit)
