@@ -320,8 +320,8 @@ async def queue(bot: MomentumBot, now: datetime) -> None:
     # no notifications) (owner 2026-12-09).
     await bot.repos.outbox.enqueue(dedupe_key=f"monthly:intros:{gid}:v2", kind="monthly", guild_id=gid,
                                    payload={"what": "intros"}, due=now, now=now)
-    # Once: redraw this week's goals cards so they show the larger profile picture (edits only) (owner 2026-12-09).
-    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:trackers:{gid}:v1", kind="monthly", guild_id=gid,
+    # Once: redraw the goals cards (v1: larger profile picture, v2: 🪪 My intro button; edits only) (owner 2026-12-09).
+    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:trackers:{gid}:v2", kind="monthly", guild_id=gid,
                                    payload={"what": "trackers"}, due=now, now=now)
     for m in await bot.repos.members.list_bound(gid):
         uid = m.user_id

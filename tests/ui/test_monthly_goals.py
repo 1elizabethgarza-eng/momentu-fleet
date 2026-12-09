@@ -185,7 +185,7 @@ async def test_goals_cards_are_redrawn_once_after_deploy(bot):  # noqa: F811
     from momentum_fleet.ui.monthly_ui import deliver, queue
     eid = await enroll_via_ui(bot)
     await queue(bot, bot.clock.now())
-    item = await bot.repos.outbox.get(f"monthly:trackers:{GUILD}:v1")
+    item = await bot.repos.outbox.get(f"monthly:trackers:{GUILD}:v2")
     assert item is not None and item.payload == {"what": "trackers"}
     calls = []
     real = bot.publisher.refresh_tracker
