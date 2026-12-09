@@ -83,7 +83,8 @@ join it (up to 20). Times show a live countdown.
   change your card.
 - **➕ Add a goal** adds another one.
 - When a goal's time is up, the card shows ⏰ and you get a private DM (if your DMs are open).
-- The channel is only notified once: when you finish **all** your goals ("🏆 … finished all 3 quick goals today!").
+- The channel is notified once a day per member: when you finish **all** your goals ("🏆 Name · 3/3 quick goals ·
+  100% 🎉"), or, if some are left, when your day ends at midnight your time ("🎯 Name · 3/5 quick goals · 60%").
 - A new day's card offers to bring over goals you didn't finish. Unfinished cards disappear after 3 days.
 - Plain messages in quick-goals are still welcome; the card is optional.
 

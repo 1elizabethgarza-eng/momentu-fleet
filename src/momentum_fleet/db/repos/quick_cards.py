@@ -31,6 +31,15 @@ class QuickCard:
     finished_at: str | None = None
     deleted_at: str | None = None
     created_at: str = ""
+    summary_at: str | None = None   # when the day-end "3/5 · 60%" post went out
+
+    @property
+    def done_count(self) -> int:
+        return sum(g.done for g in self.goals)
+
+    @property
+    def percent(self) -> int:
+        return round(100 * self.done_count / len(self.goals)) if self.goals else 0
 
     @property
     def open_goals(self) -> list[QuickGoal]:
@@ -50,7 +59,8 @@ class QuickCard:
 def _card(r) -> QuickCard:
     goals = [QuickGoal(**g) for g in json.loads(r["goals_json"])]
     return QuickCard(r["id"], r["guild_id"], r["user_id"], date.fromisoformat(r["local_date"]), r["name"], goals,
-                     r["channel_id"], r["message_id"], r["finished_at"], r["deleted_at"], r["created_at"])
+                     r["channel_id"], r["message_id"], r["finished_at"], r["deleted_at"], r["created_at"],
+                     r["summary_at"])
 
 
 class QuickCardRepo:
@@ -86,9 +96,16 @@ class QuickCardRepo:
         async with self.db.transaction():
             await self.db.execute(
                 "UPDATE quick_card SET name = ?, goals_json = ?, channel_id = ?, message_id = ?, finished_at = ?, "
-                "deleted_at = ?, updated_at = ? WHERE id = ?",
-                (card.name, goals, card.channel_id, card.message_id, card.finished_at, card.deleted_at, ts(now),
-                 card.id))
+                "deleted_at = ?, summary_at = ?, updated_at = ? WHERE id = ?",
+                (card.name, goals, card.channel_id, card.message_id, card.finished_at, card.deleted_at,
+                 card.summary_at, ts(now), card.id))
+
+    async def awaiting_summary(self, since: date) -> list[QuickCard]:
+        """Unfinished cards (from ``since`` on) whose day-end result hasn't been posted yet."""
+        rows = await self.db.fetchall(
+            "SELECT * FROM quick_card WHERE local_date >= ? AND finished_at IS NULL AND summary_at IS NULL "
+            "AND deleted_at IS NULL", (since.isoformat(),))
+        return [_card(r) for r in rows]
 
     async def stale_unfinished(self, before: date) -> list[QuickCard]:
         """Unfinished, still-posted cards from days before ``before`` (to be cleaned up)."""

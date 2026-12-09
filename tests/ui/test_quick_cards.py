@@ -67,7 +67,7 @@ async def test_one_card_grows_moves_down_and_only_the_win_notifies(bot):
 
     await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
     win = [m for m in posts(bot, QUICK) if m.embed is None]
-    assert len(win) == 1 and "🏆" in win[0].content and "all 2 quick goals" in win[0].content and not win[0].silent
+    assert len(win) == 1 and "🏆" in win[0].content and "· 2/2 quick goals · 100%" in win[0].content and not win[0].silent
     assert posts(bot, QUICK)[-1].embed is not None              # the finished card stays, at the bottom
 
     await press(bot, f"mf:qg:tick:{cid}", values=["2"])         # untick, then tick again: no second 🏆
@@ -112,3 +112,16 @@ async def test_carry_over_and_cleanup_after_three_days(bot):
     bot.clock.set(SUN_9AM + timedelta(days=4))
     assert await quick_ui.sweep(bot) >= 1
     assert old_msg not in bot.channels[QUICK].messages          # unfinished: deleted after 3 days
+
+
+async def test_day_end_result_posted_once_with_percent(bot):
+    for what in ("A", "B", "C", "D", "E"):
+        await add(bot, what)
+    cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
+    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2", "3"])
+    assert await quick_ui.day_end(bot) == 0                    # still their day
+    bot.clock.set(SUN_9AM + timedelta(hours=16))               # past midnight Chicago
+    assert await quick_ui.day_end(bot) == 1
+    assert await quick_ui.day_end(bot) == 0                    # once only
+    (res,) = [m for m in posts(bot, QUICK) if m.embed is None]
+    assert res.content.endswith("· 3/5 quick goals · 60%") and res.content.startswith("🎯") and not res.silent

@@ -55,7 +55,8 @@ NOTHING = "Your card has no goals yet. Tap **➕** to add one."
 CARRY = "You had **{n}** unfinished goal(s) from {day}. Bring them over?"
 CARRY_BUTTON = "Bring them over"
 CARRIED = "✅ Brought over {n} goal(s)."
-WIN = "🏆 **{name}** finished all {n} quick goals today! 🎉"
+WIN = "🏆 **{name}** · {done}/{n} quick goals · 100% 🎉"
+DAY_END = "🎯 **{name}** · {done}/{n} quick goals · {pct}%"   # owner 2026-12-09: notifies too, shows who used it
 DUE_DM = "⏰ Time's up: **{what}** · {link}"
 
 
@@ -123,7 +124,8 @@ async def _after_change(bot: MomentumBot, card: QuickCard, channel_id: int | Non
     if card.all_done and card.finished_at is None:
         card.finished_at = bot.clock.now().isoformat()
         channel = await _channel(bot, channel_id or card.channel_id)
-        await channel.send(WIN.format(name=card.name, n=len(card.goals)), allowed_mentions=NO_MENTIONS)
+        await channel.send(WIN.format(name=card.name, done=card.done_count, n=len(card.goals)),
+                           allowed_mentions=NO_MENTIONS)
     await repost(bot, card, channel_id)
 
 
@@ -166,8 +168,32 @@ async def deliver_due(bot: MomentumBot, payload: dict) -> int:
 # ------------------------------------------------------------------ cleanup
 
 
+async def day_end(bot: MomentumBot) -> int:
+    """When a member's day is over (midnight their time) and their card still has goals left, post their result once:
+    "🎯 Liz · 3/5 quick goals · 60%". It notifies, like the 🏆 (owner choice 2026-12-09)."""
+    now = bot.clock.now()
+    sent = 0
+    for card in await bot.repos.quick_cards.awaiting_summary((now - timedelta(days=2)).date()):
+        if not card.goals or not card.channel_id:
+            continue
+        if local_date(now, await _member_zone(bot, card.guild_id, card.user_id)) <= card.local_date:
+            continue                                   # their day isn't over yet
+        try:
+            await (await _channel(bot, card.channel_id)).send(
+                DAY_END.format(name=card.name, done=card.done_count, n=len(card.goals), pct=card.percent),
+                allowed_mentions=NO_MENTIONS)
+        except (discord.HTTPException, KeyError) as exc:
+            log.info("Quick card %s result not posted: %s", card.id, exc)
+            continue
+        card.summary_at = now.isoformat()
+        await bot.repos.quick_cards.save(card, now)
+        sent += 1
+    return sent
+
+
 async def sweep(bot: MomentumBot) -> int:
-    """Unfinished cards are deleted 3 days later (finished ones stay, so people can see what got done)."""
+    """Day-end results, then: unfinished cards are deleted 3 days later (finished ones stay)."""
+    await day_end(bot)
     now = bot.clock.now()
     removed = 0
     before = (now - timedelta(days=KEEP_UNFINISHED_DAYS)).date()
