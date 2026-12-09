@@ -28,11 +28,15 @@ GLYPHS = {
 INVISIBLE_SEPARATOR = "⁣"   # keeps regional indicators from fusing into flags (T+W = 🇹🇼)
 _REGIONAL = {c: chr(0x1F1E6 + ord(c) - ord("A")) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
 
-HEADER_EMOJI = "emoji"
+HEADER_EMOJI = "emoji"   # blue regional-indicator tiles (Discord always draws them blue)
 HEADER_PLAIN = "plain"
+HEADER_WIDE = "wide"     # white full-width letters, about as wide as the squares (owner 2026-12-09)
+_WIDE = {c: chr(0xFF21 + ord(c) - ord("A")) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
 
 
-def weekday_header(style: str = HEADER_EMOJI) -> str:
+def weekday_header(style: str = HEADER_WIDE) -> str:
+    if style == HEADER_WIDE:
+        return " ".join(_WIDE[c] for c in WEEKDAY_LETTERS)
     if style == HEADER_PLAIN:
         return " ".join(WEEKDAY_LETTERS)
     return INVISIBLE_SEPARATOR.join(_REGIONAL[c] for c in WEEKDAY_LETTERS)
@@ -52,7 +56,7 @@ class TrackerContext:
     now: datetime
     required_days: frozenset[date]     # required active check-in dates (exempt dates removed)
     reported_days: frozenset[date]     # dates with a published report
-    header_style: str = HEADER_EMOJI
+    header_style: str = HEADER_WIDE
     personal: bool = False             # a "just for me" week (outside the challenge)
     badges: str = ""                   # streak / personal best / perfect week line (may be empty)
     numbers_only: bool = False         # member's card style: no daily squares, weekday row or legend

@@ -70,10 +70,11 @@ def test_unreported_after_deadline_and_never_future():
 
 
 def test_weekday_header_never_forms_flags():
-    header = tracker.weekday_header()
+    header = tracker.weekday_header(tracker.HEADER_EMOJI)
     assert "\U0001F1F9\U0001F1FC" not in header  # T+W would render as the Taiwan flag
     assert header.count(tracker.INVISIBLE_SEPARATOR) == 6
     assert tracker.weekday_header(tracker.HEADER_PLAIN) == "M T W T F S S"
+    assert tracker.weekday_header() == "Ｍ Ｔ Ｗ Ｔ Ｆ Ｓ Ｓ"      # default: white letters (owner 2026-12-09)
 
 
 def profile(n):
