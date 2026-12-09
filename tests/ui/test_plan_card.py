@@ -65,3 +65,21 @@ async def test_no_card_without_strict(bot):  # noqa: F811
     await press(bot, f"mf:ci:pub:{eid}:2027-01-04")
     assert not cards(bot)
     assert any((m.content or "").startswith(f"✅ <@{USER}> · On time ·") for m in bot.channels[PERSONAL].messages.values())
+
+
+async def test_skip_is_not_a_miss(bot):  # noqa: F811
+    eid = await strict_enroll(bot)
+    bot.clock.set(MON_9PM)
+    ed = await bot.checkin_svc.open(eid, USER, bot.clock.now())
+    keys = {g.title: g.lineage_key for g in ed.goals}
+    d = "2027-01-04"
+    await press(bot, f"mf:ci:open:{eid}:{d}", ephemeral=False)
+    await press(bot, f"mf:ci:sel:{eid}:{d}:0", values=[keys["Gym"]])
+    await press(bot, f"mf:ci:st:{eid}:{d}:done")
+    await press(bot, f"mf:ci:sel:{eid}:{d}:0", values=[keys["Book pages"]])
+    await press(bot, f"mf:ci:st:{eid}:{d}:skip")
+    i = await press(bot, f"mf:ci:pub:{eid}:{d}")
+    assert "Check-in published" in i.last()
+    assert any((m.content or "").startswith(f"✅ <@{USER}> · 100% · 1/1 goals")
+               for m in bot.channels[PERSONAL].messages.values())
+    assert not cards(bot)                                     # skipped "Book pages" isn't a miss

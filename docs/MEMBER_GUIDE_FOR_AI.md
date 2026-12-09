@@ -32,7 +32,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **Missed sign-up?** Tap **Set Up My Week** and choose a 🌱 **just-for-me week**: your own tracker for the rest of
   the week. It doesn't count in the challenge results, buddies or reminders.
 - **⚔️ Strict mode** (optional, chosen each week during setup): one missed check-in ends your challenge that week.
-  Your check-in summary shows your day's percentage (e.g. "70% · 7/10 goals") instead of "On time". Under 100%,
+  Your check-in summary shows your day's percentage (e.g. "70% · 7/10 goals") instead of "On time" (goals marked "Skip / do later" don't count; only Missed ones lower it). Under 100%,
   an orange card appears in your channel with a question and a **✍️ Write my plan** button: write how you'll hit
   100% tomorrow (short is fine). Your next check-in waits until the plan is written; the card goes away when you
   check in the next day. Late joiners ("just for me" week) can turn on Strict mode too: same plan cards, no

@@ -36,13 +36,15 @@ def headline(member_mention: str, done: int, reported: int, required: bool, on_t
     else:
         icon, when = ("✅", "On time") if on_time else ("⏰", "Late")
         if strict:
-            when = f"{round(100 * done / reported) if reported else 0}%"
+            when = f"{round(100 * done / reported) if reported else 100}%"   # all skipped: nothing missed
     return f"{icon} {member_mention} · {when} · {done}/{reported} goals"
 
 
 def day_counts(goals: Sequence[GoalDef], all_entries: Sequence[Entry], day: date) -> tuple[int, int]:
-    """(goals done that day, goals reported that day)."""
-    day_entries = {e.goal_key: e for e in all_entries if e.day == day}
+    """(goals done that day, goals that counted that day). "Skip / do later" doesn't count (owner 2026-12-09): a
+    3-times-a-week goal, a numeric total or a one-time task skipped on a day it isn't planned isn't a miss, so
+    only ❌ Missed takes a day below 100%."""
+    day_entries = {e.goal_key: e for e in all_entries if e.day == day and e.status != EntryStatus.SKIP}
     reported = sum(1 for g in goals if g.lineage_key in day_entries)
     done = sum(1 for g in goals if (e := day_entries.get(g.lineage_key)) is not None
                and e.status == EntryStatus.DONE and e.amount > 0)
