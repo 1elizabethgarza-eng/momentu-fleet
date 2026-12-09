@@ -93,6 +93,7 @@ def card_view(user_id: int, monthly: bool = False) -> discord.ui.View:
     v = c.view(timeout=None)
     c.button(v, txt.EDIT_BUTTON, c.cid("in", "ed", user_id), emoji="✏️")
     c.button(v, "Monthly goals", c.cid("mo", "list", user_id), emoji="🎯")      # owner only (owner 2026-12-09)
+    c.button(v, "Number goals", c.cid("rg", "list", user_id), emoji="🏁")       # reach a number (owner 2026-12-09)
     if monthly:
         c.button(v, "Bars", c.cid("mo", "bars", user_id), emoji="📊")
     return v
@@ -100,7 +101,10 @@ def card_view(user_id: int, monthly: bool = False) -> discord.ui.View:
 
 async def month_lines(bot: MomentumBot, guild_id: int, user_id: int) -> list[str]:
     try:
-        return await bot.setup_svc.monthly.intro_lines(guild_id, user_id, bot.clock.now())
+        now = bot.clock.now()
+        month = await bot.setup_svc.monthly.intro_lines(guild_id, user_id, now)
+        reach = await bot.setup_svc.reach.intro_lines(guild_id, user_id, now)
+        return month + ([""] if month and reach else []) + reach
     except Exception:
         log.exception("monthly lines for %s", user_id)
         return []

@@ -18,6 +18,7 @@ from .ops import AuditRepo, DraftRepo, HeartbeatRepo, MessageRefRepo, PauseRepo
 from .outbox import OutboxRepo
 from .plans import PlanRepo
 from .quick_cards import QuickCardRepo
+from .reach import ReachRepo
 from .voice_notes import VoiceNoteRepo
 
 
@@ -48,6 +49,7 @@ class Repos:
     quick_cards: QuickCardRepo
     plans: PlanRepo
     monthly: MonthlyRepo
+    reach: ReachRepo
 
     @classmethod
     def of(cls, db: Database) -> Repos:
@@ -55,4 +57,4 @@ class Repos:
                    DraftRepo(db), PauseRepo(db), MessageRefRepo(db), AuditRepo(db), HeartbeatRepo(db),
                    EvidenceRepo(db), WeekThemeRepo(db), StrikeRepo(db), ExemptRepo(db), OutageRepo(db),
                    SnapshotRepo(db), ExceptionRepo(db), RenderStateRepo(db), BuddyRepo(db), IntroRepo(db),
-                   VoiceNoteRepo(db), QuickCardRepo(db), PlanRepo(db), MonthlyRepo(db))
+                   VoiceNoteRepo(db), QuickCardRepo(db), PlanRepo(db), MonthlyRepo(db), ReachRepo(db))

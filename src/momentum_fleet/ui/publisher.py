@@ -28,7 +28,7 @@ class NoChannelError(RuntimeError):
 
 
 def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = False,
-                 monthly_user: int | None = None) -> discord.ui.View:
+                 monthly_user: int | None = None, progress_label: str = "Monthly") -> discord.ui.View:
     v = c.view(timeout=None)
     c.button(v, "Check in", c.cid("trk", "upd", eid), style=discord.ButtonStyle.primary, emoji="✅", row=0)
     # Card style switch (owner request 2026-12-07): a button, not a command, so everyone finds it.
@@ -38,7 +38,7 @@ def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = Fals
     c.button(v, "View History", c.cid("trk", "his", eid), row=1, emoji="🗓️")
     c.button(v, "Color", c.cid("trk", "color", eid), row=1, emoji="🎨")   # owner only (owner 2026-12-09)
     if monthly_user:   # 📊 Monthly: the month so far and 1/3/6-month charts, private (owner 2026-12-09)
-        c.button(v, "Monthly", c.cid("mo", "view", monthly_user), row=0, emoji="📊")
+        c.button(v, progress_label, c.cid("mo", "view", monthly_user), row=0, emoji="📊")
     if page_count > 1:
         c.button(v, "◀ Prev", c.cid("trk", "pg", eid, max(0, page - 1)), row=2, disabled=page == 0)
         c.button(v, f"Page {page + 1}/{page_count}", c.cid("trk", "noop", eid), row=2, disabled=True)
@@ -83,8 +83,9 @@ class Publisher:
         avatar = AVATARS.get(wd.enrollment.user_id)
         if avatar:   # their profile picture, large on the right like the intro card (owner 2026-12-09)
             embed.set_thumbnail(url=avatar)
-        monthly = wd.enrollment.user_id if wd.month_notes else None
-        return embed, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only, monthly), r.page
+        monthly = wd.enrollment.user_id if wd.month_notes or wd.reach_notes else None
+        label = "Monthly" if wd.month_notes else "Progress"     # 📊 also shows number goals (owner 2026-12-09)
+        return embed, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only, monthly, label), r.page
 
     async def publish_tracker(self, enrollment_id: int) -> int:
         """Post (or re-render) the one tracker for this member/week, pin it and unpin last week's."""

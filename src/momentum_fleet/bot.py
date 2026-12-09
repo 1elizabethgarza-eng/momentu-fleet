@@ -117,6 +117,7 @@ class MomentumBot(commands.Bot):
             plan_ui,
             podcast_ui,
             quick_ui,
+            reach_ui,
             reminder_ui,
             review_ui,
             setup_ui,

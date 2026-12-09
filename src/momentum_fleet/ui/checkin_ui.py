@@ -182,15 +182,16 @@ async def select_goals(bot, interaction, args) -> None:
 async def set_status(bot, interaction, args) -> None:
     ed = await _ed(bot, interaction, args)
     status = EntryStatus(args[2])
-    quantity = [g for g in ed.goals if g.lineage_key in ed.draft.selected and g.is_quantity
-                and not (g.type.value == "flexible" and not g.allow_multi)]
+    reach = await _reach(bot, ed)
+    quantity = [g for g in ed.goals if g.lineage_key in ed.draft.selected and (g.lineage_key in reach or (
+        g.is_quantity and not (g.type.value == "flexible" and not g.allow_multi)))]
     if status == EntryStatus.DONE and quantity:
-        # Mark the simple goals now; numeric goals need their amounts first.
+        # Mark the simple goals now; numeric goals need their amounts first, number goals their number.
         qkeys = {g.lineage_key for g in quantity}
         await bot.checkin_svc.mark(ed, [k for k in ed.draft.selected if k not in qkeys], status)
         ed.draft.selected = [k for k in ed.draft.selected if k in qkeys]
         await bot.checkin_svc.save(ed)
-        await interaction.response.send_modal(amount_modal(ed, quantity))
+        await interaction.response.send_modal(amount_modal(ed, quantity, reach))
         return
     problems = await bot.checkin_svc.mark(ed, list(ed.draft.selected), status)
     ed.draft.selected = []
@@ -207,9 +208,25 @@ async def clear(bot, interaction, args) -> None:
     await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed)
 
 
-def amount_modal(ed: Editor, goals) -> discord.ui.Modal:
+async def _reach(bot: MomentumBot, ed: Editor) -> dict:
+    """The member's number goals by lineage key (owner 2026-12-09)."""
+    try:
+        return await bot.setup_svc.reach.by_lineage(ed.enrollment.guild_id, ed.enrollment.user_id)
+    except Exception:
+        log.exception("number goals for %s", ed.enrollment.user_id)
+        return {}
+
+
+def amount_modal(ed: Editor, goals, reach: dict | None = None) -> discord.ui.Modal:
     fields = []
     for g in goals[:5]:
+        r = (reach or {}).get(g.lineage_key)
+        if r is not None:      # a number goal: today's number, not an amount
+            unit = f" ({r.unit})" if r.unit else ""
+            fields.append(c.text_input(f"{g.title}{unit} for {format_date(ed.day)}"[:45], g.lineage_key,
+                                       required=False, max_length=12,
+                                       placeholder="Your number today, e.g. " + ("25:30" if r.is_time else "182.4")))
+            continue
         cur = ed.draft.entries.get(g.lineage_key)
         unit = g.unit or "sessions"
         fields.append(c.text_input(f"{g.title} ({unit}) for {format_date(ed.day)}", g.lineage_key,
@@ -231,9 +248,23 @@ async def amount_submit(bot, interaction, args) -> None:
     ed = await _ed(bot, interaction, args)
     amounts: dict[str, Decimal] = {}
     problems: list[str] = []
+    logged: list[str] = []
     titles = {g.lineage_key: g.title for g in ed.goals}
+    reach = await _reach(bot, ed)
     for key, raw in c.modal_values(interaction).items():
         if key not in titles or not raw.strip():
+            continue
+        if key in reach:       # a number goal: save the number, and logging it counts as done
+            try:
+                value = number_value(raw, reach[key].is_time)
+            except ValueError as exc:
+                problems.append(f"{titles[key]}: {exc}")
+                continue
+            bad = await bot.checkin_svc.mark(ed, [key], EntryStatus.DONE)
+            if bad:
+                problems += bad
+                continue
+            logged.append(await bot.setup_svc.reach.log(reach[key], ed.day, value, bot.clock.now()))
             continue
         try:
             amounts[key] = parse_amount(raw)
@@ -242,7 +273,19 @@ async def amount_submit(bot, interaction, args) -> None:
     problems += await bot.checkin_svc.set_amounts(ed, amounts)
     ed.draft.selected = []
     await bot.checkin_svc.save(ed)
-    await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed, notice=_problems(problems))
+    notice = "\n".join(x for x in ("\n".join(logged), _problems(problems)) if x)
+    await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed, notice=notice)
+
+
+def number_value(raw: str, is_time: bool) -> Decimal:
+    """A number goal's entry: '182.4', or a time '25:30' (a plain number for a time goal means minutes)."""
+    from ..domain import reach as rc
+    value, was_time = rc.parse_value(raw)
+    if is_time and not was_time:
+        return value * 60
+    if was_time and not is_time:
+        raise ValueError("this goal is a number, not a time.")
+    return value
 
 
 @route("ci", "zero")
@@ -493,7 +536,8 @@ async def publish(bot, interaction, args) -> None:
                  style=discord.ButtonStyle.primary, emoji="▶️")
     await interaction.edit_original_response(embed=discord.Embed(description=text), view=view)
     e = ed.enrollment
-    if await bot.setup_svc.monthly.goals(e.guild_id, e.user_id):   # the intro card's "This month" bars move too
+    if (await bot.setup_svc.monthly.goals(e.guild_id, e.user_id)       # the intro card's bars move too
+            or await bot.setup_svc.reach.goals(e.guild_id, e.user_id)):
         from .monthly_ui import refresh_intro
         await refresh_intro(bot, e.guild_id, e.user_id, interaction)
 

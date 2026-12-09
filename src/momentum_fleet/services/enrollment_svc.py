@@ -97,11 +97,15 @@ class EnrollmentService:
         self.max_goals = max_goals
         from .monthly_svc import MonthlyService
         self.monthly = MonthlyService(repos)
+        from .reach_svc import ReachService
+        self.reach = ReachService(repos, self.monthly)
 
     async def with_monthly(self, ctx: SetupContext, draft: SetupDraft) -> SetupDraft:
         """Monthly goals join every week's draft with that week's share (owner 2026-12-09)."""
         draft.goals, draft.groups = await self.monthly.apply_to_goals(ctx.guild_id, ctx.user_id, ctx.week,
                                                                      draft.goals, draft.groups)
+        draft.goals, draft.groups = await self.reach.apply_to_goals(ctx.guild_id, ctx.user_id, ctx.week,
+                                                                   draft.goals, draft.groups)   # number goals
         draft.normalize()
         return draft
 

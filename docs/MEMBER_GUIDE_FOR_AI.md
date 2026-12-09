@@ -84,6 +84,17 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   suggests a smaller goal. No answer keeps the same goal.
 - Edit, reorder (⬆ ⬇) or remove them any time from 🎯 **Monthly goals**.
 
+## Number goals 🏁
+- For getting a number to a target, up or down: weight 185 → 150 lb, a 5K run 30:00 → 25:00 min, push-ups 20 → 50.
+  Add one with 🏁 **Number goals** on your intro card (up to 5).
+- The form asks for the goal, "where you are now → your target, with unit" ("185 to 150 lb"), the days you'll log it
+  (for example Mon), an optional deadline ("Mar 1") and a category. Times are written like 25:30.
+- It joins your goals card **next week**. On your chosen days, mark it ✅ Done at check-in and type your number.
+  Logging it counts as done, even if the number went the wrong way that week.
+- Your card and intro card show "182.4 → 150 lb", with a bar and, if you set a deadline, ahead / on pace / behind.
+  The goals card's 📊 button lists your numbers, and 📉 **Number trend** shows them as a chart, just for you.
+- Reached it? 🎉 Edit it to a new target or remove it from 🏁 **Number goals**.
+
 ## Accountability buddy 🤝
 
 - Every Monday around **1 PM** you're put in a crew of **three** (two only when the numbers don't divide evenly)

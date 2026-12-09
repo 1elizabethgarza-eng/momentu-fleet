@@ -375,17 +375,24 @@ async def view_month(bot, interaction, args) -> None:
     today = await svc.today(gid, uid, bot.clock.now())
     month = mo.month_key(today)
     goals = await svc.goals(gid, uid)
-    if not goals:
+    reach = await bot.setup_svc.reach.goals(gid, uid)
+    if not goals and not reach:
         raise UserFacingError(EMPTY_LIST)
-    lines = [f"📊 **{mo.month_name(month)} so far**"]
+    lines = [f"📊 **{mo.month_name(month)} so far**"] if goals else []
     for g in goals:
         p = await svc.progress(g, month)
         pace = mo.on_pace(p.done, p.target, g.days, today)
         lines.append(f"{g.emoji} {g.title}: **{format_amount(p.done)} of {format_amount(p.target)}** {g.unit} · "
                      f"on pace for {format_amount(pace)}".strip())
+    if reach:            # number goals (owner 2026-12-09)
+        from .reach_ui import status_lines
+        lines += ([""] if lines else []) + await status_lines(bot, gid, uid, today)
     v = c.view()
-    for n in (1, 3, 6):
-        c.button(v, f"{n} month" + ("s" if n > 1 else ""), c.cid("mo", "chart", uid, n), emoji="📈")
+    if goals:
+        for n in (1, 3, 6):
+            c.button(v, f"{n} month" + ("s" if n > 1 else ""), c.cid("mo", "chart", uid, n), emoji="📈")
+    if reach:
+        c.button(v, "Number trend", c.cid("rg", "trend", uid), emoji="📉", row=1)
     await interaction.response.send_message("\n".join(lines), view=v, ephemeral=True)
 
 
