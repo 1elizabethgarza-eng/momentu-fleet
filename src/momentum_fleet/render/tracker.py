@@ -32,11 +32,12 @@ HEADER_EMOJI = "emoji"   # blue regional-indicator tiles (Discord always draws t
 HEADER_PLAIN = "plain"
 HEADER_WIDE = "wide"     # white full-width letters, about as wide as the squares (owner 2026-12-09)
 _WIDE = {c: chr(0xFF21 + ord(c) - ord("A")) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"}
+WIDE_GAP = " "   # three-per-em space: a normal space left Sunday half over Saturday's square (owner 2026-12-09)
 
 
 def weekday_header(style: str = HEADER_WIDE) -> str:
     if style == HEADER_WIDE:
-        return " ".join(_WIDE[c] for c in WEEKDAY_LETTERS)
+        return WIDE_GAP.join(_WIDE[c] for c in WEEKDAY_LETTERS)
     if style == HEADER_PLAIN:
         return " ".join(WEEKDAY_LETTERS)
     return INVISIBLE_SEPARATOR.join(_REGIONAL[c] for c in WEEKDAY_LETTERS)
