@@ -71,8 +71,11 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - At the start of the week your buddy's goals and big why show up in your channel (or your DMs, if you choose that
   in **/buddy**).
 - Cheer each other on with one tap, any day of the week.
-- Strict members are paired together. One miss and you lose your buddy for the week.
-- Don't want a buddy? Tap **Opt out** (or use **/buddy**).
+- Strict members are paired together.
+- Crews stay the same all week, in both modes. If someone loses the challenge, withdraws or pauses, nobody is
+  moved: their crew keeps seeing them on the card with 💀 (out) or 💤 (pause/rest).
+- Everyone who joins the challenge on time (by Monday noon) gets a buddy; it isn't optional. Your buddy
+  just shows up on your card, so there's nothing extra you have to do.
 
 ## Reminders
 

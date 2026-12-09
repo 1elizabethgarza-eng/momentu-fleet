@@ -117,7 +117,7 @@ class TrackerService:
             for u in crew:
                 if u not in shown:
                     x = await self.r.enrollments.for_member_week(e.guild_id, u, e.week)
-                    if x is not None and x.status == EnrollmentStatus.LOST:
+                    if x is not None and x.status in (EnrollmentStatus.LOST, EnrollmentStatus.WITHDRAWN):
                         shown[u] = "out"
             names = []
             for u in sorted(u for u in [e.user_id, *crew] if u in shown):
@@ -130,13 +130,13 @@ class TrackerService:
         return tuple(lines)
 
     async def crew_coming(self, e: Enrollment, now: datetime) -> bool:
-        """Before Monday's pairing: buddies are on, the week isn't paired yet and the member didn't opt out."""
+        """Before Monday's pairing: buddies are on and the week isn't paired yet."""
         s = await self.r.guilds.get(e.guild_id)
         if not (s and s.buddies_enabled) or await self.r.buddies.is_paired(e.guild_id, e.week):
             return False
         if now.astimezone(get_zone(e.timezone)).date() > e.week.monday:
             return False
-        return not (await self.r.buddies.profiles(e.guild_id, [e.user_id]))[e.user_id].opted_out
+        return True
 
     async def past_weeks(self, e: Enrollment, limit: int = 8) -> list[badges.PastWeek]:
         """The member's earlier weeks (newest first), for badges."""

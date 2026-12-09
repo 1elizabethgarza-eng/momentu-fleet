@@ -65,11 +65,8 @@ async def cheer(bot, interaction, args) -> None:
 
 @route("bd", "out")
 async def opt_out(bot, interaction, args) -> None:
-    uid = _owner(interaction, args[0])
-    await bot.buddy_svc.update(uid, bot.clock.now(), opted_out=True)
-    v = c.view()
-    c.button(v, "Opt back in", c.cid("bd", "in", uid), style=S)
-    await reply(interaction, txt.OPTED_OUT, view=v)
+    """Old Opt out buttons on earlier messages: buddies are no longer optional (owner 2026-12-09)."""
+    await reply(interaction, txt.NO_OPT_OUT)
 
 
 @route("bd", "in")
@@ -132,16 +129,12 @@ async def thanks_submit(bot, interaction, args) -> None:
 
 async def settings_text(bot: MomentumBot, uid: int) -> tuple[str, discord.ui.View]:
     p = await bot.buddy_svc.profile(uid)
-    text = txt.SETTINGS.format(status=txt.STATUS_OUT if p.opted_out else txt.STATUS_IN, where=txt.WHERE[p.delivery],
+    text = txt.SETTINGS.format(status=txt.STATUS_IN, where=txt.WHERE[p.delivery],
                                why=f"*{p.big_why}*" if p.big_why else txt.WHY_NONE)
     v = c.view()
     c.button(v, "My channel", c.cid("bd", "dl", "channel"), style=S if p.delivery == "channel" else P, emoji="📌")
     c.button(v, "DM", c.cid("bd", "dl", "dm"), style=S if p.delivery == "dm" else P, emoji="✉️")
     c.button(v, "Set my big why", c.cid("bd", "why", "set"), emoji="💭")
-    if p.opted_out:
-        c.button(v, "Opt back in", c.cid("bd", "in", uid), style=S, row=1)
-    else:
-        c.button(v, "Opt out", c.cid("bd", "out", uid), row=1)
     return text, v
 
 

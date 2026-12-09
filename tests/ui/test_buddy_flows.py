@@ -170,13 +170,14 @@ async def test_buddies_off_means_no_pairing(bot):
     assert not await bot.repos.buddies.is_paired(GUILD, W1)
 
 
-async def test_opted_out_member_is_not_paired_and_does_not_get_messages(bot):
+async def test_buddies_are_not_optional(bot):
+    """Owner 2026-12-09: everyone who joined on time gets a buddy; old Opt out buttons just explain that."""
     i = await press(bot, f"mf:bd:out:{A}", A, ephemeral=False)
-    assert "opted out" in i.last()
+    assert "everyone gets one" in i.last()
+    await bot.buddy_svc.update(A, bot.clock.now(), opted_out=True)      # an opt-out saved before the change
     await tick_at(bot, chi(2027, 1, 4, 13))
-    assert await bot.repos.buddies.slot(GUILD, W1, A) is None
-    assert sorted(len(g.members) for g in await bot.repos.buddies.groups(GUILD, W1)) == [3]
-    assert channel_texts(bot, A) == []
+    assert await bot.repos.buddies.slot(GUILD, W1, A) is not None     # still paired
+    assert not any("Opt out" in label for label, _ in bot.buddy_svc.member_buttons(W1, A))
 
 
 # ------------------------------------------------------------------ cheers, DMs, thanks, reports
@@ -276,7 +277,8 @@ async def strict_bot(tmp_path, dry_run):
     return b
 
 
-async def test_strict_miss_loses_buddy_and_partner_joins_another_group(tmp_path):
+async def test_strict_miss_keeps_the_crew_as_it_is(tmp_path):
+    """Owner 2026-12-09: crews stay fixed all week in both modes; the one who lost shows 💀 on the crew's cards."""
     b = await strict_bot(tmp_path, dry_run=False)
     try:
         assert txt.PAIRED_STRICT in last_msg(b, A).content
@@ -284,15 +286,10 @@ async def test_strict_miss_loses_buddy_and_partner_joins_another_group(tmp_path)
             await report(b, u, MON, chi(2027, 1, 4, 20))
         await tick_at(b, chi(2027, 1, 5, 0, 5))                 # A (Strict) missed Monday: challenge lost
         assert (await b.repos.enrollments.for_member_week(GUILD, A, W1)).status == EnrollmentStatus.LOST
-        assert (await b.repos.buddies.slot(GUILD, W1, A)).status == "removed"
-        assert await group_of(b, B) == [B, C, D]
-        assert not any("Your buddy is out" in t for t in channel_texts(b, B))   # waits for the morning
         await tick_at(b, chi(2027, 1, 5, 9))
-        assert f"Your buddy is out for this week.** You've joined <@{C}> and <@{D}>" in last_msg(b, B).content
-        assert f"<@{B}> joined your buddy group" in last_msg(b, C).content
-        assert txt.STRICT_OUT_SELF in last_msg(b, A).content
-        with pytest.raises(Exception, match="buddy"):
-            await b.buddy_svc.cheer(W1, A, "cheer", chi(2027, 1, 5, 10))
+        assert (await b.repos.buddies.slot(GUILD, W1, A)).status == "active"
+        assert await group_of(b, B) == [A, B]                  # nobody moved
+        assert not any("Your buddy is out" in t for t in channel_texts(b, B))
     finally:
         await b.db.close()
 

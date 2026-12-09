@@ -28,8 +28,7 @@ PAIRED_NUDGE_CREW = (
     "Tap a button below to cheer them on any day of the week."
 )
 PAIRED_FOOTER = (
-    "_Don't want a buddy? Tap **Opt out** (takes effect next Monday). "
-    "Something wrong? **Report / ask for a swap** is private: only admins see it._"
+    "_Something wrong? **Report / ask for a swap** is private: only admins see it._"
 )
 
 SOLO_WEEK = (
@@ -89,10 +88,8 @@ GET_STARTED_DELIVERY = (
     "You can change this any time with **/buddy**."
 )
 SAVED = "✅ Saved."
-OPTED_OUT = (
-    "✅ You're opted out of buddies from next Monday. This week's buddy (if any) stays. "
-    "Opt back in any time with **/buddy**."
-)
+NO_OPT_OUT = ("🤝 Buddies are part of the weekly challenge, so everyone gets one. "
+              "Something wrong? Tap **Report / ask for a swap**.")
 OPTED_IN = "✅ You're in! You'll get a buddy next Monday."
 WHY_SAVED = "✅ Your big why is saved: *{why}*"
 WHY_CLEARED = "✅ Your big why was cleared."

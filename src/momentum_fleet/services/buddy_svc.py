@@ -124,8 +124,7 @@ class BuddyService:
         return lines or [txt.NO_GOALS]
 
     def member_buttons(self, week: WeekId, user_id: int) -> list[list[str]]:
-        return cheer_buttons(week, user_id) + [
-            ["Opt out", f"mf:bd:out:{user_id}"], ["Report / ask for a swap", f"mf:bd:rep:{week}:{user_id}"]]
+        return cheer_buttons(week, user_id) + [["Report / ask for a swap", f"mf:bd:rep:{week}:{user_id}"]]
 
     async def pairing_text(self, week: WeekId, user_id: int, buddies: list[int], strict: bool) -> str:
         head = (txt.PAIRED_ONE if len(buddies) == 1 else txt.PAIRED_CREW).format(buddies=names(buddies))
@@ -152,7 +151,8 @@ class BuddyService:
             await self.pair_if_due(week, now)
             if not await self.r.buddies.is_paired(self.guild_id, week):
                 continue
-            await self.handle_departures(week, now)
+            # Owner 2026-12-09: crews stay as paired all week, in both modes. Whoever loses, withdraws or pauses
+            # stays on their crew's card (💀 / 💤) and nobody is moved, so handle_departures no longer runs.
             await self.queue_nudges(week, now)
             await self.queue_weekly(week, now)
 
@@ -161,9 +161,8 @@ class BuddyService:
     async def candidates(self, week: WeekId) -> list[rules.Candidate]:
         es = await self.r.enrollments.for_week(self.guild_id, week, (EnrollmentStatus.ENROLLED,))
         dry_lost = await self.r.strikes.dry_run_lost([e.id for e in es]) if self.dry_run else set()
-        profiles = await self.r.buddies.profiles(self.guild_id, [e.user_id for e in es])
-        return [rules.Candidate(e.user_id, e.strict) for e in es
-                if e.id not in dry_lost and not profiles[e.user_id].opted_out]
+        # Owner 2026-12-09: everyone in the challenge gets a buddy; there is no opt-out (old opt-outs are ignored).
+        return [rules.Candidate(e.user_id, e.strict) for e in es if e.id not in dry_lost]
 
     async def pairing_due(self, week: WeekId) -> datetime | None:
         es = await self.r.enrollments.for_week(self.guild_id, week, (EnrollmentStatus.ENROLLED,))
@@ -427,9 +426,6 @@ class BuddyService:
         removed = [s for s in slots if s.status == "removed"]
         if removed:
             lines.append("**Out this week:** " + ", ".join(f"<@{s.user_id}> ({s.reason})" for s in removed))
-        opted = [u for u, p in (await self._all_profiles()).items() if p.opted_out]
-        if opted:
-            lines.append("**Opted out:** " + ", ".join(f"<@{u}>" for u in opted))
         blocks = await self.r.buddies.blocks(self.guild_id)
         if blocks:
             lines.append("**Don't pair again:** " + ", ".join(" & ".join(f"<@{u}>" for u in sorted(b)) for b in blocks))

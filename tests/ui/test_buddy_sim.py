@@ -152,13 +152,12 @@ async def run(tmp_path) -> Sim:
         ct = now.astimezone(ZoneInfo("America/Chicago"))
         stamp = (ct.month, ct.day, ct.hour)
         if stamp == (1, 3, 9):
-            await svc.update(48, now, opted_out=True)
             await svc.update(44, now, delivery="dm")
             await svc.update(45, now, delivery="dm")
             bot.fake_users[45].closed = True
             await svc.update(46, now, big_why="More energy for my kids")
             await svc.update(49, now, big_why="Run a half marathon in May")
-            sim.note(now, "Hal opts out. Dee and Eli choose DMs (Eli's DMs are closed). Fay and Ivy add a big why.")
+            sim.note(now, "Dee and Eli choose DMs (Eli's DMs are closed). Fay and Ivy add a big why.")
         if stamp in ((1, 3, 10), (1, 10, 10), (1, 17, 10)):
             week = WEEKS[[(1, 3, 10), (1, 10, 10), (1, 17, 10)].index(stamp)]
             for u in MEMBERS:
@@ -183,9 +182,6 @@ async def run(tmp_path) -> Sim:
                 except Exception as exc:                        # noqa: BLE001 (a removed member can't thank)
                     sim.note(now, f"{sim.n(u)} can't send thanks: {exc}")
             sim.note(now, "Fay, Eli and Jo send thanks (two with a note).")
-        if stamp == (1, 10, 9):
-            await svc.update(48, now, opted_out=False)
-            sim.note(now, "Hal opts back in for week 2.")
         if stamp == (1, 11, 16):
             groups = await bot.repos.buddies.groups(GUILD, WEEKS[1])
             a, b = groups[0].members[0], groups[1].members[0]
@@ -246,7 +242,7 @@ def check(sim: Sim) -> list[str]:
         if sim.paired_at.get(w) != due.astimezone(UTC):
             p.append(f"{w}: paired at {sim.paired_at.get(w)}, expected Monday 1 PM Los Angeles")
         members = Counter(u for g, _ in sim.groups[w] for u in g)
-        expect = set(MEMBERS) - ({48} if w == WEEKS[0] else set())
+        expect = set(MEMBERS)   # buddies aren't optional (owner 2026-12-09)
         if set(members) != expect or any(n != 1 for n in members.values()):
             p.append(f"{w}: not everyone in exactly one group: {dict(members)}")
         if any(len(g) not in (2, 3) for g, _ in sim.groups[w]):
@@ -254,9 +250,6 @@ def check(sim: Sim) -> list[str]:
     ok.append("Pairing ran once a week at Monday 1 PM Los Angeles time (3 PM Chicago), after everyone's "
               "registration closed; everyone who joined was in exactly one group of 2 or 3.")
 
-    if any(s[0] == 48 and s[3] < sim.paired_at[WEEKS[1]] for s in sim.sent):
-        p.append("Hal got buddy messages while opted out")
-    ok.append("Hal (opted out) got no buddy messages in week 1 and was paired again after opting back in.")
 
     strict_pairs = [{frozenset(g) for g, strict in sim.groups[w] if strict} for w in WEEKS]
     all_pairs = [{frozenset(g) for g, _ in sim.groups[w]} for w in WEEKS]
@@ -282,11 +275,12 @@ def check(sim: Sim) -> list[str]:
     ok.append("Each normal-mode miss sent one cheer nudge to the buddy at 9 AM the next morning.")
 
     w1 = {s.user_id: s for s in sim.slots[WEEKS[0]]}
-    if w1[41].status != "removed" or w1[41].reason != "strict_miss":
-        p.append(f"Ana (Strict) should be out of week 1 after the miss: {w1[41]}")
-    if not any(s[0] == 41 and s[1] == "strict out" for s in sim.sent):
-        p.append("Ana wasn't told she lost her buddy")
-    ok.append("Ana's Strict miss removed her from week 1; her partner joined another group the next morning.")
+    if w1[41].status != "active":
+        p.append(f"Ana (Strict) should stay in her week 1 crew after the miss: {w1[41]}")
+    if any(s[1] in ("strict out", "moved after buddy left", "new member joined") for s in sim.sent if s[3] <
+           sim.paired_at[WEEKS[1]]):
+        p.append("someone was moved mid-week")
+    ok.append("Ana's Strict miss kept her crew as it was (crews stay fixed all week, owner 2026-12-09).")
 
     if any(s[0] == 45 and s[2] == "DM" and s[3] < chi(2027, 1, 17, 9) for s in sim.sent):
         p.append("Eli got DMs while closed")

@@ -461,8 +461,7 @@ async def _buddy_lines(bot: MomentumBot, user_id: int) -> list[str]:
         return []
     p = await bot.buddy_svc.profile(user_id)
     lines = ["", btxt.REVIEW_WHY.format(why=p.big_why) if p.big_why else btxt.REVIEW_WHY_NONE]
-    if not p.opted_out:
-        lines.append(btxt.REVIEW_BUDDY_LINE)
+    lines.append(btxt.REVIEW_BUDDY_LINE)
     return lines
 
 

@@ -25,8 +25,8 @@ RULES = (
     "**6. Your accountability buddy 🤝** Every Monday around 1 PM you're paired with a buddy (sometimes a "
     "group of three) from this week's members. Once, at the start of the week, your buddy's goals and big why "
     "show up in your channel (or your DMs, if you choose in **/buddy**). Cheer each other on with one tap, "
-    "any day. ⚔️ Strict members are paired together; one miss and you lose your buddy for the week. "
-    "Don't want a buddy? Tap **Opt out**.\n"
+    "any day. ⚔️ Strict members are paired together. Crews stay the same all week: if you drop out, your "
+    "crew sees 💀 next to your name.\n"
     "**7. Need a break?** Use **pause-vacation-button**. Feeling stuck? Try **mindset-reset**.\n\n"
     "Tap **Get Started** to introduce yourself, get your own goals channel, and set your time zone and mode."
 )
