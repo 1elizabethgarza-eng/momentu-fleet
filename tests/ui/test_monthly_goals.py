@@ -75,7 +75,7 @@ async def test_monthly_goal_joins_next_weeks_card_with_its_share(bot):  # noqa: 
     goal = next(x for x in await bot.repos.enrollments.goals(eid) if x.lineage_key == g.lineage_key)
     assert goal.target == 50 and goal.eligible_days == frozenset({0, 2, 3}) and goal.group == "Real estate"
     wd = await bot.tracker_svc.week_data(eid, bot.clock.now())
-    assert wd.month_notes == ((g.lineage_key, "0/200 Jan"),)
+    assert wd.month_notes == ((g.lineage_key, "0/200 Jan · ~17/day"),)      # Sun Jan 3: 200 over 12 days
     _, view, _ = bot.publisher.render(wd)
     assert f"mf:mo:view:{USER}" in ids(view)
 
@@ -149,3 +149,21 @@ async def test_chart_button_sends_an_image(bot):  # noqa: F811
     i = await press(bot, f"mf:mo:chart:{USER}:3")
     kind, kw = i.response.calls[0]
     assert kind == "send" and kw["ephemeral"] and kw["file"].filename == "monthly.png"
+
+
+async def test_removed_goal_does_not_come_back_with_repeat_last_week(bot):  # noqa: F811
+    from momentum_fleet.domain.goals import numeric
+    await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
+    [g] = await bot.setup_svc.monthly.goals(GUILD, USER)
+    last_week = [numeric(g.lineage_key, "Phone calls", 50, "calls"), numeric("other", "Pages", 100, "pages")]
+    await press(bot, f"mf:mo:rm:{USER}:{g.id}")
+    goals, _ = await bot.setup_svc.monthly.apply_to_goals(GUILD, USER, WeekId(2027, 2), last_week, [])
+    assert [x.title for x in goals] == ["Pages"]
+
+
+async def test_intro_cards_get_the_button_once_after_deploy(bot):  # noqa: F811
+    from momentum_fleet.ui.monthly_ui import queue
+    await queue(bot, bot.clock.now())
+    await queue(bot, bot.clock.now())
+    item = await bot.repos.outbox.get(f"monthly:intros:{GUILD}:v1")
+    assert item is not None and item.payload == {"what": "intros"}

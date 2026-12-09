@@ -185,8 +185,10 @@ class MonthlyService:
 
     async def apply_to_goals(self, guild_id: int, user_id: int, week: WeekId, goals: list[GoalDef],
                              groups: list[str]) -> tuple[list[GoalDef], list[str]]:
-        """Add or refresh the monthly goals on a week's goal list; a goal already there keeps its place."""
-        out, groups = list(goals), list(groups)
+        """Add or refresh the monthly goals on a week's goal list; a goal already there keeps its place. A removed
+        monthly goal is dropped, so Repeat Last Week doesn't bring it back as an ordinary goal."""
+        removed = await self.r.monthly.removed_lineages(guild_id, user_id)
+        out, groups = [g for g in goals if g.lineage_key not in removed], list(groups)
         for m in await self.goals(guild_id, user_id):
             if WeekId.parse(m.start_week) > week:
                 continue
@@ -201,14 +203,23 @@ class MonthlyService:
         return out, groups
 
     async def month_notes(self, guild_id: int, user_id: int, week: WeekId, today: date) -> tuple[tuple[str, str], ...]:
-        """'130/200 Dec' for each monthly goal on the card (the month of today, or of the week's Sunday)."""
-        month = mo.month_key(today if week.contains(today) else week.sunday)
+        """'130/200 Jan · ~10/day' for each monthly goal on the card (the month of today, or of the week's Sunday).
+        The daily target is what's left of the month over the chosen days left, today included."""
+        day = today if week.contains(today) else max(week.monday, min(today, week.sunday))
+        month = mo.month_key(day)
         notes = []
         for m in await self.goals(guild_id, user_id):
             p = await self.progress(m, month)
-            if p.target > 0:
-                notes.append((m.lineage_key, f"{format_amount(p.done)}/{format_amount(p.target)} "
-                                             f"{mo.month_start(month):%b}"))
+            if p.target <= 0:
+                continue
+            text = f"{format_amount(p.done)}/{format_amount(p.target)} {mo.month_start(month):%b}"
+            left = p.target - p.done
+            days_left = mo.chosen_days(m.days, max(day, mo.month_start(month)), mo.month_end(month))
+            if left <= 0:
+                text += " ✅"
+            elif days_left:
+                text += f" · ~{format_amount(mo.per_day(left, days_left))}/day"
+            notes.append((m.lineage_key, text))
         return tuple(notes)
 
     # ------------------------------------------------------------------ intro card

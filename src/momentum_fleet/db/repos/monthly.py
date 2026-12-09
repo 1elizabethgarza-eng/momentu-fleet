@@ -44,6 +44,11 @@ class MonthlyRepo:
                                       "AND removed_at IS NULL ORDER BY sort, id", (guild_id, user_id))
         return [_goal(r) for r in rows]
 
+    async def removed_lineages(self, guild_id: int, user_id: int) -> set[str]:
+        rows = await self.db.fetchall("SELECT lineage_key FROM monthly_goal WHERE guild_id = ? AND user_id = ? "
+                                      "AND removed_at IS NOT NULL", (guild_id, user_id))
+        return {r["lineage_key"] for r in rows}
+
     async def get(self, goal_id: int) -> MonthlyGoal | None:
         r = await self.db.fetchone("SELECT * FROM monthly_goal WHERE id = ? AND removed_at IS NULL", (goal_id,))
         return _goal(r) if r else None

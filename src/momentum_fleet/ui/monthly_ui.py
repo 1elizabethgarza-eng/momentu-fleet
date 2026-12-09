@@ -249,7 +249,7 @@ async def remove(bot, interaction, args) -> None:
         raise UserFacingError(str(exc)) from exc
     text, goals = await _list_text(bot, _gid(bot, interaction), uid)
     await interaction.response.edit_message(content=f"{REMOVED}\n\n{text}", view=_list_view(uid, goals))
-    await refresh_intro(bot, _gid(bot, interaction), uid, interaction)
+    await after_change(bot, _gid(bot, interaction), uid, interaction)     # next week's card drops it too
 
 
 @route("mo", "bars")
@@ -316,6 +316,10 @@ async def queue(bot: MomentumBot, now: datetime) -> None:
     """Every tick: the one-time offer after a member's first week, and the month-end check on the 1st (8 AM)."""
     gid = bot.cfg.guild.guild_id
     svc = bot.setup_svc.monthly
+    # Once after the deploy: intro cards posted before monthly goals get the 🎯 Monthly goals button (edits only,
+    # no notifications) (owner 2026-12-09).
+    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:intros:{gid}:v1", kind="monthly", guild_id=gid,
+                                   payload={"what": "intros"}, due=now, now=now)
     for m in await bot.repos.members.list_bound(gid):
         uid = m.user_id
         tz_name = await svc.timezone(gid, uid, now)
@@ -338,7 +342,12 @@ async def queue(bot: MomentumBot, now: datetime) -> None:
 
 async def deliver(bot: MomentumBot, payload: dict) -> int:
     from .notify import SkipDelivery
-    gid, uid = bot.cfg.guild.guild_id, int(payload["user_id"])
+    gid = bot.cfg.guild.guild_id
+    if payload["what"] == "intros":
+        for m in await bot.repos.members.list_bound(gid):
+            await refresh_intro(bot, gid, m.user_id)
+        return 0
+    uid = int(payload["user_id"])
     if payload["what"] == "offer":
         if await bot.setup_svc.monthly.goals(gid, uid):
             raise SkipDelivery("already has monthly goals")
