@@ -186,3 +186,13 @@ def test_board_lists_late_joiners_with_everyone():
             BoardRow(7, BoardStatus.CHECKED_IN, personal=True), BoardRow(9, BoardStatus.REST, personal=True)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
     assert lines == ["📋 **Check-ins · Tue, Jan 5** · 2/3", "✅ <@1> <@7>", "👀 <@2>", "➖ <@9>"]
+
+
+def test_board_star_for_a_comeback():
+    """Owner 2026-12-09: out of the challenge but checked in anyway -> 🌟 instead of 💀."""
+    from datetime import date
+
+    from momentum_fleet.render.status_board import BoardRow, BoardStatus, render_board
+    rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.COMEBACK), BoardRow(3, BoardStatus.LOST)]
+    lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
+    assert lines == ["📋 **Check-ins · Tue, Jan 5** · 1/1", "✅ <@1>", "🌟 <@2>", "💀 <@3>"]

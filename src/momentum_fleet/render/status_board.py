@@ -19,6 +19,7 @@ class BoardStatus(StrEnum):
     REST = "rest"              # not a required day for them, or exempt / paused
     UPCOMING = "upcoming"      # the member's local calendar hasn't reached this date
     LOST = "lost"              # challenge lost this week (shown only here, never double-listed)
+    COMEBACK = "comeback"      # out of the challenge but checked in anyway today: 🌟 (owner 2026-12-09)
 
 
 @dataclass(frozen=True)
@@ -37,6 +38,7 @@ SECTIONS = (
     ((BoardStatus.CHECKED_IN,), CHECKED),
     ((BoardStatus.PENDING, BoardStatus.UPCOMING, BoardStatus.OVERDUE), NOT_YET),
     ((BoardStatus.REST,), "➖"),
+    ((BoardStatus.COMEBACK,), "🌟"),
     ((BoardStatus.LOST,), "💀"),
 )
 DUE = (BoardStatus.CHECKED_IN, BoardStatus.PENDING, BoardStatus.UPCOMING, BoardStatus.OVERDUE)

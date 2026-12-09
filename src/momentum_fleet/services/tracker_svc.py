@@ -112,13 +112,16 @@ class TrackerService:
             crew_line = line("Your crew", in_crew)
             if crew_line:
                 lines.append(crew_line)
-            icons = {"done": "⛵", "due": "👀", "rest": "➖", "out": "💀"}   # 👀 not yet, ➖ rest (owner 2026-12-09)
+            icons = {"done": "⛵", "due": "👀", "rest": "➖", "out": "💀", "back": "🌟"}  # owner 2026-12-09
             shown = dict(status)
             for u in crew:
                 if u not in shown:
                     x = await self.r.enrollments.for_member_week(e.guild_id, u, e.week)
                     if x is not None and x.status in (EnrollmentStatus.LOST, EnrollmentStatus.WITHDRAWN):
-                        shown[u] = "out"
+                        today = now.astimezone(get_zone(x.timezone)).date()
+                        back = x.status == EnrollmentStatus.LOST and today in {
+                            r.local_date for r in await self.r.checkins.reports(x.id)}
+                        shown[u] = "back" if back else "out"     # 🌟 out but checked in anyway (owner 2026-12-09)
             names = []
             for u in sorted(u for u in [e.user_id, *crew] if u in shown):
                 m = await self.r.members.get(e.guild_id, u)

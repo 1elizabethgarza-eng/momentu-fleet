@@ -426,8 +426,8 @@ class AccountabilityService:
                 status = (BoardStatus.CHECKED_IN if d in mw.reports else BoardStatus.REST if d not in mw.required
                           else BoardStatus.PENDING)
                 rows.append(BoardRow(e.user_id, status, personal=True))
-            elif e.status == EnrollmentStatus.LOST or e.id in dry_lost:
-                rows.append(BoardRow(e.user_id, BoardStatus.LOST))
+            elif e.status == EnrollmentStatus.LOST or e.id in dry_lost:   # 🌟 if they checked in anyway
+                rows.append(BoardRow(e.user_id, BoardStatus.COMEBACK if d in mw.reports else BoardStatus.LOST))
             elif d in mw.reports:
                 rows.append(BoardRow(e.user_id, BoardStatus.CHECKED_IN, mw.reports[d], strict=e.strict))
             elif d not in mw.required:

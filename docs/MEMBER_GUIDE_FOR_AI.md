@@ -60,10 +60,11 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **Progress**: your % for the week.
 - **Challenge fleet**: how many people who joined the challenge on time checked in today (people on a rest day aren't counted).
 - **Your crew**: how many in your buddy crew checked in today, followed by links to their channels
-  (⛵ checked in, 👀 not yet, ➖ rest day (same sign as on the card), 💀 out of this week's challenge).
+  (⛵ checked in, 👀 not yet, ➖ rest day (same sign as on the card), 💀 out of this week's challenge, 🌟 out but checked in today).
 - Before Monday's pairing the card says "Crew is set Monday at 1 PM".
 - The **daily-status** board (posted silently at midnight Central, updated through the day) lists everyone for that
-  date, late joiners included: ✅ checked in, 👀 not yet, ➖ rest day, 💀 out. The count in its title (like 5/8) is
+  date, late joiners included: ✅ checked in, 👀 not yet, ➖ rest day, 💀 out, 🌟 out of the challenge but checked in
+  anyway (you can keep checking in after losing; it shows). The count in its title (like 5/8) is
   everyone who checked in out of everyone due that day.
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
