@@ -420,6 +420,8 @@ async def review(bot, interaction, args) -> None:
              f"Mode: {ctx.mode.title()} · time zone {ctx.timezone}", "",
              "Each active day, check in by **11:59 PM the same day** (your local time).",
              "Goal days and check-in days are separate: you can still work on flexible goals on rest days.", ""]
+    quote = await bot.repos.members.quote(ctx.guild_id, ctx.user_id, str(ctx.week))
+    lines += [QUOTE_LINE.format(quote=discord.utils.escape_markdown(quote)) if quote else QUOTE_NONE, ""]
     if ctx.personal:
         lines.append(messages.PERSONAL_REVIEW)
         lines.append(messages.STRICT_PERSONAL_ON if draft.strict else messages.STRICT_PERSONAL_OFF)
@@ -450,8 +452,32 @@ async def review(bot, interaction, args) -> None:
         c.button(v, "Turn on Strict mode", c.cid("su", "strict", "1"), style=D, emoji="⚔️")
     if not ctx.personal and await bot.buddy_svc.enabled():
         c.button(v, "Big why", c.cid("bd", "why", "su"), emoji="💭")
+    c.button(v, "Quote for the week", c.cid("su", "quote"), emoji="✍️")     # optional (owner 2026-12-09)
     c.button(v, "Back to goals", c.cid("su", "back"))
     await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
+
+
+QUOTE_LINE = "✍️ Your quote for the week: *{quote}*"
+QUOTE_NONE = "✍️ Want a quote for the week? It shows next to your picture on your goals card (optional)."
+
+
+@route("su", "quote")
+async def quote_open(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    cur = await bot.repos.members.quote(ctx.guild_id, ctx.user_id, str(ctx.week))
+    await interaction.response.send_modal(c.modal("Quote for the week", c.cid("su", "quotem"), [
+        c.text_input("A quote to guide your week (blank = none)", "quote", default=cur, required=False,
+                     max_length=150, long=True, placeholder="Small steps every day.")]))
+
+
+@route("su", "quotem")
+async def quote_submit(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    text = " ".join(c.modal_values(interaction).get("quote", "").split())[:150]
+    await bot.repos.members.set_quote(ctx.guild_id, ctx.user_id, str(ctx.week), text, bot.clock.now())
+    if ctx.enrollment is not None:         # already confirmed: the card shows it right away
+        await bot.publisher.refresh_tracker(ctx.enrollment.id)
+    await review(bot, interaction, [])
 
 
 async def _buddy_lines(bot: MomentumBot, user_id: int) -> list[str]:

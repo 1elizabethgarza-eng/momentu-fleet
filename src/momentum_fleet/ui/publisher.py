@@ -89,12 +89,15 @@ class Publisher:
         r = tracker_render.render(ctx, page)
         embed = tracker_embed(r)
         embeds = [embed]
+        quote = f"*{discord.utils.escape_markdown(wd.quote)}*" if wd.quote else ""   # quote for the week
         avatar = AVATARS.get(wd.enrollment.user_id)
         if avatar:
-            badge = discord.Embed(title=embed.title, color=embed.color)
+            badge = discord.Embed(title=embed.title, description=quote or None, color=embed.color)
             badge.set_thumbnail(url=avatar)
             embed.title = None
             embeds = [badge, embed]
+        elif quote:
+            embed.description = f"{quote}\n\n{embed.description or ''}"
         monthly = wd.enrollment.user_id if wd.month_notes or wd.reach_notes else None
         label = "Monthly" if wd.month_notes else "Progress"     # 📊 also shows number goals (owner 2026-12-09)
         return embeds, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only, monthly, label,

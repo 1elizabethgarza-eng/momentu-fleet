@@ -69,6 +69,11 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
 
+## Quote for the week ✍️
+- Optional: on the **Review** step of your weekly goals, tap ✍️ **Quote for the week** and write a short phrase
+  (up to 150 characters) to guide your week. It shows on your goals card next to your picture, for everyone who
+  visits your channel. Each week asks again; leave it blank for none.
+
 ## Monthly goals 🎯
 - A monthly total, such as 200 calls or 20 workouts, on the days you choose. Add one with 🎯 **Monthly goals**
   on your intro card, or with the offer you get after your first week (**No thanks** removes that message).

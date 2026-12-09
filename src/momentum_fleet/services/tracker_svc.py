@@ -41,6 +41,7 @@ class WeekData:
     card_color: str | None = None      # member's own done square (owner 2026-12-09); None = the week's
     month_notes: tuple[tuple[str, str], ...] = ()   # monthly goals' month progress (owner 2026-12-09)
     reach_notes: tuple[tuple[str, str], ...] = ()   # number goals: now → target (owner 2026-12-09)
+    quote: str = ""                                  # their quote for the week, on the card's badge (owner 2026-12-09)
 
     @property
     def score(self) -> WeeklyScore:
@@ -68,7 +69,8 @@ class TrackerService:
                         await self.r.members.card_color(e.guild_id, e.user_id),
                         await self.setup.monthly.month_notes(e.guild_id, e.user_id, e.week,
                                                              local_date(now, get_zone(e.timezone))),
-                        await self.setup.reach.notes(e.guild_id, e.user_id, local_date(now, get_zone(e.timezone))))
+                        await self.setup.reach.notes(e.guild_id, e.user_id, local_date(now, get_zone(e.timezone))),
+                        await self.r.members.quote(e.guild_id, e.user_id, str(e.week)))
 
     async def owner_name(self, e: Enrollment) -> str:
         """Name for the card title: the intro card's name, else the goals channel's name (filled in by the

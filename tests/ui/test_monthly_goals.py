@@ -199,3 +199,30 @@ async def test_goals_cards_are_redrawn_once_after_deploy(bot):  # noqa: F811
     bot.publisher.refresh_tracker = lambda i: calls.append(i) or real(i)
     assert await deliver(bot, item.payload) == 0
     assert calls == [eid]
+
+
+async def test_quote_for_the_week_on_the_review_and_the_card(bot):  # noqa: F811
+    from momentum_fleet.render import layout
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    await press(bot, "mf:su:addm:habit", modal=True,
+                fields={"title": "Gym", "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
+    i = await press(bot, "mf:su:review")
+    assert "Want a quote for the week?" in i.last() and "mf:su:quote" in ids(i.view())
+    i = await press(bot, "mf:su:quote")
+    assert i.response.calls[0][1]["modal"].custom_id == "mf:su:quotem"
+    i = await press(bot, "mf:su:quotem", modal=True, fields={"quote": "  Small   steps *every* day. "})
+    assert r"Your quote for the week: *Small steps \*every\* day.*" in i.last()
+    i = await press(bot, "mf:su:confirm")
+    eid = (await bot.repos.enrollments.for_member_week(GUILD, USER, WeekId(2027, 1))).id
+    wd = await bot.tracker_svc.week_data(eid, bot.clock.now())
+    assert wd.quote == "Small steps *every* day."
+    (goals,), _, _ = bot.publisher.render(wd)                   # no picture: the quote leads the card
+    assert goals.description.startswith("*Small steps \\*every\\* day.*\n\n")
+    layout.AVATARS[USER] = "https://cdn.discordapp.com/avatars/42/x.png?size=128"
+    try:
+        (badge, goals), _, _ = bot.publisher.render(wd)         # with a picture: on the badge, next to it
+        assert badge.description == r"*Small steps \*every\* day.*" and "Small steps" not in goals.description
+    finally:
+        layout.AVATARS.pop(USER)
+    assert await bot.repos.members.quote(GUILD, USER, "2027-W02") == ""          # once a week: next week asks again

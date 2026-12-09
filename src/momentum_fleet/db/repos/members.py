@@ -92,6 +92,23 @@ class MemberRepo:
             await self.db.execute("UPDATE members SET card_color = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
                                   (square, ts(now), guild_id, user_id))
 
+    async def quote(self, guild_id: int, user_id: int, week: str) -> str:
+        """The member's quote for the week ('' if none) (owner 2026-12-09)."""
+        row = await self.db.fetchone("SELECT quote FROM week_quote WHERE guild_id = ? AND user_id = ? AND iso_week = ?",
+                                     (guild_id, user_id, week))
+        return row["quote"] if row else ""
+
+    async def set_quote(self, guild_id: int, user_id: int, week: str, quote: str, now: datetime) -> None:
+        async with self.db.transaction():
+            if quote:
+                await self.db.execute("INSERT INTO week_quote (guild_id, user_id, iso_week, quote, updated_at) "
+                                      "VALUES (?, ?, ?, ?, ?) ON CONFLICT(guild_id, user_id, iso_week) DO UPDATE "
+                                      "SET quote = excluded.quote, updated_at = excluded.updated_at",
+                                      (guild_id, user_id, week, quote, ts(now)))
+            else:
+                await self.db.execute("DELETE FROM week_quote WHERE guild_id = ? AND user_id = ? AND iso_week = ?",
+                                      (guild_id, user_id, week))
+
     async def warning_times(self, guild_id: int) -> dict[int, str]:
         """Members who moved their final warning (anyone missing uses the default 6 PM)."""
         rows = await self.db.fetchall(
