@@ -35,6 +35,7 @@ def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = Fals
              emoji="🟧" if numbers_only else "🔢")
     c.button(v, "View Goal Details", c.cid("trk", "det", eid, 0), row=1, emoji="🔎")
     c.button(v, "View History", c.cid("trk", "his", eid), row=1, emoji="🗓️")
+    c.button(v, "Color", c.cid("trk", "color", eid), row=1, emoji="🎨")   # owner only (owner 2026-12-09)
     if page_count > 1:
         c.button(v, "◀ Prev", c.cid("trk", "pg", eid, max(0, page - 1)), row=2, disabled=page == 0)
         c.button(v, f"Page {page + 1}/{page_count}", c.cid("trk", "noop", eid), row=2, disabled=True)

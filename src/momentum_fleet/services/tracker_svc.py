@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass
 from datetime import date, datetime
 
@@ -37,6 +38,7 @@ class WeekData:
     team_lines: tuple[str, ...] = ()
     owner_name: str = ""
     personal_channel_id: int | None = None
+    card_color: str | None = None      # member's own done square (owner 2026-12-09); None = the week's
 
     @property
     def score(self) -> WeeklyScore:
@@ -60,7 +62,8 @@ class TrackerService:
                         await self.r.evidence.for_enrollment(e.id), theme, line,
                         await self.r.members.numbers_only(e.guild_id, e.user_id),
                         await self.team_lines(e, theme, now) if with_badges else (),
-                        await self.owner_name(e), await self.channel_of(e))
+                        await self.owner_name(e), await self.channel_of(e),
+                        await self.r.members.card_color(e.guild_id, e.user_id))
 
     async def owner_name(self, e: Enrollment) -> str:
         """Name for the card title: the intro card's name, else the goals channel's name (filled in by the
@@ -158,8 +161,10 @@ class TrackerService:
     def tracker_context(self, wd: WeekData, now: datetime) -> tracker_render.TrackerContext:
         e = wd.enrollment
         required = frozenset(enr.required_days(e.week, e.active_days, e.first_allowed_date))
+        # Their own color for the squares; the week's color stays on the side bar (accent) (owner 2026-12-09)
+        theme = dataclasses.replace(wd.theme, square=wd.card_color) if wd.card_color else wd.theme
         return tracker_render.TrackerContext(
-            e.week, wd.theme, wd.goals, wd.entries, get_zone(e.timezone), now, required,
+            e.week, theme, wd.goals, wd.entries, get_zone(e.timezone), now, required,
             frozenset(r.local_date for r in wd.reports), personal=e.personal, badges=wd.badges,
             numbers_only=wd.numbers_only, team_lines=wd.team_lines, owner_name=wd.owner_name,
             proof=e.mode == enr.Mode.PROOF,

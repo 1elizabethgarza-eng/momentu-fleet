@@ -49,6 +49,27 @@ async def test_numbers_only_button_switches_the_card_and_is_saved(bot):
     assert not await bot.repos.members.numbers_only(GUILD, A)
 
 
+async def test_color_button_is_owner_only_and_colors_the_squares(bot):
+    """Owner 2026-12-09: 🎨 Color picks the done-square color; the week's color stays on the side bar."""
+    await tick_at(bot, chi(2027, 1, 4, 9))
+    e, msg = await card(bot, A)
+    side = msg.embed.color
+    assert f"mf:trk:color:{e.id}" in ids(msg.view)
+    i = await press(bot, f"mf:trk:color:{e.id}", B)
+    assert "belongs to another member" in i.last()
+    i = await press(bot, f"mf:trk:color:{e.id}", A)
+    assert f"mf:trk:colset:{e.id}:4" in ids(i.response.calls[0][1]["view"])        # 🟨 Yellow
+    await press(bot, f"mf:trk:colset:{e.id}:4", B)
+    assert await bot.repos.members.card_color(GUILD, A) is None                       # others can't set it
+    await press(bot, f"mf:trk:colset:{e.id}:4", A)
+    assert await bot.repos.members.card_color(GUILD, A) == "🟨"
+    _, msg = await card(bot, A)
+    ctx = bot.tracker_svc.tracker_context(await bot.tracker_svc.week_data(e.id, bot.clock.now()), bot.clock.now())
+    assert ctx.theme.square == "🟨" and msg.embed.color == side                       # side bar keeps the week's
+    await press(bot, f"mf:trk:colset:{e.id}:week", A)
+    assert await bot.repos.members.card_color(GUILD, A) is None
+
+
 def test_card_view_button_label_follows_the_style():
     def labels(v):
         return [getattr(x, "label", None) for x in v.children]

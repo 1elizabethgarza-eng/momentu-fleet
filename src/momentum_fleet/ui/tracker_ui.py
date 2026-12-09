@@ -59,6 +59,36 @@ async def style(bot: MomentumBot, interaction: discord.Interaction, args: list[s
     await interaction.response.edit_message(embed=embed, view=v)
 
 
+# Owner 2026-12-09: each member picks the color of the done squares on their card; the week's color stays on
+# the side bar. ⬛ is left out: the card uses it for pending days.
+CARD_COLORS = (("🟩", "Green"), ("🟦", "Blue"), ("🟪", "Purple"), ("🟧", "Orange"), ("🟨", "Yellow"),
+               ("🟥", "Red"), ("🟫", "Brown"))
+WEEK_COLOR = "week"
+
+
+@route("trk", "color")
+async def color(bot: MomentumBot, interaction: discord.Interaction, args: list[str]) -> None:
+    e = await _enrollment(bot, args[0])
+    if e.user_id != interaction.user.id:
+        raise UserFacingError(NOT_YOUR_TRACKER)
+    v = c.view()
+    for i, (square, name) in enumerate(CARD_COLORS):
+        c.button(v, name, c.cid("trk", "colset", e.id, i), emoji=square, row=i // 4)
+    c.button(v, "Week's color", c.cid("trk", "colset", e.id, WEEK_COLOR), emoji="🔄", row=2)
+    await interaction.response.send_message("🎨 Pick a color for your squares:", view=v, ephemeral=True)
+
+
+@route("trk", "colset")
+async def color_set(bot: MomentumBot, interaction: discord.Interaction, args: list[str]) -> None:
+    e = await _enrollment(bot, args[0])
+    if e.user_id != interaction.user.id:
+        raise UserFacingError(NOT_YOUR_TRACKER)
+    square = None if args[1] == WEEK_COLOR else CARD_COLORS[int(args[1])][0]
+    await bot.repos.members.set_card_color(e.guild_id, e.user_id, square, bot.clock.now())
+    await interaction.response.edit_message(content=f"{square or '🔄'} Saved. Your card is updating.", view=None)
+    await bot.publisher.refresh_tracker(e.id)
+
+
 @route("trk", "noop")
 async def noop(bot: MomentumBot, interaction: discord.Interaction, args: list[str]) -> None:
     await interaction.response.defer()
