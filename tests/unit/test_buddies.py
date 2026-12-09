@@ -13,12 +13,14 @@ def members(groups):
     return Counter(u for g in groups for u in g.members)
 
 
-def test_everyone_in_exactly_one_group_pairs_and_one_trio_when_odd():
+def test_everyone_in_exactly_one_crew_of_three_twos_only_for_leftovers():
+    """Owner 2026-12-09: crews of three; 4 -> 2+2, 5 -> 3+2, 7 -> 3+2+2."""
     for n in range(2, 16):
         groups = make_groups([Candidate(u) for u in range(1, n + 1)], seed=7)
         assert members(groups) == Counter(range(1, n + 1))
         sizes = sorted(len(g.members) for g in groups)
-        assert sizes == ([2] * (n // 2) if n % 2 == 0 else [2] * (n // 2 - 1) + [3])
+        twos = {0: 0, 1: 2, 2: 1}[n % 3]
+        assert sizes == [2] * twos + [3] * ((n - 2 * twos) // 3)
 
 
 def test_one_or_zero_members():
@@ -91,12 +93,12 @@ def test_place_alone_prefers_matching_mode_and_smallest_group():
     assert place_alone(False, groups, blocked={frozenset((9, 1))}, member=9).group_id == 11
 
 
-def test_strict_members_stay_in_a_strict_pair_even_if_they_were_together_last_week():
-    """Strict pairs first: repeating a Strict partner once beats breaking Strict members up."""
+def test_strict_members_stay_in_a_strict_crew_even_if_two_were_together_last_week():
+    """Strict crews first: repeating a Strict partner once beats breaking Strict members up."""
     last = frozenset({frozenset((1, 3)), frozenset((2, 4))})
     before = frozenset({frozenset((1, 2))})
     cands = [Candidate(1, True), Candidate(2, True), Candidate(3, True), Candidate(4), Candidate(5), Candidate(6)]
     for seed in range(10):
         groups = make_groups(cands, History(last_week=last, week_before=before), seed=seed)
         strict = [set(g.members) for g in groups if g.strict]
-        assert len(strict) == 1 and len(strict[0]) == 2
+        assert strict == [{1, 2, 3}]

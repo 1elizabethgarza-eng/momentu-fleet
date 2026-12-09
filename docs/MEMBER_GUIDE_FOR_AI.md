@@ -67,7 +67,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 ## Accountability buddy 🤝
 
-- Every Monday around **1 PM** you're paired with a buddy (sometimes a group of three) from that week's members.
+- Every Monday around **1 PM** you're put in a crew of **three** (two only when the numbers don't divide evenly)
+  from that week's members.
 - At the start of the week your buddy's goals and big why show up in your channel (or your DMs, if you choose that
   in **/buddy**).
 - Cheer each other on with one tap, any day of the week.

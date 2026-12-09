@@ -97,14 +97,19 @@ def _cost(groups: Sequence[Sequence[int]], strict_groups: set[int], history: His
     return cost
 
 
+def group_sizes(n: int) -> list[int]:
+    """Crews of three; twos only for what's left over (owner 2026-12-09): 4 -> 2+2, 5 -> 3+2, 7 -> 3+2+2."""
+    if n < 2:
+        return [n] if n else []
+    twos = {0: 0, 1: 2, 2: 1}[n % 3]
+    return [3] * ((n - 2 * twos) // 3) + [2] * twos
+
+
 def _chunk(order: list[int]) -> list[list[int]]:
-    """Pairs, with the last odd member joining the final pair as a group of three."""
-    groups = [order[i:i + 2] for i in range(0, len(order) - len(order) % 2, 2)]
-    if len(order) % 2:
-        if groups:
-            groups[-1].append(order[-1])
-        else:
-            groups.append([order[-1]])
+    groups, i = [], 0
+    for size in group_sizes(len(order)):
+        groups.append(order[i:i + size])
+        i += size
     return groups
 
 
@@ -121,19 +126,31 @@ def make_groups(candidates: Sequence[Candidate], history: History = History(),
     for attempt in range(PAIRING_TRIES):
         s = strict_ids[:]
         rng.shuffle(s)
-        strict_groups = [s[i:i + 2] for i in range(0, len(s) - len(s) % 2, 2)]
-        # A Strict pair that would be a third week in a row (or blocked) is broken up into the normal pool.
-        kept = [g for g in strict_groups if history.streak(g[0], g[1]) < 2 and frozenset(g) not in blocked]
+        # Every other try uses Strict pairs only, so a Strict trio that can't repeat a third week still leaves a
+        # Strict pair (the cost picks crews of three whenever they're allowed).
+        if len(s) < 2:
+            strict_groups = []
+        elif attempt % 2:
+            strict_groups = [s[i:i + 2] for i in range(0, len(s) - len(s) % 2, 2)]
+        else:
+            strict_groups = _chunk(s)
+        # A Strict crew with a pair that would be a third week in a row (or blocked) goes back to the normal pool.
+        kept = [g for g in strict_groups
+                if all(history.streak(*tuple(p)) < 2 and p not in blocked for p in pairs_of(g))]
         in_strict = {u for g in kept for u in g}
         rest = [u for u in ids if u not in in_strict]
         rng.shuffle(rest)
         normal = _chunk(rest) if len(rest) >= 2 else []
         groups = kept + normal
         if len(rest) == 1:
-            if groups:   # one leftover: join a group (prefer a Strict pair only if the leftover is Strict)
-                target = next((g for g in groups if len(g) < MAX_GROUP and (rest[0] in strict_ids) == (g in kept)),
-                              groups[-1])
+            # One leftover: join a crew of two (a Strict one only if the leftover is Strict); if every crew is
+            # already three, one member of a crew of three pairs up with them instead (3 + 1 -> 2 + 2).
+            open_ = [g for g in groups if len(g) < MAX_GROUP]
+            target = next((g for g in open_ if (rest[0] in strict_ids) == (g in kept)), open_[0] if open_ else None)
+            if target is not None:
                 target.append(rest[0])
+            elif groups:
+                groups.append([groups[-1].pop(), rest[0]])
             else:
                 groups = [rest]
         strict_idx = {i for i, g in enumerate(groups) if all(u in strict_ids for u in g)}

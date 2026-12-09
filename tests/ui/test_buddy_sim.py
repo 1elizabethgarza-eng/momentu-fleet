@@ -258,9 +258,13 @@ def check(sim: Sim) -> list[str]:
     if all_pairs[0] & all_pairs[1] & all_pairs[2]:
         p.append("A pair was together 3 weeks in a row")
     ok.append("No Strict pair (and no pair at all) was together three weeks in a row.")
-    if any(not strict_pairs[i] for i in range(len(WEEKS))):
-        p.append("A week had Strict members but no Strict pair")
-    ok.append("Every week had a Strict pair (the third Strict member joined the normal pool).")
+    # Crews of three (owner 2026-12-09): with exactly three Strict members the trio covers every Strict pair, so
+    # after two weeks together the no-third-week rule sends them to the normal pool in week 3.
+    if not strict_pairs[0] or not strict_pairs[1]:
+        p.append("A week had Strict members but no Strict crew")
+    if strict_pairs[2]:
+        p.append("The Strict trio was kept a third week in a row")
+    ok.append("The three Strict members were a Strict crew for two weeks, then mixed into normal crews in week 3.")
 
     per = Counter((s[0], s[1], s[3].astimezone(ZONE[s[0]]).isocalendar()[1]) for s in sim.sent)
     if any(n > 1 for (u, k, _), n in per.items() if k in ("paired", "halfway", "thanks prompt")):
