@@ -171,7 +171,7 @@ async def test_board_posted_then_debounced_edit(live):
     await tick_at(live, chi(2027, 1, 4, 0, 5, 20))
     assert boards[0].edits == []                         # changed, but inside the 30-second debounce
     await tick_at(live, chi(2027, 1, 4, 0, 6))
-    assert len(boards[0].edits) == 1 and f"⛵ <@{USER}>" in boards[0].content and "· 1/1" in boards[0].content
+    assert len(boards[0].edits) == 1 and f"✅ <@{USER}>" in boards[0].content and "· 1/1" in boards[0].content
     await tick_at(live, chi(2027, 1, 4, 0, 8))
     assert len(boards[0].edits) == 1                     # unchanged: no edit
     assert len([m for m in posts(live, STATUS_CH) if m.content and "Check-ins ·" in m.content]) == 1

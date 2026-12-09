@@ -175,3 +175,14 @@ def test_tracker_shows_badge_line_before_legend():
     i = lines.index("🔥 3-week check-in streak")
     assert lines[i - 1].endswith("**Progress**") and i == len(lines) - 1
     assert "🔥" not in tracker.render(ctx(goals, entries)).description
+
+
+def test_board_lists_late_joiners_with_everyone():
+    """Owner 2026-12-09: the board is a status of who checked in; "just for me" members are listed like everyone."""
+    from datetime import date
+
+    from momentum_fleet.render.status_board import BoardRow, BoardStatus, render_board
+    rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.PENDING),
+            BoardRow(7, BoardStatus.CHECKED_IN, personal=True), BoardRow(9, BoardStatus.REST, personal=True)]
+    lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
+    assert lines == ["📋 **Check-ins · Tue, Jan 5** · 2/3", "✅ <@1> <@7>", "👀 <@2>", "➖ <@9>"]

@@ -27,14 +27,16 @@ class BoardRow:
     status: BoardStatus
     on_time: bool = True
     strict: bool = False       # shown with the ⚔️ Strict mode badge
+    personal: bool = False     # late joiner ("just for me" week): listed and counted like everyone (owner 2026-12-09)
 
 
 # Owner 2026-12-09: short, the same icons as the goals cards' crew line, no explanations.
 NOT_YET = "👀"
+CHECKED = "✅"   # the board uses ✅ (the cards' crew line keeps ⛵), owner 2026-12-09
 SECTIONS = (
-    ((BoardStatus.CHECKED_IN,), "⛵"),
+    ((BoardStatus.CHECKED_IN,), CHECKED),
     ((BoardStatus.PENDING, BoardStatus.UPCOMING, BoardStatus.OVERDUE), NOT_YET),
-    ((BoardStatus.REST,), "💤"),
+    ((BoardStatus.REST,), "➖"),
     ((BoardStatus.LOST,), "💀"),
 )
 DUE = (BoardStatus.CHECKED_IN, BoardStatus.PENDING, BoardStatus.UPCOMING, BoardStatus.OVERDUE)

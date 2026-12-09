@@ -413,13 +413,20 @@ class AccountabilityService:
 
     async def board_rows(self, d: date, now: datetime, preview: bool = False) -> list[BoardRow]:
         rows: list[BoardRow] = []
-        es = [e for e in await self.r.enrollments.for_week(self.guild_id, WeekId.of(d)) if e.status in STATUS_LIVE]
+        # Late joiners ("just for me" weeks) are on the board like everyone: it's a status of who checked in
+        # (owner 2026-12-09).
+        es = [e for e in await self.r.enrollments.for_week(self.guild_id, WeekId.of(d), include_personal=True)
+              if e.status in STATUS_LIVE]
         dry_lost = await self.r.strikes.dry_run_lost([e.id for e in es]) if (preview or self.dry_run) else set()
         weeks = await self.member_weeks(es)
         for e in es:
             mw = weeks[e.id]
             tz = mw.tz
-            if e.status == EnrollmentStatus.LOST or e.id in dry_lost:
+            if e.personal:
+                status = (BoardStatus.CHECKED_IN if d in mw.reports else BoardStatus.REST if d not in mw.required
+                          else BoardStatus.PENDING)
+                rows.append(BoardRow(e.user_id, status, personal=True))
+            elif e.status == EnrollmentStatus.LOST or e.id in dry_lost:
                 rows.append(BoardRow(e.user_id, BoardStatus.LOST))
             elif d in mw.reports:
                 rows.append(BoardRow(e.user_id, BoardStatus.CHECKED_IN, mw.reports[d], strict=e.strict))

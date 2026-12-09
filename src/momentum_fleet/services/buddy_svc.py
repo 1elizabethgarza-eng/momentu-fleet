@@ -152,7 +152,7 @@ class BuddyService:
             if not await self.r.buddies.is_paired(self.guild_id, week):
                 continue
             # Owner 2026-12-09: crews stay as paired all week, in both modes. Whoever loses, withdraws or pauses
-            # stays on their crew's card (💀 / 💤) and nobody is moved, so handle_departures no longer runs.
+            # stays on their crew's card (💀 / ➖) and nobody is moved, so handle_departures no longer runs.
             await self.queue_nudges(week, now)
             await self.queue_weekly(week, now)
 
