@@ -57,6 +57,10 @@ CARRY_BUTTON = "Bring them over"
 CARRIED = "✅ Brought over {n} goal(s)."
 WIN = "🏆 **{name}** · {done}/{n} quick goals · 100% 🎉"
 DAY_END = "🎯 **{name}** · {done}/{n} quick goals · {pct}%"   # owner 2026-12-09: notifies too, shows who used it
+CLOSED = "You finished your day. 🏁 See you tomorrow!"
+FINISH_ASK = "Finish your day with **{done}/{n} · {pct}%**? Your card closes and your result is posted."
+FINISH_YES = "Yes, finish"
+FINISHED = "🏁 Day finished: **{done}/{n} · {pct}%**"
 DUE_DM = "⏰ Time's up: **{what}** · {link}"
 
 
@@ -73,16 +77,21 @@ def _line(g: QuickGoal, now_ts: int) -> str:
 
 
 def card_embed(card: QuickCard, now_ts: int) -> discord.Embed:
-    title = f"🎯 {card.name} · Quick goals · {card.local_date:%A}" + (" ✅" if card.all_done else "")
+    mark = " ✅" if card.all_done else " 🏁" if card.summary_at else ""
+    title = f"🎯 {card.name} · Quick goals · {card.local_date:%A}{mark}"
     lines = [_line(g, now_ts) for g in card.goals] or ["_No goals yet._"]
     lines.append(f"-# {sum(g.done for g in card.goals)}/{len(card.goals)} done")
     return discord.Embed(title=title, description="\n".join(lines), color=COLOR_DONE if card.all_done else COLOR_OPEN)
 
 
-def card_view(card: QuickCard) -> discord.ui.View:
+def card_view(card: QuickCard) -> discord.ui.View | None:
+    if card.summary_at:                                  # day finished: the card is closed, no buttons
+        return None
     v = c.view(timeout=None)
     c.button(v, "Mark done", c.cid("qg", "done", card.id), style=discord.ButtonStyle.success, emoji="✅")
     c.button(v, "Add a goal", c.cid("qg", "add", card.id), emoji="➕")
+    if not card.all_done:
+        c.button(v, "Finish my day", c.cid("qg", "fin", card.id), emoji="🏁")
     return v
 
 
@@ -179,16 +188,25 @@ async def day_end(bot: MomentumBot) -> int:
         if local_date(now, await _member_zone(bot, card.guild_id, card.user_id)) <= card.local_date:
             continue                                   # their day isn't over yet
         try:
-            await (await _channel(bot, card.channel_id)).send(
-                DAY_END.format(name=card.name, done=card.done_count, n=len(card.goals), pct=card.percent),
-                allowed_mentions=NO_MENTIONS)
+            await post_result(bot, card)
         except (discord.HTTPException, KeyError) as exc:
             log.info("Quick card %s result not posted: %s", card.id, exc)
             continue
-        card.summary_at = now.isoformat()
-        await bot.repos.quick_cards.save(card, now)
+        await refresh(bot, card)                       # closed: 🏁 in the title, no buttons (silent edit)
         sent += 1
     return sent
+
+
+async def post_result(bot: MomentumBot, card: QuickCard) -> None:
+    """Post "🎯 Name · 7/10 quick goals · 70%" (notifies) and mark the card closed."""
+    now = bot.clock.now()
+    await (await _channel(bot, card.channel_id)).send(
+        DAY_END.format(name=card.name, done=card.done_count, n=len(card.goals), pct=card.percent),
+        allowed_mentions=NO_MENTIONS)
+    card.summary_at = now.isoformat()
+    await bot.repos.quick_cards.save(card, now)
+    for g in card.open_goals:
+        await _cancel_due(bot, card, g.id)
 
 
 async def sweep(bot: MomentumBot) -> int:
@@ -228,6 +246,8 @@ async def _own_card(bot, interaction, args) -> QuickCard:
         raise UserFacingError("That card isn't there anymore. Tap **🎯 Add a goal** for today's card.")
     if card.user_id != interaction.user.id:
         raise UserFacingError(NOT_YOURS)
+    if card.summary_at:
+        raise UserFacingError(CLOSED)
     return card
 
 
@@ -262,6 +282,8 @@ async def submit(bot, interaction, args) -> None:
     if card is None:
         name = getattr(interaction.user, "display_name", None) or "Member"
         card = await bot.repos.quick_cards.create(gid, uid, today, name, now)
+    if card.summary_at:
+        raise UserFacingError(CLOSED)
     if len(card.goals) >= MAX_GOALS:
         raise UserFacingError(FULL)
     g = QuickGoal(card.next_id(), what, due)
@@ -344,3 +366,21 @@ async def remove(bot, interaction, args) -> None:
     content = f"🗑️ Removed: **{g.what}**"
     await interaction.response.edit_message(content=content, view=_list_view(card) if card.goals else None)
     await _after_change(bot, card)
+
+
+@route("qg", "fin")
+async def finish_ask(bot, interaction, args) -> None:
+    """Done for the day with goals left: confirm first (a mis-tap can't be undone)."""
+    card = await _own_card(bot, interaction, args)
+    v = c.view()
+    c.button(v, FINISH_YES, c.cid("qg", "fiy", card.id), style=discord.ButtonStyle.primary, emoji="🏁")
+    await reply(interaction, FINISH_ASK.format(done=card.done_count, n=len(card.goals), pct=card.percent), view=v)
+
+
+@route("qg", "fiy")
+async def finish(bot, interaction, args) -> None:
+    card = await _own_card(bot, interaction, args)
+    await interaction.response.edit_message(
+        content=FINISHED.format(done=card.done_count, n=len(card.goals), pct=card.percent), view=None)
+    await post_result(bot, card)
+    await repost(bot, card)

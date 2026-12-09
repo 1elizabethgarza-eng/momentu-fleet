@@ -82,6 +82,8 @@ join it (up to 20). Times show a live countdown.
 - **✅ Mark done** opens a private list: tick what you finished, untick a mistake, or remove a goal. Only you can
   change your card.
 - **➕ Add a goal** adds another one.
+- **🏁 Finish my day**: done for today with some goals left? Tap it (and confirm) to post your result right away
+  ("🎯 Name · 7/10 quick goals · 70%"). Your card closes; tomorrow you start a new one.
 - When a goal's time is up, the card shows ⏰ and you get a private DM (if your DMs are open).
 - The channel is notified once a day per member: when you finish **all** your goals ("🏆 Name · 3/3 quick goals ·
   100% 🎉"), or, if some are left, when your day ends at midnight your time ("🎯 Name · 3/5 quick goals · 60%").

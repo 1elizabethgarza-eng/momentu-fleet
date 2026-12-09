@@ -53,7 +53,8 @@ async def test_one_card_grows_moves_down_and_only_the_win_notifies(bot):
     assert card.silent and "Quick goals" in card.embed.title
     desc = card.embed.description
     assert "⬜ Workout · <t:" in desc and ":R>)" in desc and "⬜ Read 20 pages" in desc and "0/2 done" in desc
-    done_id, add_id = ids(card.view)
+    done_id, add_id, fin_id = ids(card.view)
+    assert fin_id.startswith("mf:qg:fin:")
     assert done_id.startswith("mf:qg:done:") and add_id.startswith("mf:qg:add:")
 
     i = await press(bot, done_id, user=OTHER)
@@ -125,3 +126,21 @@ async def test_day_end_result_posted_once_with_percent(bot):
     assert await quick_ui.day_end(bot) == 0                    # once only
     (res,) = [m for m in posts(bot, QUICK) if m.embed is None]
     assert res.content.endswith("· 3/5 quick goals · 60%") and res.content.startswith("🎯") and not res.silent
+
+
+async def test_finish_my_day_posts_result_now_and_closes_the_card(bot):
+    for what in ("A", "B", "C"):
+        await add(bot, what)
+    cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
+    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
+    i = await press(bot, f"mf:qg:fin:{cid}")
+    assert "2/3 · 67%" in i.last() and not [m for m in posts(bot, QUICK) if m.embed is None]   # asks first
+    i = await press(bot, f"mf:qg:fiy:{cid}")
+    (res,) = [m for m in posts(bot, QUICK) if m.embed is None]
+    assert res.content.endswith("· 2/3 quick goals · 67%") and not res.silent
+    (card,) = cards(bot)
+    assert card.view is None and card.embed.title.endswith("🏁")                         # closed
+    i = await add(bot, "D")
+    assert "finished your day" in i.last()
+    bot.clock.set(SUN_9AM + timedelta(hours=16))
+    assert await quick_ui.day_end(bot) == 0                                             # no second result
