@@ -106,7 +106,7 @@ async def show_enrolled(bot: MomentumBot, interaction: discord.Interaction, ctx:
     text, _ = render_setup(week=ctx.week, theme=ctx.theme, tz=get_zone(e.timezone), goals=goals, groups=[],
                            active_days=e.active_days, enrolled=True)
     if e.strict:
-        text += "\n\n" + messages.STRICT_REVIEW_ON
+        text += "\n\n" + (messages.STRICT_PERSONAL_ON if e.personal else messages.STRICT_REVIEW_ON)
     v = c.view()
     ref = await bot.repos.messages.get(e.guild_id, "tracker", str(e.id))
     if ref:
@@ -422,6 +422,7 @@ async def review(bot, interaction, args) -> None:
              "Goal days and check-in days are separate: you can still work on flexible goals on rest days.", ""]
     if ctx.personal:
         lines.append(messages.PERSONAL_REVIEW)
+        lines.append(messages.STRICT_PERSONAL_ON if draft.strict else messages.STRICT_PERSONAL_OFF)
     else:
         lines.append(messages.STRICT_REVIEW_ON if draft.strict else messages.STRICT_REVIEW_OFF)
         lines += await _buddy_lines(bot, interaction.user.id)
@@ -443,9 +444,7 @@ async def review(bot, interaction, args) -> None:
         else:
             lines += ["", f"Registration opens {format_local(registration_opens(ctx.week, tz), tz)}. "
                           "Your draft is saved; come back then to confirm."]
-    if ctx.personal:
-        pass   # Strict mode and buddies belong to the challenge
-    elif draft.strict:
+    if draft.strict:   # late joiners too (owner 2026-12-09): plan cards, no challenge to lose
         c.button(v, "Turn off Strict mode", c.cid("su", "strict", "0"), emoji="⚔️")
     else:
         c.button(v, "Turn on Strict mode", c.cid("su", "strict", "1"), style=D, emoji="⚔️")

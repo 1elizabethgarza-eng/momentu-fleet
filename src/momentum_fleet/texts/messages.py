@@ -89,7 +89,10 @@ LATE_SIGNUP = (
 )
 PERSONAL_WINDOW = ("🌱 **Just for me** this week: your tracker and check-ins start today. It's outside the challenge "
                    "(no results, buddy or reminders).")
-PERSONAL_REVIEW = "🌱 Just for me: Strict mode and buddies are part of the challenge, so they're off this week."
+PERSONAL_REVIEW = "🌱 Just for me: buddies are part of the challenge, so they're off this week."
+STRICT_PERSONAL_ON = ("⚔️ **Strict mode: ON.** Miss 100% on a day and you write your plan for tomorrow before your "
+                      "next check-in.")
+STRICT_PERSONAL_OFF = "⚔️ Strict mode: off. Want a tougher week? Turn it on: miss 100% and you plan tomorrow first."
 PERSONAL_DONE = ("🌱 **Your just-for-me week is set!** Your tracker is ready in {where}.\n"
                  "⚓ The next challenge sign-up opens **{opens}** (your local time). See you there!")
 PERSONAL_TRACKER_TAG = "🌱 Just for me"

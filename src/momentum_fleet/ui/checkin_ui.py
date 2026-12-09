@@ -118,6 +118,8 @@ async def show_editor(bot: MomentumBot, interaction: discord.Interaction, eid: i
         ed = ed or await bot.checkin_svc.open(eid, interaction.user.id, bot.clock.now(), day)
     except CheckinError as exc:
         raise UserFacingError(str(exc)) from exc
+    from . import plan_ui
+    await plan_ui.require_plan(bot, ed.enrollment, ed.day)
     if page is not None:
         ed.draft.page = page
         await bot.checkin_svc.save(ed)
@@ -433,6 +435,8 @@ async def publish(bot, interaction, args) -> None:
     if blockers:
         await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed, notice=_problems(blockers))
         return
+    from . import plan_ui
+    await plan_ui.require_plan(bot, ed.enrollment, ed.day)   # Strict mode: no plan, no next check-in
     await interaction.response.defer()
     result = await bot.checkin_svc.publish(ed)
     receipt_url = None
@@ -445,6 +449,7 @@ async def publish(bot, interaction, args) -> None:
                 await review_ui.offer(bot, ed.enrollment)
         else:
             await bot.publisher.refresh_tracker(ed.enrollment.id)
+        await plan_ui.after_publish(bot, ed.enrollment, ed.day, result.created)   # orange plan card under 100%
     except Exception:
         log.exception("Check-in %s/%s saved but the Discord update failed", ed.enrollment.id, ed.day)
     timing = ("voluntary rest-day report" if not result.report.required else

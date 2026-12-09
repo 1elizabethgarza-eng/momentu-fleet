@@ -113,6 +113,7 @@ class MomentumBot(commands.Bot):
             member_cmds,
             panels,
             pause_ui,
+            plan_ui,
             podcast_ui,
             quick_ui,
             reminder_ui,

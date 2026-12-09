@@ -165,6 +165,8 @@ class PrivacyService:
         ex = self.db.execute_rowcount
         await ex("DELETE FROM drafts WHERE guild_id = ? AND user_id = ?", (g, uid))
         await ex("DELETE FROM quick_card WHERE guild_id = ? AND user_id = ?", (g, uid))
+        await ex("DELETE FROM daily_plan WHERE enrollment_id IN (SELECT id FROM enrollment WHERE guild_id = ? "
+                 "AND user_id = ?)", (g, uid))
         await ex("DELETE FROM evidence WHERE guild_id = ? AND user_id = ?", (g, uid))
         await ex("DELETE FROM pause WHERE guild_id = ? AND user_id = ?", (g, uid))  # exception requests cascade
         await ex("DELETE FROM member_prefs_history WHERE guild_id = ? AND user_id = ?", (g, uid))

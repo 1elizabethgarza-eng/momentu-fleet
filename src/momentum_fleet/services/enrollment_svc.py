@@ -238,8 +238,6 @@ class EnrollmentService:
         return await self.save(ctx, draft, now)
 
     async def set_strict(self, ctx: SetupContext, draft: SetupDraft, strict: bool, now: datetime) -> SetupDraft:
-        if ctx.personal and strict:
-            raise SetupError("Strict mode is part of the weekly challenge, so it's off for a just-for-me week.")
         draft.strict = strict
         return await self.save(ctx, draft, now)
 

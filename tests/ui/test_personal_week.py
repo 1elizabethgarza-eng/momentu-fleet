@@ -28,9 +28,10 @@ async def test_late_member_gets_a_just_for_me_week(bot):  # noqa: F811
                 fields={"title": "Water", "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
     i = await press(bot, "mf:su:review")
     assert messages.PERSONAL_REVIEW in i.last()
-    assert "mf:su:confirm" in ids(i.view()) and not any("strict" in x for x in ids(i.view()))
+    assert "mf:su:confirm" in ids(i.view()) and "mf:su:strict:1" in ids(i.view())   # late joiners too (2026-12-09)
     i = await press(bot, "mf:su:strict:1")
-    assert "off for a just-for-me week" in i.last()
+    assert messages.STRICT_PERSONAL_ON in i.last()
+    i = await press(bot, "mf:su:strict:0")
 
     i = await press(bot, "mf:su:confirm")
     assert "just-for-me week is set" in i.last() and f"<#{PERSONAL}>" in i.last()

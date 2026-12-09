@@ -168,7 +168,7 @@ class TrackerService:
                   for ev in wd.evidence if ev.local_date == day]
         return render_receipt(member_mention=member_mention, week=wd.enrollment.week, day=day, required=report.required,
                               on_time=report.on_time, theme=wd.theme, goals=wd.goals, all_entries=wd.entries,
-                              proofs=proofs, corrected=corrected)
+                              proofs=proofs, corrected=corrected, strict=wd.enrollment.strict)
 
     async def history(self, guild_id: int, user_id: int, now: datetime, limit: int = 12) -> list[WeekData]:
         weeks = await self.r.enrollments.for_member(guild_id, user_id, limit)
