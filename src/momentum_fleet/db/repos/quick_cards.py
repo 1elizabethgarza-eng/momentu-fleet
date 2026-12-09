@@ -1,0 +1,103 @@
+"""Quick-goals cards: one per member per local day (owner request 2026-12-08)."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from datetime import date, datetime
+
+from ..connection import Database
+from .common import ts
+
+
+@dataclass
+class QuickGoal:
+    id: int
+    what: str
+    due: int | None = None      # Unix seconds, or no time at all
+    done: bool = False
+
+
+@dataclass
+class QuickCard:
+    id: int
+    guild_id: int
+    user_id: int
+    local_date: date
+    name: str
+    goals: list[QuickGoal] = field(default_factory=list)
+    channel_id: int | None = None
+    message_id: int | None = None
+    finished_at: str | None = None
+    deleted_at: str | None = None
+    created_at: str = ""
+
+    @property
+    def open_goals(self) -> list[QuickGoal]:
+        return [g for g in self.goals if not g.done]
+
+    @property
+    def all_done(self) -> bool:
+        return bool(self.goals) and not self.open_goals
+
+    def goal(self, goal_id: int) -> QuickGoal | None:
+        return next((g for g in self.goals if g.id == goal_id), None)
+
+    def next_id(self) -> int:
+        return max((g.id for g in self.goals), default=0) + 1
+
+
+def _card(r) -> QuickCard:
+    goals = [QuickGoal(**g) for g in json.loads(r["goals_json"])]
+    return QuickCard(r["id"], r["guild_id"], r["user_id"], date.fromisoformat(r["local_date"]), r["name"], goals,
+                     r["channel_id"], r["message_id"], r["finished_at"], r["deleted_at"], r["created_at"])
+
+
+class QuickCardRepo:
+    def __init__(self, db: Database) -> None:
+        self.db = db
+
+    async def get(self, card_id: int) -> QuickCard | None:
+        r = await self.db.fetchone("SELECT * FROM quick_card WHERE id = ?", (card_id,))
+        return _card(r) if r else None
+
+    async def for_day(self, guild_id: int, user_id: int, day: date) -> QuickCard | None:
+        r = await self.db.fetchone("SELECT * FROM quick_card WHERE guild_id = ? AND user_id = ? AND local_date = ?",
+                                   (guild_id, user_id, day.isoformat()))
+        return _card(r) if r else None
+
+    async def latest_before(self, guild_id: int, user_id: int, day: date) -> QuickCard | None:
+        r = await self.db.fetchone(
+            "SELECT * FROM quick_card WHERE guild_id = ? AND user_id = ? AND local_date < ? AND deleted_at IS NULL "
+            "ORDER BY local_date DESC LIMIT 1", (guild_id, user_id, day.isoformat()))
+        return _card(r) if r else None
+
+    async def create(self, guild_id: int, user_id: int, day: date, name: str, now: datetime) -> QuickCard:
+        async with self.db.transaction():
+            await self.db.execute(
+                "INSERT OR IGNORE INTO quick_card (guild_id, user_id, local_date, name, created_at, updated_at) "
+                "VALUES (?, ?, ?, ?, ?, ?)", (guild_id, user_id, day.isoformat(), name, ts(now), ts(now)))
+        card = await self.for_day(guild_id, user_id, day)
+        assert card is not None
+        return card
+
+    async def save(self, card: QuickCard, now: datetime) -> None:
+        goals = json.dumps([{"id": g.id, "what": g.what, "due": g.due, "done": g.done} for g in card.goals])
+        async with self.db.transaction():
+            await self.db.execute(
+                "UPDATE quick_card SET name = ?, goals_json = ?, channel_id = ?, message_id = ?, finished_at = ?, "
+                "deleted_at = ?, updated_at = ? WHERE id = ?",
+                (card.name, goals, card.channel_id, card.message_id, card.finished_at, card.deleted_at, ts(now),
+                 card.id))
+
+    async def stale_unfinished(self, before: date) -> list[QuickCard]:
+        """Unfinished, still-posted cards from days before ``before`` (to be cleaned up)."""
+        rows = await self.db.fetchall(
+            "SELECT * FROM quick_card WHERE local_date < ? AND finished_at IS NULL AND deleted_at IS NULL",
+            (before.isoformat(),))
+        return [_card(r) for r in rows]
+
+    async def delete_member(self, guild_id: int, user_id: int) -> None:
+        async with self.db.transaction():
+            await self.db.execute("DELETE FROM quick_card WHERE guild_id = ? AND user_id = ?", (guild_id, user_id))
+

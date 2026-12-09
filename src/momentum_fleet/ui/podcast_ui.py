@@ -179,7 +179,7 @@ async def post_call(bot: MomentumBot, week: WeekId) -> int:
     """Post the Thursday call. With voice_thread on, open the "Drop your voice note here" thread under it, with
     step-by-step instructions. The upload button stays as a fallback (e.g. if the thread can't be opened)."""
     if not bot.cfg.voice_thread:   # open channel: members answer right in it, everyone can react
-        return await notify.post(bot, "podcast", txt.VOICE_CALL_OPEN.format(week=week.short, prompt=call_prompt(week)))
+        return await notify.post(bot, "podcast", txt.show_post(rules.prompt_index(week, len(txt.SHOWS))))
     gid = bot.cfg.guild.guild_id
     prompt = call_prompt(week)
     channel = await notify.channel_for(bot, "podcast")
@@ -280,6 +280,7 @@ async def on_thread_message_deleted(bot: MomentumBot, message_id: int) -> None:
 
 
 # ------------------------------------------------------------------ weekly invites (owner request 2026-12-06)
+INVITES_ON = False   # owner 2026-12-08: maybe later, "once we get more comfortable" (taking turns)
 async def invite_text(bot: MomentumBot, week: WeekId) -> str:
     s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
     i = rules.prompt_index(week, len(txt.PROMPTS))
@@ -311,7 +312,10 @@ async def pick_invitees(bot: MomentumBot, week: WeekId) -> list[int]:
 
 
 async def send_invites(bot: MomentumBot, week: WeekId) -> list[int]:
-    """Queue this week's invites (each posted in the member's goals channel, pinging only them)."""
+    """Queue this week's invites (each posted in the member's goals channel, pinging only them).
+    Off since 2026-12-08 (owner: not pushy at the start; the weekly show post is the only ping)."""
+    if not INVITES_ON:
+        return []
     gid, now = bot.cfg.guild.guild_id, bot.clock.now()
     invited = await pick_invitees(bot, week)
     for uid in invited:

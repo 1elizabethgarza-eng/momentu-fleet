@@ -37,8 +37,9 @@ KIND = "reminder"
 
 def panel_view() -> discord.ui.View:
     v = c.view(timeout=None)
-    c.button(v, txt.SET_BUTTON, c.cid("rem", "new"), style=discord.ButtonStyle.primary, emoji="🎯")
-    c.button(v, txt.MINE_BUTTON, c.cid("rem", "mine"), emoji="📋")
+    # Owner 2026-12-08: one button; goals now live on each member's own quick-goals card (ui/quick_ui.py).
+    # The old "rem" routes stay so goals set before the change still get their question.
+    c.button(v, txt.SET_BUTTON, c.cid("qg", "new"), style=discord.ButtonStyle.primary, emoji="🎯")
     return v
 
 
@@ -185,7 +186,8 @@ async def _answer(bot, interaction, args, note: str, post: str) -> None:
     member = f"<@{uid}>"
     await interaction.response.edit_message(content=note.format(member=member, what=what), view=None,
                                             allowed_mentions=NO_MENTIONS)
-    await interaction.channel.send(post.format(member=member, what=what), allowed_mentions=NO_MENTIONS)
+    await interaction.channel.send(post.format(member=member, what=what), allowed_mentions=NO_MENTIONS,
+                                   silent=True)   # owner 2026-12-08: quick goals don't ping the channel
 
 
 @route("rem", "yes")

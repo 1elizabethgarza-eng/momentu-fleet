@@ -104,6 +104,10 @@ class Worker:
             self._last_pause_sweep = now
             from ..ui.inactive import pause_sweep
             await pause_sweep(bot)     # goals channels of members on a pause/vacation move to On Pause, and back
+            from ..ui.review_ui import sweep as review_sweep
+            await review_sweep(bot)    # Sunday 6 PM backup "Write my review" offers
+            from ..ui.quick_ui import sweep as quick_sweep
+            await quick_sweep(bot)     # unfinished quick-goals cards go after 3 days
         last = self._last_team_lines
         if s is not None and (last is None or not last <= now < last + TEAM_LINES_EVERY):
             self._last_team_lines = now
@@ -203,9 +207,8 @@ class Worker:
         crew_rows = [wi.CrewRow(1 + sum(1 for p, _ in crews if p > pct), n, pct) for pct, n in crews]
         avg = sum(progress.values(), Fraction(0)) / len(progress) if progress else None
         lines = ["🔎 **PREVIEW — not posted**"] if preview else []
-        lines += [messages.RECAP_TITLE.format(week=week, square=theme.square, name=theme.name),
-                  messages.WEEKLY_IMAGES_INTRO, "",
-                  messages.RECAP_MINDSET.format(square=nxt.square, name=nxt.name, quote=nxt.quote, line=nxt.line)]
+        lines += [messages.RECAP_TITLE.format(week=week, week_no=week.iso_week),
+                  messages.RECAP_MINDSET.format(square=nxt.square, name=nxt.name, quote=nxt.quote)]
         text = "\n".join(lines)
         files = [(f"fleet-standings-{week}.png", wi.standings_png(week, people, not_completed, preview=preview)),
                  (f"momentum-weekly-{week}.png", wi.crews_png(week, theme.name, len(eligible), avg, checkins,
@@ -248,7 +251,7 @@ class Worker:
             "tracker_publish": self._tracker, "setup_panel": self._setup_panel, "dm": self._dm, "post": self._post,
             "pause_return": self._pause_return, "board_create": self._board_create,
             "leaderboard_post": self._leaderboard_post, "buddy": self._buddy, "voice_call": self._voice_call,
-            "pod_invite": self._pod_invite, "reminder": self._reminder,
+            "pod_invite": self._pod_invite, "reminder": self._reminder, "qg_due": self._quick_due,
             "reminder_panel": self._reminder_panel,
         }
         try:
@@ -317,6 +320,10 @@ class Worker:
     async def _reminder(self, item: OutboxItem) -> int:
         from ..ui.reminder_ui import deliver
         return await deliver(self.bot, item.dedupe_key, item.payload)
+
+    async def _quick_due(self, item: OutboxItem) -> int:
+        from ..ui.quick_ui import deliver_due
+        return await deliver_due(self.bot, item.payload)
 
     async def _reminder_panel(self, item: OutboxItem) -> int:
         from ..ui.reminder_ui import repost_panel

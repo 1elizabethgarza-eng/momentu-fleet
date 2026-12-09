@@ -74,6 +74,41 @@ THREAD_CLOSED = "{member} this thread is closed: that episode is already being m
 THREAD_FAILED_ADMIN = ("⚠️ I couldn't open the podcast thread ({error}). Give the bot **Create Public Threads** and "
                        "**Send Messages in Threads** in the podcast channel. Members can still use the upload button.")
 
+# ------------------------------------------------------------------ the weekly show post (owner 2026-12-08)
+# One post a week in the Podcast Lounge, written like a host, rotating through these 8 (then starting over). It is a
+# chill show about tips, songs, routines and motivation; "how was your week" lives in the weekly review instead.
+SHOWS = (
+    ("🎙️ **Welcome back to the Podcast Lounge!** Grab your coffee, it's mic time. ☕",
+     "💡 A tip or app that's helping you?", "🎧 A song that gets you moving?",
+     "🙌 A shout-out for someone in the fleet?"),
+    ("🎙️ **Podcast Lounge is LIVE!** Mics on, fleet! 🎧",
+     "⏰ Your best morning routine trick?", "📚 A book, video or podcast worth sharing?",
+     "😂 Something funny that happened lately?"),
+    ("🎙️ **Welcome to the show!** Pull up a chair, crew! 🪑",
+     "🔥 What keeps you motivated?", "🛠️ A tool or trick that saves you time?",
+     "💬 Advice you'd give someone just starting?"),
+    ("🎙️ **It's Podcast Lounge time!** Glad you're here! 👋",
+     "🌱 A habit you want to build next?", "🍎 Your go-to healthy snack or meal?", "🎯 A dream goal for this year?"),
+    ("🎙️ **Back on air!** Fleet, the mic is yours! 🎤",
+     "🧠 A mindset that changed how you work?", "📱 Your favorite app right now?",
+     "✨ Something small that makes your day better?"),
+    ("🎙️ **Welcome to the Lounge!** New episode, new stories! 📖",
+     "⚡ How do you beat a lazy day?", "🎶 Your hype song?", "🤝 Who inspires you, and why?"),
+    ("🎙️ **Podcast Lounge, here we go!** Hey hey, crew! 🚀",
+     "🌙 Your best night routine tip?", "🏃 Favorite way to move your body?",
+     "💡 One thing you wish you'd learned sooner?"),
+    ("🎙️ **Welcome back, fleet!** Let's hear it! 🔊",
+     "🧭 What's your \"why\"?", "🧰 Your #1 productivity hack?", "🎉 How do you celebrate your wins?"),
+)
+SHOW_CLOSE = ("🎤 Drop a voice note or ✍️ a text anytime before next Thursday's episode. "
+              "No rush, we're listening all week! 🎧")
+
+
+def show_post(index: int) -> str:
+    hello, *questions = SHOWS[index % len(SHOWS)]
+    return "\n".join([hello, *questions, SHOW_CLOSE])
+
+
 # ------------------------------------------------------------------ open channel + weekly invites (no AI, 2026-12-06)
 VOICE_CALL_OPEN = (
     "🎙️ **Podcast Lounge · {week}**\n"

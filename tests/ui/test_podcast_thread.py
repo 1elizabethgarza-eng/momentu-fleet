@@ -182,6 +182,6 @@ async def test_thread_off_keeps_the_plain_call(tmp_path):
         b.channels[PODCAST_CH] = CallChannel(PODCAST_CH, "weekly-leaderboard")
         await podcast_ui.post_call(b, WeekId(2027, 1))
         call = posts(b, PODCAST_CH)[0]
-        assert not hasattr(call, "thread") and "right here" in call.content
+        assert not hasattr(call, "thread") and "voice note" in call.content
     finally:
         await b.db.close()

@@ -440,6 +440,9 @@ async def publish(bot, interaction, args) -> None:
         receipt_url = await bot.publisher.post_receipt(ed.enrollment.id, ed.day, corrected=not result.created)
         if result.created:   # new check-in: the tracker moves below the day's photos and summary
             await bot.publisher.move_tracker_to_bottom(ed.enrollment.id)
+            from . import review_ui
+            if review_ui.is_last_day(ed.enrollment, ed.day):   # week done: silent "Write my review" offer
+                await review_ui.offer(bot, ed.enrollment)
         else:
             await bot.publisher.refresh_tracker(ed.enrollment.id)
     except Exception:

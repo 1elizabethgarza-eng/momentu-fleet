@@ -15,6 +15,7 @@ from .intros import IntroRepo
 from .members import MemberRepo
 from .ops import AuditRepo, DraftRepo, HeartbeatRepo, MessageRefRepo, PauseRepo
 from .outbox import OutboxRepo
+from .quick_cards import QuickCardRepo
 from .voice_notes import VoiceNoteRepo
 
 
@@ -42,6 +43,7 @@ class Repos:
     buddies: BuddyRepo
     intros: IntroRepo
     voice_notes: VoiceNoteRepo
+    quick_cards: QuickCardRepo
 
     @classmethod
     def of(cls, db: Database) -> Repos:
@@ -49,4 +51,4 @@ class Repos:
                    DraftRepo(db), PauseRepo(db), MessageRefRepo(db), AuditRepo(db), HeartbeatRepo(db),
                    EvidenceRepo(db), WeekThemeRepo(db), StrikeRepo(db), ExemptRepo(db), OutageRepo(db),
                    SnapshotRepo(db), ExceptionRepo(db), RenderStateRepo(db), BuddyRepo(db), IntroRepo(db),
-                   VoiceNoteRepo(db))
+                   VoiceNoteRepo(db), QuickCardRepo(db))

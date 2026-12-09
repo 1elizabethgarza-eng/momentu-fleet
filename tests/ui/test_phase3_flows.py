@@ -179,7 +179,7 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
     assert leaderboards(live) == []
     await tick_at(live, chi(2027, 1, 11, 0, 5))
     lb = leaderboards(live)
-    assert len(lb) == 1 and "MOMENTUM WEEKLY · 2027-W01" in lb[0].content and "Mindset Minute" in lb[0].content
+    assert len(lb) == 1 and "MOMENTUM WEEKLY · Week 1" in lb[0].content and "🧠" in lb[0].content
     assert [f.filename for f in lb[0].files] == ["fleet-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
     await tick_at(live, chi(2027, 1, 11, 0, 10))
     assert lb[0].edits == []  # nothing changed: no edit

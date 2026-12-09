@@ -26,18 +26,16 @@ async def test_thursday_open_call_and_half_invited(tmp_path):
         await tick_at(b, chi(2027, 1, 7, 9, 1))
         await tick_at(b, chi(2027, 1, 7, 9, 2))
         call = posts(b, PODCAST_CH)
-        assert len(call) == 1 and "Podcast Lounge · W01" in call[0].content and call[0].view is None
-        goal_channels = [PERSONAL, *OTHERS.values()]
-        invites = [m for cid in goal_channels for m in posts(b, cid) if "invited to the Podcast Lounge" in m.content]
-        assert len(invites) == 2                                     # half of 4, rounded up
-        assert f"<#{PODCAST_CH}>" in invites[0].content and "1️⃣" in invites[0].content and "2️⃣" in invites[0].content
-        await tick_at(b, chi(2027, 1, 7, 10))                         # no second round the same week
-        assert len([m for cid in goal_channels for m in posts(b, cid) if "invited" in m.content]) == 2
+        assert len(call) == 1 and call[0].view is None and not call[0].silent      # the one weekly ping
+        assert call[0].content.startswith("🎙️") and "before next Thursday" in call[0].content
+        goal_channels = [PERSONAL, *OTHERS.values()]                 # owner 2026-12-08: no personal invites
+        assert not [m for cid in goal_channels for m in posts(b, cid) if "invited" in (m.content or "")]
     finally:
         await b.db.close()
 
 
-async def test_rotation_gives_everyone_a_turn(tmp_path):
+async def test_rotation_gives_everyone_a_turn(tmp_path, monkeypatch):
+    monkeypatch.setattr(podcast_ui, "INVITES_ON", True)               # off for now; kept for later
     b = await bot_with_members(tmp_path)
     try:
         first = await podcast_ui.send_invites(b, W1)

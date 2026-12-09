@@ -1,0 +1,114 @@
+"""Quick-goals cards (owner request 2026-12-08): one card per member per day, silent except the 🏆 when all are done."""
+
+from datetime import timedelta
+
+import pytest
+from test_flows import USER, FakeInteraction, ids
+from test_phase3_flows import SUN_9AM, make_bot, posts, tick_at
+from test_reminders import QuickChannel
+
+from momentum_fleet.ui import quick_ui
+from momentum_fleet.ui.router import dispatch
+
+QUICK = 960
+OTHER = 43
+
+
+@pytest.fixture
+async def bot(tmp_path):
+    b = await make_bot(tmp_path, dry_run=True)
+    b.channels[QUICK] = QuickChannel(QUICK, "quick-goals")
+    b.dms = []
+
+    async def fetch_user(uid):
+        async def send(content=None, **kw):
+            b.dms.append((uid, content))
+            return type("M", (), {"id": 1})()
+        return type("U", (), {"send": staticmethod(send)})()
+    b.get_user = lambda uid: None
+    b.fetch_user = fetch_user
+    yield b
+    await b.db.close()
+
+
+async def press(bot, custom_id, user=USER, **kw):
+    i = FakeInteraction(custom_id, user=user, **kw)
+    i.channel_id, i.channel = QUICK, bot.channels[QUICK]
+    assert await dispatch(bot, i)
+    return i
+
+
+async def add(bot, what, when="", user=USER):
+    return await press(bot, "mf:qg:newm", user=user, modal=True, fields={"what": what, "when": when})
+
+
+def cards(bot):
+    return [m for m in posts(bot, QUICK) if m.embed is not None]
+
+
+async def test_one_card_grows_moves_down_and_only_the_win_notifies(bot):
+    await add(bot, "Workout", "30m")
+    await add(bot, "Read 20 pages")
+    (card,) = cards(bot)                                       # one card, reposted at the bottom each time
+    assert card.silent and "Quick goals" in card.embed.title
+    desc = card.embed.description
+    assert "⬜ Workout · <t:" in desc and ":R>)" in desc and "⬜ Read 20 pages" in desc and "0/2 done" in desc
+    done_id, add_id = ids(card.view)
+    assert done_id.startswith("mf:qg:done:") and add_id.startswith("mf:qg:add:")
+
+    i = await press(bot, done_id, user=OTHER)
+    assert "belongs to someone else" in i.last()               # only the owner can mark goals
+
+    cid = done_id.rsplit(":", 1)[1]
+    await press(bot, f"mf:qg:tick:{cid}", values=["1"])
+    (card,) = cards(bot)
+    assert "✅ ~~Workout~~" in card.embed.description and "1/2 done" in card.embed.description
+    assert all(m.silent for m in posts(bot, QUICK))            # nothing has buzzed yet
+
+    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
+    win = [m for m in posts(bot, QUICK) if m.embed is None]
+    assert len(win) == 1 and "🏆" in win[0].content and "all 2 quick goals" in win[0].content and not win[0].silent
+    assert posts(bot, QUICK)[-1].embed is not None              # the finished card stays, at the bottom
+
+    await press(bot, f"mf:qg:tick:{cid}", values=["2"])         # untick, then tick again: no second 🏆
+    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
+    assert len([m for m in posts(bot, QUICK) if m.embed is None]) == 1
+
+
+async def test_time_up_marks_the_card_and_dms_the_owner(bot):
+    await add(bot, "Call mom", "10m")
+    await tick_at(bot, SUN_9AM + timedelta(minutes=11))
+    (card,) = cards(bot)
+    assert "⏰ Call mom" in card.embed.description
+    (dm,) = [d for d in bot.dms if "Time's up" in d[1]]
+    assert dm[0] == USER and "Call mom" in dm[1]
+    assert all(m.silent for m in posts(bot, QUICK))
+
+
+async def test_remove_and_bad_time(bot):
+    i = await add(bot, "Stretch", "whenever")
+    assert "didn't understand" in i.last() and not cards(bot)
+    await add(bot, "Stretch")
+    await add(bot, "Walk")
+    cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
+    await press(bot, f"mf:qg:rm:{cid}", values=["1"])
+    desc = cards(bot)[0].embed.description
+    assert "Stretch" not in desc and "Walk" in desc
+
+
+async def test_carry_over_and_cleanup_after_three_days(bot):
+    await add(bot, "Taxes")
+    old = await bot.repos.quick_cards.for_day(1000, USER, (SUN_9AM - timedelta(hours=6)).date())
+    old_msg = old.message_id
+    bot.clock.set(SUN_9AM + timedelta(days=1))
+    i = await add(bot, "Gym")
+    btn = ids(i.followups[-1]["view"])[0]
+    assert "Bring them over" not in btn and btn.startswith("mf:qg:carry:")
+    await press(bot, btn)
+    new = cards(bot)[-1]
+    assert "Taxes" in new.embed.description and "Gym" in new.embed.description
+    await quick_ui.sweep(bot)
+    assert old_msg in bot.channels[QUICK].messages              # not yet 3 days
+    bot.clock.set(SUN_9AM + timedelta(days=4))
+    assert await quick_ui.sweep(bot) >= 1
+    assert old_msg not in bot.channels[QUICK].messages          # unfinished: deleted after 3 days

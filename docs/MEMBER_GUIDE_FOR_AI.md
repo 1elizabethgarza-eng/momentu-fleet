@@ -51,9 +51,9 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - One row of squares per goal (one square per day). Tap **Numbers only** to hide the squares, or **Show squares** to
   bring them back.
 - **Progress**: your % for the week.
-- **Fleet check-ins**: how many people in the challenge checked in today (people on a rest day aren't counted).
-- **Crew check-ins**: how many in your buddy crew checked in today, followed by links to their channels
-  (✅ checked in, ⏰ not yet, 🌿 rest day).
+- **Challenge fleet**: how many people who joined the challenge on time checked in today (people on a rest day aren't counted).
+- **Your crew**: how many in your buddy crew checked in today, followed by links to their channels
+  (⛵ checked in, ⚓ not yet, 💤 rest day, 💀 out of this week's challenge).
 - Before Monday's pairing the card says "Crew is set Monday at 1 PM".
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
@@ -76,9 +76,16 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 ## Quick goals 🎯
 
-In **quick-goals**, tap **Add a goal**, say what you'll do and when it's due (like "45m", "1h 30m" or "3pm").
-When time's up the bot tags you and asks if you did it: **Yes**, **Not yet** or **New time**. Tap **Up next** to
-see or cancel your waiting goals.
+In **quick-goals**, tap **🎯 Add a goal**: say what you'll do and, if you like, when it's due ("3pm", "45m",
+"1h 30m"; leave it empty for no time). Your first goal of the day makes **your own card** for today; more goals
+join it (up to 20). Times show a live countdown.
+- **✅ Mark done** opens a private list: tick what you finished, untick a mistake, or remove a goal. Only you can
+  change your card.
+- **➕ Add a goal** adds another one.
+- When a goal's time is up, the card shows ⏰ and you get a private DM (if your DMs are open).
+- The channel is only notified once: when you finish **all** your goals ("🏆 … finished all 3 quick goals today!").
+- A new day's card offers to bring over goals you didn't finish. Unfinished cards disappear after 3 days.
+- Plain messages in quick-goals are still welcome; the card is optional.
 
 ## Pause / vacation
 
@@ -87,8 +94,21 @@ you're paused, your goals channel moves to the On Pause / Vacation section and r
 
 ## Mondays: weekly results
 
-Every Monday the weekly-leaderboard gets one post: the **Mindset Minute** plus two images, **Fleet Standings**
-(everyone's progress, with PERFECT, STREAK and COMEBACK badges) and **Momentum Weekly** (crews).
+Every Monday the weekly-leaderboard gets one post (the only one there that notifies): **Momentum Weekly** with
+the week's mindset theme, plus two images, **Fleet Standings** (everyone's progress, with PERFECT, STREAK and
+COMEBACK badges) and **Momentum Weekly** (crews).
+
+## Weekly review 🏁
+
+When you check in for the last day of your week, a small "🏁 Week N done!" message with your totals appears in
+your channel, with a **📝 Write my review** button. Write how your week went; it's posted quietly in
+**weekly-leaderboard** with your totals. Tap the button again to change it. If you didn't get the button, it
+shows up Sunday at 6 PM your time.
+
+## Podcast Lounge 🎙️
+
+Every Thursday morning there's one post in the Podcast Lounge with a few questions (tips, songs, routines,
+motivation). Drop a voice note or a text anytime before next Thursday's episode.
 
 ## Other helpful commands
 

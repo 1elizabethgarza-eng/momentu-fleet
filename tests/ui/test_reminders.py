@@ -56,7 +56,7 @@ async def set_reminder(bot, when, what, user=USER):
 async def test_panel_set_several_announce_then_tag(bot):
     await post_panel(bot, bot.channels[QUICK])          # what /admin configure role:quick_goals does
     (panel,) = posts(bot, QUICK)
-    assert panel.pinned and ids(panel.view) == ["mf:rem:new", "mf:rem:mine"]
+    assert panel.pinned and ids(panel.view) == ["mf:qg:new"]   # cards since 2026-12-08; old routes still answer
     i = await press(bot, "mf:rem:new")
     assert i.response.calls[0][0] == "modal"
 
@@ -82,15 +82,15 @@ async def test_panel_set_several_announce_then_tag(bot):
     kind, kw = i.response.calls[0]
     assert kind == "edit" and kw["view"] is None                           # the answer replaces the question
     assert kw["content"] == f"✅ <@{USER}> answered: done with **Finish my workout**."
-    win = posts(bot, QUICK)[-1]                                            # the win is a NEW, normal post
-    assert win.content.startswith(f"🏆 <@{USER}> completed: **Finish my workout**!") and not win.silent
+    win = posts(bot, QUICK)[-1]                                            # the win is a NEW post
+    assert win.content.startswith(f"🏆 <@{USER}> completed: **Finish my workout**!") and win.silent   # silent: 2026-12-08
 
     await tick_at(bot, SUN_9AM + timedelta(minutes=61))
     _, no2, _ = ids(posts(bot, QUICK)[-1].view)
     i = await press(bot, no2, ephemeral=False)
     assert i.response.calls[0][1]["content"] == f"⏳ <@{USER}> answered: not done with **Read 20 pages**."
     miss = posts(bot, QUICK)[-1]                                           # a NEW, normal post too
-    assert miss.content.startswith(f"💪 <@{USER}> didn't finish **Read 20 pages** this time.") and not miss.silent
+    assert miss.content.startswith(f"💪 <@{USER}> didn't finish **Read 20 pages** this time.") and miss.silent
 
 
 async def test_new_time_for_the_same_goal(bot):

@@ -87,7 +87,9 @@ class TrackerService:
 
     async def team_lines(self, e: Enrollment, theme: Theme, now: datetime) -> tuple[str, ...]:
         """Fleet and Crew on the goals card (owner decisions 2026-12-07): how many checked in today, each person
-        counting once, then the crew's goals channels with ✅ / ⏰ (🌿 rest day). Not for "just for me" weeks.
+        counting once, then the crew's goals channels with ⛵ checked in / ⚓ not yet / 💤 rest day / 💀 out of the
+        challenge (owner 2026-12-08). "Challenge fleet" counts only members who joined on time (no just-for-me weeks)
+        and are still in. Not for "just for me" weeks.
         Shown on everyone's card, so the wording is neutral (no "your")."""
         if e.personal:
             return ()
@@ -101,21 +103,27 @@ class TrackerService:
                 return None
             done = sum(1 for u in counted if status[u] == "done")
             pct = 100 * done / len(counted)
-            return f"{progress_bar(pct, theme)}  {done}/{len(counted)} · **{label} check-ins**"
+            return f"{progress_bar(pct, theme)}  {done}/{len(counted)} · **{label}**"
 
-        lines = [x for x in [line("Fleet", list(status))] if x]
+        lines = [x for x in [line("Challenge fleet", list(status))] if x]
         crew = await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)
         in_crew = [u for u in [e.user_id, *crew] if u in status]
         if crew and in_crew:
-            crew_line = line("Crew", in_crew)
+            crew_line = line("Your crew", in_crew)
             if crew_line:
                 lines.append(crew_line)
-            icons = {"done": "✅", "due": "⏰", "rest": "🌿"}
+            icons = {"done": "⛵", "due": "⚓", "rest": "💤", "out": "💀"}
+            shown = dict(status)
+            for u in crew:
+                if u not in shown:
+                    x = await self.r.enrollments.for_member_week(e.guild_id, u, e.week)
+                    if x is not None and x.status == EnrollmentStatus.LOST:
+                        shown[u] = "out"
             names = []
-            for u in sorted(in_crew):
+            for u in sorted(u for u in [e.user_id, *crew] if u in shown):
                 m = await self.r.members.get(e.guild_id, u)
-                names.append(f"{icons[status[u]]} " + (f"<#{m.personal_channel_id}>" if m and m.personal_channel_id
-                                                        else f"<@{u}>"))
+                names.append(f"{icons[shown[u]]} " + (f"<#{m.personal_channel_id}>" if m and m.personal_channel_id
+                                                       else f"<@{u}>"))
             lines.append(" · ".join(names))
         elif await self.crew_coming(e, now):
             lines.append(CREW_COMING)
