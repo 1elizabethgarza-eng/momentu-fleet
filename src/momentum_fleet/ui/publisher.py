@@ -81,9 +81,8 @@ class Publisher:
         r = tracker_render.render(ctx, page)
         embed = tracker_embed(r)
         avatar = AVATARS.get(wd.enrollment.user_id)
-        if avatar and ctx.owner_name:   # small profile picture next to the name (owner 2026-12-09)
-            embed.set_author(name=ctx.owner_name, icon_url=avatar)
-            embed.title = (embed.title or "").replace(f"{ctx.owner_name} · ", "", 1)
+        if avatar:   # their profile picture, large on the right like the intro card (owner 2026-12-09)
+            embed.set_thumbnail(url=avatar)
         monthly = wd.enrollment.user_id if wd.month_notes else None
         return embed, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only, monthly), r.page
 

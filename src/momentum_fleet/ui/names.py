@@ -42,5 +42,5 @@ async def refresh_names(bot: MomentumBot, now: datetime) -> None:
             continue                        # try again next tick
         else:
             NAMES[m.user_id] = member.display_name
-            AVATARS[m.user_id] = member.display_avatar.replace(size=64).url
+            AVATARS[m.user_id] = member.display_avatar.replace(size=128).url
         _checked[m.user_id] = now

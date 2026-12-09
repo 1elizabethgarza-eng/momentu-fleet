@@ -226,3 +226,4 @@ def test_quick_card_shows_the_profile_picture_by_the_name():
         assert e.title == "🎯 Quick goals · Tuesday"
     finally:
         layout.AVATARS.pop(55)
+

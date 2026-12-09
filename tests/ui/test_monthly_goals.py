@@ -167,3 +167,15 @@ async def test_intro_cards_get_the_button_once_after_deploy(bot):  # noqa: F811
     await queue(bot, bot.clock.now())
     item = await bot.repos.outbox.get(f"monthly:intros:{GUILD}:v1")
     assert item is not None and item.payload == {"what": "intros"}
+
+
+async def test_goals_card_shows_the_profile_picture_on_the_right(bot):  # noqa: F811
+    from momentum_fleet.render import layout
+    eid = await enroll_via_ui(bot)
+    wd = await bot.tracker_svc.week_data(eid, bot.clock.now())
+    layout.AVATARS[USER] = "https://cdn.discordapp.com/avatars/42/x.png?size=128"
+    try:
+        embed, _, _ = bot.publisher.render(wd)
+        assert embed.thumbnail.url.endswith("size=128") and embed.author.icon_url is None
+    finally:
+        layout.AVATARS.pop(USER)
