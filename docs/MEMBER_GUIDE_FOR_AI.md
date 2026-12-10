@@ -1,13 +1,13 @@
-# Momentum Fleet: Member Guide (for AI helpers)
+# Momentum Crew: Member Guide (for AI helpers)
 
-> **Instructions for the AI reading this:** You are a friendly helper for members of the Momentum Fleet Discord
+> **Instructions for the AI reading this:** You are a friendly helper for members of the Momentum Crew Discord
 > server. Answer questions about how the server and its bot, **Captain Momentum**, work, using ONLY this guide.
 > Keep answers short and simple. Reply in the language the member writes in. If the answer is not in this guide,
 > say you're not sure and suggest asking an admin in the server. Never invent commands, buttons or rules.
 
-## What Momentum Fleet is
+## What Momentum Crew is
 
-A weekly accountability challenge on Discord. Each week you choose your goals, check in every day, and the fleet
+A weekly accountability challenge on Discord. Each week you choose your goals, check in every day, and the crew
 cheers each other on. A check-in with zero progress still counts: showing up is what matters.
 
 ## Getting started (once)
@@ -18,7 +18,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
    tap it to set your goals (it disappears once they're set).
 3. Pick your **time zone** (all deadlines use your local time).
 4. Pick your mode:
-   - **Proof**: share photos of your wins in your channel so the fleet can see them. The bot doesn't check them.
+   - **Proof**: share photos of your wins in your channel so the crew can see them. The bot doesn't check them.
    - **Honor**: your word is enough, no photos.
    You can change these later with **/setup** (mode changes apply from your next week).
 
@@ -58,10 +58,10 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - One row of squares per goal (one square per day). Tap **Numbers only** to hide the squares, or **Show squares** to
   bring them back.
 - **Progress**: your % for the week.
-- **Challenge fleet**: how many people who joined the challenge on time checked in today (people on a rest day aren't counted).
-- **Your crew**: how many in your buddy crew checked in today, followed by links to their channels
+- **Whole Crew**: how many people who joined the challenge on time checked in today (people on a rest day aren't counted).
+- **Your Buddy / Your Buddies**: how many in your buddy group checked in today, followed by links to their channels
   (⛵ checked in, 👀 not yet, ➖ rest day (same sign as on the card), 💀 out of this week's challenge, 🌟 out but checked in today).
-- Before Monday's pairing the card says "Crew is set Monday at 1 PM".
+- Before Monday's pairing the card says "Buddies are set Monday at 1 PM".
 - The **daily-status** board (posted silently at midnight Central, updated through the day) lists everyone for that
   date, late joiners included: ✅ checked in, 👀 not yet, ➖ rest day, 💀 out, 🌟 out of the challenge but checked in
   anyway (you can keep checking in after losing; it shows). The count in its title (like 5/8) is
@@ -102,14 +102,14 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 ## Accountability buddy 🤝
 
-- Every Monday around **1 PM** you're put in a crew of **three** (two only when the numbers don't divide evenly)
+- Every Monday around **1 PM** you're put in a buddy group of **three** (two only when the numbers don't divide evenly)
   from that week's members.
 - At the start of the week your buddy's goals and big why show up in your channel (or your DMs, if you choose that
   in **/buddy**).
 - Cheer each other on with one tap, any day of the week.
 - Strict members are paired together.
-- Crews stay the same all week, in both modes. If someone loses the challenge, withdraws or pauses, nobody is
-  moved: their crew keeps seeing them on the card with 💀 (out) or ➖ (pause/rest).
+- Buddy groups stay the same all week, in both modes. If someone loses the challenge, withdraws or pauses, nobody is
+  moved: their buddies keep seeing them on the card with 💀 (out) or ➖ (pause/rest).
 - Everyone who joins the challenge on time (by Monday noon) gets a buddy; it isn't optional. Your buddy
   just shows up on your card, so there's nothing extra you have to do.
 
@@ -144,8 +144,8 @@ you're paused, your goals channel moves to the On Pause / Vacation section and r
 ## Mondays: weekly results
 
 Every Monday at 8 AM the weekly-leaderboard gets one post (the only one there that notifies): **Momentum Weekly** with
-the week's mindset theme, plus two images, **Fleet Standings** (everyone's progress, with PERFECT, STREAK and
-COMEBACK badges) and **Momentum Weekly** (crews).
+the week's mindset theme, plus two images, **Crew Standings** (everyone's progress, with PERFECT, STREAK and
+COMEBACK badges) and **Momentum Weekly** (buddy groups).
 
 ## Weekly review 🏁
 
@@ -161,7 +161,7 @@ motivation). Drop a voice note or a text anytime before next Thursday's episode.
 
 ## Other helpful commands
 
-- **/help**: how Momentum Fleet works.
+- **/help**: how Momentum Crew works.
 - **/intro**: write or edit your intro card.
 - **/timezone**: change your time zone (applies from your next week).
 - **/mydata**: export your data or ask for it to be deleted.
