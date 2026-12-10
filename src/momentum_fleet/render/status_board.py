@@ -54,7 +54,7 @@ def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limi
     """Return one or more message bodies. Mentions are rendered but callers must send with no pings."""
     done = sum(1 for r in rows if r.status == BoardStatus.CHECKED_IN)
     due = sum(1 for r in rows if r.status in DUE)
-    lines = [f"📋 **Fleet status · {format_date(d)}**" + (f" · {done}/{due}" if due else "")]
+    lines = [f"📋 **Crew status · {format_date(d)}**" + (f" · {done}/{due}" if due else "")]
     for statuses, icon in SECTIONS:
         members = sorted((r for r in rows if r.status in statuses), key=lambda r: r.user_id)
         if members:

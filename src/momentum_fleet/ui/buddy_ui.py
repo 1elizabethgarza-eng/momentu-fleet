@@ -192,7 +192,7 @@ def get_started_delivery_view() -> discord.ui.View:
 async def _require_admin(bot, interaction) -> None:
     from .admin_cmds import is_admin_interaction
     if not await is_admin_interaction(bot, interaction):
-        raise UserFacingError("Only Momentum Fleet admins can do this.")
+        raise UserFacingError("Only Momentum Crew admins can do this.")
 
 
 def change_view(kind: str, week: WeekId, a: int, b: int) -> discord.ui.View:

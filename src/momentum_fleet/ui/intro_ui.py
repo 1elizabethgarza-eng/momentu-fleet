@@ -164,8 +164,8 @@ async def create_personal_channel(bot: MomentumBot, guild_id: int, user_id: int,
         raise ChannelError("the My Goals category was not found.")
     name = unique_name(channel_slug(wanted, fallback=channel_slug(display)), [ch.name for ch in guild.channels])
     try:
-        ch = await guild.create_text_channel(name, category=category, topic=f"{display}'s goals · Momentum Fleet",
-                                             reason="Momentum Fleet: new member's personal channel")
+        ch = await guild.create_text_channel(name, category=category, topic=f"{display}'s goals · Momentum Crew",
+                                             reason="Momentum Crew: new member's personal channel")
     except discord.HTTPException as exc:
         raise ChannelError(f"Discord refused ({exc.status}: {exc.text or 'no details'}).") from None
     await bot.repos.members.bind_channel(guild_id, user_id, ch.id, bot.clock.now())
@@ -192,7 +192,7 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
         refs.update(card_channel_id=own, card_message_id=msg.id)
         link = msg.jump_url
         try:
-            await msg.pin(reason="Momentum Fleet intro")
+            await msg.pin(reason="Momentum Crew intro")
         except discord.HTTPException as exc:
             log.warning("Could not pin intro for %s: %s", uid, exc)
         if welcome:

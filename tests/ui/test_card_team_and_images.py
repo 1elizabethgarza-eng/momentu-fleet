@@ -83,8 +83,8 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     await tick_at(bot, chi(2027, 1, 4, 12))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0/4 · **Challenge fleet**" in lines
-    assert lines[-1] == "🤝 Crew is set Monday at 1 PM" and msg.embed.title.startswith("⚓ goals-41 · Week 1")
+    assert "⬛⬛⬛⬛⬛  0/4 · **Whole Crew**" in lines
+    assert lines[-1] == "🤝 Buddies are set Monday at 1 PM" and msg.embed.title.startswith("⚓ goals-41 · Week 1")
     await tick_at(bot, chi(2027, 1, 4, 13))               # Monday 1 PM pairing
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
     edits = len(msg.edits)
@@ -93,7 +93,7 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     await tick_at(bot, chi(2027, 1, 4, 14, 1))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0/2 · **Your crew**" in lines                           # me + buddy
+    assert "⬛⬛⬛⬛⬛  0/2 · **Your Buddies**" in lines                           # me + buddy
     assert lines[-1] == " · ".join(f"👀 <#{500 + u}>" for u in sorted([A, buddy]))   # 👀 not yet (⛵ once in)
     edits = len(msg.edits)
     await tick_at(bot, chi(2027, 1, 4, 15, 2))            # nothing changed: no edit
@@ -129,7 +129,7 @@ async def test_weekly_post_has_mindset_text_and_two_images(bot):
     assert text.splitlines()[1:] == ["📰 **MOMENTUM WEEKLY · Week 1**",                  # 2 lines (2026-12-08)
                                      "🧠 🟪 **Consistency** · *Small steps repeated become lasting change.*"]
     assert "PREVIEW" in text
-    assert [n for n, _ in files] == ["fleet-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
+    assert [n for n, _ in files] == ["crew-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
     assert all(b.startswith(PNG) for _, b in files)
     assert h == (await bot.worker.weekly_post(W1, preview=True))[2]
     assert await bot.accountability.finish_streaks(W1, [A]) == {A: 1}

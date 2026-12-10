@@ -5,7 +5,7 @@
 PROMPTS = (
     "What's one win from this week, big or small?",
     "What was hard this week, and how did you handle it?",
-    "Who in the fleet do you want to shout out this week, and why? 🙌",
+    "Who in the crew do you want to shout out this week, and why? 🙌",
     "How did you manage this week? What kept you going?",
     "What challenge did you push through this week?",
     "What tip helped you stay on track this week?",
@@ -29,7 +29,7 @@ TOPIC_PLACEHOLDER = "e.g. my comeback, a morning routine tip"
 
 CONSENT = (
     "🎧 Got it! **{filename}** is saved for the **{week}** episode, but it isn't shared yet.\n"
-    "If you agree, your voice note may be played in the Momentum Fleet podcast, posted in this server, and your "
+    "If you agree, your voice note may be played in the Momentum Crew podcast, posted in this server, and your "
     "name may be said before it. You can remove it until the episode is published."
 )
 AGREE = "✅ I agree, share it"
@@ -80,8 +80,8 @@ THREAD_FAILED_ADMIN = ("⚠️ I couldn't open the podcast thread ({error}). Giv
 SHOWS = (
     ("🎙️ **Welcome back to the Podcast Lounge!** Grab your coffee, it's mic time. ☕",
      "💡 A tip or app that's helping you?", "🎧 A song that gets you moving?",
-     "🙌 A shout-out for someone in the fleet?"),
-    ("🎙️ **Podcast Lounge is LIVE!** Mics on, fleet! 🎧",
+     "🙌 A shout-out for someone in the crew?"),
+    ("🎙️ **Podcast Lounge is LIVE!** Mics on, crew! 🎧",
      "⏰ Your best morning routine trick?", "📚 A book, video or podcast worth sharing?",
      "😂 Something funny that happened lately?"),
     ("🎙️ **Welcome to the show!** Pull up a chair, crew! 🪑",
@@ -89,7 +89,7 @@ SHOWS = (
      "💬 Advice you'd give someone just starting?"),
     ("🎙️ **It's Podcast Lounge time!** Glad you're here! 👋",
      "🌱 A habit you want to build next?", "🍎 Your go-to healthy snack or meal?", "🎯 A dream goal for this year?"),
-    ("🎙️ **Back on air!** Fleet, the mic is yours! 🎤",
+    ("🎙️ **Back on air!** Crew, the mic is yours! 🎤",
      "🧠 A mindset that changed how you work?", "📱 Your favorite app right now?",
      "✨ Something small that makes your day better?"),
     ("🎙️ **Welcome to the Lounge!** New episode, new stories! 📖",
@@ -97,7 +97,7 @@ SHOWS = (
     ("🎙️ **Podcast Lounge, here we go!** Hey hey, crew! 🚀",
      "🌙 Your best night routine tip?", "🏃 Favorite way to move your body?",
      "💡 One thing you wish you'd learned sooner?"),
-    ("🎙️ **Welcome back, fleet!** Let's hear it! 🔊",
+    ("🎙️ **Welcome back, crew!** Let's hear it! 🔊",
      "🧭 What's your \"why\"?", "🧰 Your #1 productivity hack?", "🎉 How do you celebrate your wins?"),
 )
 SHOW_CLOSE = ("🎤 Drop a voice note or ✍️ a text anytime before next Thursday's episode. "

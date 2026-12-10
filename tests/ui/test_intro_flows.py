@@ -119,7 +119,7 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
     (copy,) = msgs(bot, INTROS)
     assert copy.embed.description == card.embed.description and not copy.pinned
     (welcome,) = msgs(bot, BOARD)
-    assert f"Welcome to Momentum Fleet, <@{NEW}>" in welcome.content and copy.jump_url in welcome.content
+    assert f"Welcome to Momentum Crew, <@{NEW}>" in welcome.content and copy.jump_url in welcome.content
     assert [u.id for u in welcome.allowed_mentions.users] == [NEW]
     assert any("New member" in m.content and f"<#{ch.id}>" in m.content for m in msgs(bot, ALERT))
 

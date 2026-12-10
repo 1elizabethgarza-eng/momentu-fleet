@@ -18,7 +18,8 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-SPEC_NORM = _norm(SPEC)
+# Owner 2026-12-09: the server was renamed Momentum Crew; the approved copy keeps its words with the new name.
+SPEC_NORM = _norm(SPEC).replace("Momentum Fleet Challenge", "Momentum Crew Challenge")
 
 
 def _paragraphs(text: str) -> list[str]:

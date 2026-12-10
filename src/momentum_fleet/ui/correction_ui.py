@@ -38,7 +38,7 @@ def preview_view(p: CorrectionPlan) -> discord.ui.View:
 async def _admin(bot: MomentumBot, interaction: discord.Interaction) -> None:
     from .admin_cmds import is_admin_interaction
     if not await is_admin_interaction(bot, interaction):
-        raise UserFacingError("Only Momentum Fleet admins can correct reports.")
+        raise UserFacingError("Only Momentum Crew admins can correct reports.")
 
 
 @route("cr", "ok")

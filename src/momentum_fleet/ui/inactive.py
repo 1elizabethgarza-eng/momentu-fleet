@@ -70,7 +70,7 @@ async def _categories(bot: MomentumBot, key: str = "inactive_category"):
 async def _move(bot: MomentumBot, channel, category, user_id: int, action: str, position: int | None = None) -> bool:
     kw = {"category": category} if position is None else {"category": category, "position": position}
     try:
-        await channel.edit(**kw, reason=f"Momentum Fleet: {action}")
+        await channel.edit(**kw, reason=f"Momentum Crew: {action}")
     except discord.HTTPException as exc:
         log.warning("Could not move #%s (%s): %s", getattr(channel, "name", channel.id), action, exc)
         return False

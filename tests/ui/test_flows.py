@@ -245,7 +245,7 @@ async def test_full_week_flow(bot):
     personal = bot.channels[PERSONAL]
     tracker = next(iter(personal.messages.values()))  # posted right away, on Sunday, so others see the goals
     assert tracker.embed.title == "⚓ ana-goals · Week 1 📷" and tracker.pinned   # name; Sunday: no day; 📷 Proof
-    assert tracker.embed.footer.text == "⚓ Momentum Fleet"
+    assert tracker.embed.footer.text == "⚓ Momentum Crew"
     assert f"mf:trk:upd:{eid}" in ids(tracker.view)
     i = await press(bot, f"mf:trk:upd:{eid}", ephemeral=False)
     assert "hasn't started" in i.last()                # check-ins still open Monday
@@ -312,7 +312,7 @@ async def test_scheduled_announcement_posts_once(bot):
     await bot.worker.tick()
     await bot.worker.tick()
     posts = list(bot.channels[SETUP_CH].messages.values())
-    assert len(posts) == 1 and posts[0].embed.title == "⚓ MOMENTUM FLEET · W01"
+    assert len(posts) == 1 and posts[0].embed.title == "⚓ MOMENTUM CREW · W01"
     assert ids(posts[0].view) == ["mf:su:open"]
 
 

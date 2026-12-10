@@ -409,8 +409,8 @@ class Sim:
                     prob.append(f"non-joiner {p.uid} got no registration reminder")
         # public channels
         status_ch, board_ch = self.chans[CHANNELS["daily_status"]], self.chans[CHANNELS["weekly_leaderboard"]]
-        boards = [m for m in status_ch.messages.values() if m.content and m.content.startswith("📋 **Fleet status ·")]
-        warnings = [m for m in status_ch.messages.values() if m.content and not m.content.startswith("📋 **Fleet status ·")]
+        boards = [m for m in status_ch.messages.values() if m.content and m.content.startswith("📋 **Crew status ·")]
+        warnings = [m for m in status_ch.messages.values() if m.content and not m.content.startswith("📋 **Crew status ·")]
         leaderboards = [m for m in board_ch.messages.values() if m.content and "MOMENTUM WEEKLY ·" in m.content]
         res.facts.update(boards=len(boards), public_warnings=len(warnings), leaderboards=len(leaderboards),
                          board_edits=sum(m.edits for m in boards), leaderboard_edits=sum(m.edits for m in leaderboards))

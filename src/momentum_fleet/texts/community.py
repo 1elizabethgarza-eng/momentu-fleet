@@ -9,7 +9,7 @@ from .approved import PRINCIPLE
 # ------------------------------------------------------------------ read-rules
 
 RULES = (
-    "📜 **MOMENTUM FLEET — HOW IT WORKS**\n\n"
+    "📜 **MOMENTUM CREW — HOW IT WORKS**\n\n"
     f"*{PRINCIPLE}*\n\n"
     "**1. Join each week (your choice).** Registration is open from **Sunday 12:00 AM to Monday 11:59 AM**, "
     "your local time. Set your goals in **new-week-goals**. Sunday is sign-up day; your week starts Monday "
@@ -22,11 +22,11 @@ RULES = (
     "showing up. Rest days never count against you. **⚔️ Strict mode** (optional, chosen each week in your "
     "setup): one missed check-in ends that week's challenge.\n"
     "**5. Be a teammate.** Cheer people on with reactions and replies. Encouragement, never ridicule.\n"
-    "**6. Your accountability buddy 🤝** Every Monday around 1 PM you're put in a crew of three (sometimes two) "
+    "**6. Your accountability buddy 🤝** Every Monday around 1 PM you're put in a buddy group of three (sometimes two) "
     "from this week's members. Once, at the start of the week, your buddy's goals and big why "
     "show up in your channel (or your DMs, if you choose in **/buddy**). Cheer each other on with one tap, "
-    "any day. ⚔️ Strict members are paired together. Crews stay the same all week: if you drop out, your "
-    "crew sees 💀 next to your name.\n"
+    "any day. ⚔️ Strict members are paired together. Buddy groups stay the same all week: if you drop out, your "
+    "buddies see 💀 next to your name.\n"
     "**7. Need a break?** Use **pause-vacation-button**. Feeling stuck? Try **mindset-reset**.\n\n"
     "Tap **Get Started** to introduce yourself, get your own goals channel, and set your time zone and mode."
 )
@@ -168,7 +168,7 @@ SMALL_ACTION_LATER = "That's okay. The step will still be there when you're read
 # ------------------------------------------------------------------ /mydata
 
 MYDATA_INTRO = (
-    "🔒 **Your Momentum Fleet data**\n"
+    "🔒 **Your Momentum Crew data**\n"
     "• **Export** sends you a private file with your settings, weekly goals, check-ins, scores and pause "
     "history. Photos stay in Discord; only links to your proof posts are included.\n"
     "• **Request deletion** asks an admin to remove your data. The admin chooses between *anonymizing* "
@@ -177,14 +177,14 @@ MYDATA_INTRO = (
     "Your messages and photos in Discord are never deleted by the bot."
 )
 DELETION_CONFIRM = (
-    "Are you sure you want to ask for your Momentum Fleet data to be removed? You'll stop receiving "
+    "Are you sure you want to ask for your Momentum Crew data to be removed? You'll stop receiving "
     "reminders once an admin completes it. You can join again later as a new member."
 )
 DELETION_REQUESTED = "Your request was sent to the admins. You'll get a private message when it's handled."
 DELETION_ALREADY = "You already have a deletion request waiting for an admin."
 DELETION_DONE = {
-    "anonymize": "Your Momentum Fleet data was anonymized. Your past results remain in group history without "
+    "anonymize": "Your Momentum Crew data was anonymized. Your past results remain in group history without "
                  "your name. Thank you for sailing with us. ⚓",
-    "delete": "Your Momentum Fleet data was deleted. Thank you for sailing with us. ⚓",
+    "delete": "Your Momentum Crew data was deleted. Thank you for sailing with us. ⚓",
     "deny": "An admin reviewed your data request and did not complete it. Please contact an admin for details.",
 }

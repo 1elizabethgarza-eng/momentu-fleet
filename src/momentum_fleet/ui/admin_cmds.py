@@ -41,13 +41,13 @@ def register(bot: MomentumBot) -> None:
         return await is_admin_interaction(bot, interaction)
 
     group = app_commands.Group(
-        name="admin", description="Momentum Fleet administration", guild_only=True,
+        name="admin", description="Momentum Crew administration", guild_only=True,
         default_permissions=discord.Permissions(manage_guild=True),
     )
 
     @group.error
     async def on_error(interaction: discord.Interaction, error: app_commands.AppCommandError) -> None:
-        msg = "Only Momentum Fleet admins can use this." if isinstance(error, app_commands.CheckFailure) else (
+        msg = "Only Momentum Crew admins can use this." if isinstance(error, app_commands.CheckFailure) else (
             "Something went wrong; the details were logged for the admin.")
         if not isinstance(error, app_commands.CheckFailure):
             log.error("Admin command failed", exc_info=error)
@@ -56,7 +56,7 @@ def register(bot: MomentumBot) -> None:
         else:
             await interaction.response.send_message(msg, ephemeral=True)
 
-    @group.command(name="configure", description="Map a Momentum Fleet channel role to a Discord channel")
+    @group.command(name="configure", description="Map a Momentum Crew channel role to a Discord channel")
     @app_commands.describe(role="Which bot channel this is", channel="The channel (or category for My Goals)")
     @app_commands.choices(role=[app_commands.Choice(name=k, value=k) for k in ALL_CHANNEL_KEYS])
     @app_commands.check(admin_check)

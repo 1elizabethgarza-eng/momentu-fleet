@@ -195,7 +195,7 @@ def standings_png(week: WeekId, people: Sequence[PersonRow], not_completed: int,
 
     img = _background(h)
     d = ImageDraw.Draw(img)
-    y = _header(d, "FLEET", "STANDINGS", f"Week {week.iso_week} · {week.iso_year}", "Everyone who finished the week",
+    y = _header(d, "CREW", "STANDINGS", f"Week {week.iso_week} · {week.iso_year}", "Everyone who finished the week",
                 preview)
     d.text((PAD, y), "Progress", font=font(21, True), fill=WHITE)
     y += 40
@@ -254,7 +254,7 @@ def crews_png(week: WeekId, theme_name: str, finished: int, average: Fraction | 
     h = 120 + (28 if preview else 0) + 110 + 50 + body + 80
     img = _background(h)
     d = ImageDraw.Draw(img)
-    y = _header(d, "MOMENTUM", "WEEKLY", f"Week {week.iso_week} · {theme_name} week", "How the fleet did last week",
+    y = _header(d, "MOMENTUM", "WEEKLY", f"Week {week.iso_week} · {theme_name} week", "How the crew did last week",
                 preview)
     stats = [(str(finished), "finished the challenge"), (format_percent(average, 0) if average is not None else "—",
              "group average"), (str(checkins), "check-ins")]
@@ -265,11 +265,11 @@ def crews_png(week: WeekId, theme_name: str, finished: int, average: Fraction | 
         d.text((x + sw / 2, y + 36), big, font=font(32, True), fill=ORANGE, anchor="mm")
         d.text((x + sw / 2, y + 70), small, font=font(16), fill=SOFT, anchor="mm")
     y += 92 + 26
-    d.text((PAD, y), "Buddy crews", font=font(22, True), fill=WHITE)
+    d.text((PAD, y), "Buddy groups", font=font(22, True), fill=WHITE)
     y += 44
     names_x, bar_x0, bar_x1, pct_r = PAD + 50, PAD + 330, W - PAD - 84, W - PAD
     if not shown:
-        d.text((PAD, y + 6), "No buddy crews this week.", font=font(18), fill=SOFT)
+        d.text((PAD, y + 6), "No buddy groups this week.", font=font(18), fill=SOFT)
         y += 50
     for c in shown:
         cy = y + row_h // 2
@@ -279,6 +279,6 @@ def crews_png(week: WeekId, theme_name: str, finished: int, average: Fraction | 
         _bar(img, bar_x0, cy - 12, bar_x1, 24, float(c.progress))
         d.text((pct_r, cy), format_percent(c.progress, 0), font=font(21, True), fill=WHITE, anchor="rm")
         y += row_h
-    d.text((W // 2, y + 36), "Every crew that showed up moved the fleet forward. Small steps count.", font=font(17),
+    d.text((W // 2, y + 36), "Every buddy group that showed up moved the crew forward. Small steps count.", font=font(17),
            fill=MUTED, anchor="mm")
     return _png(img)

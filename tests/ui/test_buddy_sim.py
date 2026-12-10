@@ -45,7 +45,7 @@ MISSES = {(41, date(2027, 1, 5)),                 # Strict member misses Tuesday
 
 
 def kind_of(text: str) -> str:
-    for key, marker in [("paired", "Your accountability buddy this week"), ("paired", "Your accountability crew"),
+    for key, marker in [("paired", "Your accountability buddy this week"), ("paired", "Your accountability buddies"),
                         ("halfway", "Halfway check"), ("nudge", "could use a cheer"),
                         ("thanks prompt", "The week is wrapping up"), ("thanks received", "says thanks for this"),
                         ("changed", "Your buddy for this week has changed"),

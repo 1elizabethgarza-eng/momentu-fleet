@@ -11,8 +11,8 @@ CHEERS = {  # key -> (button label, emoji, line the buddy receives)
 }
 
 PAIRED_ONE = "🤝 **Your accountability buddy this week: {buddies}**"
-PAIRED_CREW = "🤝 **Your accountability crew this week: {buddies}**"
-PAIRED_STRICT = "⚔️ You're a Strict crew: everyone here chose Strict mode this week."
+PAIRED_CREW = "🤝 **Your accountability buddies this week: {buddies}**"
+PAIRED_STRICT = "⚔️ You're a Strict buddy group: everyone here chose Strict mode this week."
 GOALS_HEADER = "**{name}'s goals**"
 GOALS_MORE = "…and {n} more in their channel."
 NO_GOALS = "_(goals not available)_"

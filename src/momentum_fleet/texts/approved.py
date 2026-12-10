@@ -27,7 +27,7 @@ CLOCK_IS_TICKING = (
 CHALLENGE_LOST = (
     "🚩 **CHALLENGE LOST**\n\n"
     "Sorry, {member}. You have missed three consecutive required check-ins and have lost this week's "
-    "Momentum Fleet Challenge.\n\n"
+    "Momentum Crew Challenge.\n\n"
     "However, you can still keep updating your goals and finish what you committed to this week.\n\n"
     "**You may have lost the challenge, but you can still finish what you started. Don't give up on yourself.**"
 )
@@ -50,7 +50,7 @@ STRIKE_1_PRIVATE = (
     "Your check-in is late, but you can still report it."
 )
 STRIKE_2_PUBLIC = (
-    "⚠️ {member}, your spot in the Momentum Fleet Challenge is at risk. Check in today or you'll be "
+    "⚠️ {member}, your spot in the Momentum Crew Challenge is at risk. Check in today or you'll be "
     "removed from this week's challenge when your next required check-in deadline passes. "
     "Even on hard days, showing up is a victory."
 )

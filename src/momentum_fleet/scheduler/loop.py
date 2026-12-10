@@ -222,7 +222,7 @@ class Worker:
         lines += [messages.RECAP_TITLE.format(week=week, week_no=week.iso_week),
                   messages.RECAP_MINDSET.format(square=nxt.square, name=nxt.name, quote=nxt.quote)]
         text = "\n".join(lines)
-        files = [(f"fleet-standings-{week}.png", wi.standings_png(week, people, not_completed, preview=preview)),
+        files = [(f"crew-standings-{week}.png", wi.standings_png(week, people, not_completed, preview=preview)),
                  (f"momentum-weekly-{week}.png", wi.crews_png(week, theme.name, len(eligible), avg, checkins,
                                                               crew_rows, preview=preview))]
         h = notify.content_hash([text, repr(people), repr(crew_rows), str(not_completed), str(checkins)])

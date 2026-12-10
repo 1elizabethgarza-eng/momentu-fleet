@@ -27,7 +27,7 @@ def setup_panel_embed(week: WeekId, theme, joined: list[tuple[int, int | None]] 
         "",
         *whos_in(week, joined or []),
     ])
-    return discord.Embed(title=f"⚓ MOMENTUM FLEET · {week.short}", description=text, color=theme.accent_int)
+    return discord.Embed(title=f"⚓ MOMENTUM CREW · {week.short}", description=text, color=theme.accent_int)
 
 
 def setup_panel_view() -> discord.ui.View:

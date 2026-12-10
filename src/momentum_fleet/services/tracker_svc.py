@@ -116,11 +116,11 @@ class TrackerService:
             pct = 100 * done / len(counted)
             return f"{progress_bar(pct, theme)}  {done}/{len(counted)} · **{label}**"
 
-        lines = [x for x in [line("Challenge fleet", list(status))] if x]
+        lines = [x for x in [line("Whole Crew", list(status))] if x]
         crew = await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)
         in_crew = [u for u in [e.user_id, *crew] if u in status]
         if crew and in_crew:
-            crew_line = line("Your crew", in_crew)
+            crew_line = line("Your Buddies", in_crew)
             if crew_line:
                 lines.append(crew_line)
             icons = {"done": "⛵", "due": "👀", "rest": "➖", "out": "💀", "back": "🌟"}  # owner 2026-12-09

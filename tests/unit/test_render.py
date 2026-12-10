@@ -56,7 +56,7 @@ def test_mockup_tracker_rows_and_totals():
     assert "🟧⏩🟧⬛⬛⬛⬛  200/300 · 📖 Book pages" in lines
     assert "**Morning Routine**" in lines and "**Night Routine**" in lines
     # (2/4 + 2/5 + 3/5 + 3/5 + 200/300) / 5 = 55.33% -> 55% (not the mockup's illustrative 56%)
-    assert "🟧🟧🟧⬛⬛  55% · **Progress**" in lines and r.footer == "⚓ Momentum Fleet"
+    assert "🟧🟧🟧⬛⬛  55% · **Progress**" in lines and r.footer == "⚓ Momentum Crew"
     assert r.description.endswith("**Progress**") and "Share how today went" not in r.description
     after = tracker.render(ctx(goals, entries, now=datetime(2026, 12, 15, 3, 0, tzinfo=UTC)))
     assert after.title == "⚓ Week 50"                                            # week over: no day
@@ -185,7 +185,7 @@ def test_board_lists_late_joiners_with_everyone():
     rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.PENDING),
             BoardRow(7, BoardStatus.CHECKED_IN, personal=True), BoardRow(9, BoardStatus.REST, personal=True)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
-    assert lines == ["📋 **Fleet status · Tue, Jan 5** · 2/3", "✅ <@1>", "✅ <@7>", "👀 <@2>", "➖ <@9>"]
+    assert lines == ["📋 **Crew status · Tue, Jan 5** · 2/3", "✅ <@1>", "✅ <@7>", "👀 <@2>", "➖ <@9>"]
 
 
 def test_board_star_for_a_comeback():
@@ -195,7 +195,7 @@ def test_board_star_for_a_comeback():
     from momentum_fleet.render.status_board import BoardRow, BoardStatus, render_board
     rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.COMEBACK), BoardRow(3, BoardStatus.LOST)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
-    assert lines == ["📋 **Fleet status · Tue, Jan 5** · 1/1", "✅ <@1>", "🌟 <@2>", "💀 <@3>"]
+    assert lines == ["📋 **Crew status · Tue, Jan 5** · 1/1", "✅ <@1>", "🌟 <@2>", "💀 <@3>"]
 
 
 def test_known_names_show_as_plain_text():

@@ -24,7 +24,7 @@ CARD_FOOTER = "Tap Edit intro any time to update it."
 EDIT_BUTTON = "Edit intro"
 GOALS_BUTTON = "Set My Goals"   # owner 2026-12-08
 
-WELCOME = ("🎉 **Welcome to Momentum Fleet, {member}!** They just finished their intro: {link}\n"
+WELCOME = ("🎉 **Welcome to Momentum Crew, {member}!** They just finished their intro: {link}\n"
            "Say hi in {channel} 👋")
 
 CREATED = ("✅ **Your channel {channel} is ready**, and your intro is pinned there and posted in introductions.\n"

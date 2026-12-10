@@ -117,7 +117,7 @@ class Publisher:
         msg = await channel.send(embeds=embeds, view=v, allowed_mentions=NO_MENTIONS)
         await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now)
         try:
-            await msg.pin(reason=f"Momentum Fleet tracker {e.week}")
+            await msg.pin(reason=f"Momentum Crew tracker {e.week}")
             await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now, pinned=True)
         except discord.HTTPException as exc:
             log.warning("Could not pin tracker %s: %s", e.id, exc)
@@ -156,7 +156,7 @@ class Publisher:
         msg = await channel.send(embeds=embeds, view=v, allowed_mentions=NO_MENTIONS, silent=True)
         await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now)
         try:
-            await msg.pin(reason=f"Momentum Fleet tracker {e.week}")
+            await msg.pin(reason=f"Momentum Crew tracker {e.week}")
             await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now, pinned=True)
         except discord.HTTPException as exc:
             log.warning("Could not pin tracker %s: %s", e.id, exc)

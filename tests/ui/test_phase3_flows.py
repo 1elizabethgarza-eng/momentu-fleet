@@ -165,7 +165,7 @@ async def test_dry_run_posts_nothing_public_and_sends_no_strike_dms(dry):
 async def test_board_posted_then_debounced_edit(live):
     eid = await enroll_via_ui(live)
     await tick_at(live, chi(2027, 1, 4, 0, 5))
-    boards = [m for m in posts(live, STATUS_CH) if m.content and "Fleet status ·" in m.content]
+    boards = [m for m in posts(live, STATUS_CH) if m.content and "Crew status ·" in m.content]
     assert len(boards) == 1 and "Mon, Jan 4" in boards[0].content and "👀 <#500>" in boards[0].content
     assert boards[0].silent                              # posted at midnight: no sound for anyone
     await report(live, eid, W1.monday, chi(2027, 1, 4, 0, 5, 10))
@@ -175,7 +175,7 @@ async def test_board_posted_then_debounced_edit(live):
     assert len(boards[0].edits) == 1 and "✅ <#500>" in boards[0].content and "· 1/1" in boards[0].content
     await tick_at(live, chi(2027, 1, 4, 0, 8))
     assert len(boards[0].edits) == 1                     # unchanged: no edit
-    assert len([m for m in posts(live, STATUS_CH) if m.content and "Fleet status ·" in m.content]) == 1
+    assert len([m for m in posts(live, STATUS_CH) if m.content and "Crew status ·" in m.content]) == 1
 
 
 async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(live):
@@ -187,7 +187,7 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
     await tick_at(live, chi(2027, 1, 11, 8, 5))
     lb = leaderboards(live)
     assert len(lb) == 1 and "MOMENTUM WEEKLY · Week 1" in lb[0].content and "🧠" in lb[0].content
-    assert [f.filename for f in lb[0].files] == ["fleet-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
+    assert [f.filename for f in lb[0].files] == ["crew-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
     await tick_at(live, chi(2027, 1, 11, 8, 10))
     assert lb[0].edits == []  # nothing changed: no edit
     goal = (await live.repos.enrollments.goals(eid))[0]
@@ -248,7 +248,7 @@ async def test_admin_review_buttons_are_admin_only(live):
     await press(live, [x for x in ids(i.view()) if x.startswith("mf:pz:ok")][0])
     x = (await live.repos.exceptions.pending(GUILD))[0]
     i = await press(live, f"mf:pr:dec:{x.id}:approve")
-    assert "Only Momentum Fleet admins" in i.last()
+    assert "Only Momentum Crew admins" in i.last()
     i = await press(live, f"mf:pr:dec:{x.id}:approve", user=1)  # guild owner
     assert "Done (approve)" in i.last()
     assert any("won't count against you" in t for t in dms(live))

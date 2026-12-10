@@ -47,7 +47,7 @@ async def _show(interaction: discord.Interaction, embed: discord.Embed, v: disco
 
 
 def _embed(ctx: SetupContext, description: str) -> discord.Embed:
-    return discord.Embed(title=f"⚓ MOMENTUM FLEET · {ctx.week.short}", description=description,
+    return discord.Embed(title=f"⚓ MOMENTUM CREW · {ctx.week.short}", description=description,
                          color=ctx.theme.accent_int)
 
 

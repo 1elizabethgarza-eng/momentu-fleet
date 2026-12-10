@@ -49,7 +49,7 @@ async def _post_panel(bot: MomentumBot, channel_key: str, kind: str, content: st
     previous = await bot.repos.messages.get(s.guild_id, kind, "main")
     msg = await channel.send(content, view=view, allowed_mentions=NO_MENTIONS)
     if pin:
-        await msg.pin(reason="Momentum Fleet panel")
+        await msg.pin(reason="Momentum Crew panel")
         if previous:
             try:
                 old_ch = bot.get_channel(previous[0]) or await bot.fetch_channel(previous[0])
@@ -213,7 +213,7 @@ async def mindset_later(bot, interaction, args) -> None:
 
 def export_file(data: dict, today: str) -> discord.File:
     raw = json.dumps(data, ensure_ascii=False, indent=2, default=str).encode("utf-8")
-    return discord.File(io.BytesIO(raw), filename=f"momentum-fleet-my-data-{today}.json")
+    return discord.File(io.BytesIO(raw), filename=f"momentum-crew-my-data-{today}.json")
 
 
 async def mydata_screen(bot: MomentumBot, interaction: discord.Interaction) -> None:
@@ -270,7 +270,7 @@ async def data_decide(bot, interaction, args) -> None:
     """First press: show what will happen and ask for explicit confirmation (destructive)."""
     from .admin_cmds import is_admin_interaction
     if not await is_admin_interaction(bot, interaction):
-        raise UserFacingError("Only Momentum Fleet admins can review data requests.")
+        raise UserFacingError("Only Momentum Crew admins can review data requests.")
     rid, action = int(args[0]), args[1]
     effect = {
         "anonymize": "Their scores stay in group history under *former member*; their name, proof links, goal "
@@ -289,7 +289,7 @@ async def data_decide(bot, interaction, args) -> None:
 async def data_confirm(bot, interaction, args) -> None:
     from .admin_cmds import is_admin_interaction
     if not await is_admin_interaction(bot, interaction):
-        raise UserFacingError("Only Momentum Fleet admins can review data requests.")
+        raise UserFacingError("Only Momentum Crew admins can review data requests.")
     rid, action = int(args[0]), args[1]
     now = bot.clock.now()
     req = await bot.privacy_svc.get(rid)

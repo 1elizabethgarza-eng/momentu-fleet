@@ -128,7 +128,7 @@ async def back_route(bot, interaction, args) -> None:
 async def decide_route(bot, interaction, args) -> None:
     from .admin_cmds import is_admin_interaction
     if not await is_admin_interaction(bot, interaction):
-        raise UserFacingError("Only Momentum Fleet admins can review pause requests.")
+        raise UserFacingError("Only Momentum Crew admins can review pause requests.")
     try:
         summary = await bot.pause_svc.decide(int(args[0]), interaction.user.id, args[1], bot.clock.now())
     except PauseError as exc:

@@ -51,7 +51,7 @@ async def test_set_result_creates_late_report_audits_and_tells_member(bot):
     text = i.last()
     assert "Before: Book pages: not reported" in text and "After: **Book pages: Done +50 pages**" in text
     assert "counted as **late**" in text
-    assert "Only Momentum Fleet admins" in (await press(bot, f"mf:cr:ok:{token(i)}")).last()
+    assert "Only Momentum Crew admins" in (await press(bot, f"mf:cr:ok:{token(i)}")).last()
     c = await press(bot, f"mf:cr:ok:{token(i)}", user=ADMIN)
     assert "Correction saved and audited" in c.last()
     entries = await bot.repos.checkins.entries(eid)

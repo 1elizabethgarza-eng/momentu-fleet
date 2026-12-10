@@ -175,7 +175,7 @@ async def test_anonymize_keeps_scores_without_identity(bot):
     await report(bot, eid, W1.monday, chi(2027, 1, 4, 20))
     await bot.repos.drafts.save(GUILD, USER, "checkin", "x", {"a": 1}, bot.clock.now())
     rid = await request_deletion(bot)
-    assert "Only Momentum Fleet admins" in (await press(bot, f"mf:dr:dec:{rid}:anonymize")).last()
+    assert "Only Momentum Crew admins" in (await press(bot, f"mf:dr:dec:{rid}:anonymize")).last()
     i = await press(bot, f"mf:dr:dec:{rid}:anonymize", user=ADMIN_OWNER)
     assert "cannot be undone" in i.last() and ids(i.view())[0] == f"mf:dr:ok:{rid}:anonymize"
     i = await press(bot, f"mf:dr:ok:{rid}:anonymize", user=ADMIN_OWNER)

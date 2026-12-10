@@ -114,14 +114,14 @@ def register(bot: MomentumBot) -> None:
         saved = time is not None or where is not None or final_warning is not None
         await interaction.response.send_message(("✅ Saved. " if saved else "") + text, ephemeral=True)
 
-    @app_commands.command(name="help", description="How Momentum Fleet works")
+    @app_commands.command(name="help", description="How Momentum Crew works")
     @app_commands.guild_only()
     async def help_cmd(interaction: discord.Interaction) -> None:
         s = await bot.repos.guilds.get(interaction.guild_id or bot.cfg.guild.guild_id)
         rules_id = s.channel("read_rules") if s else 0
         where = f"<#{rules_id}>" if rules_id else "the rules channel"   # a link: always the current name
         await interaction.response.send_message(
-            "**Momentum Fleet**\n"
+            "**Momentum Crew**\n"
             "• `/setup`: set your time zone and Proof/Honor mode.\n"
             "• `/timezone`: change your time zone for future weeks. `/reminders`: move, turn off or redirect your "
             "daily reminder (DM or your goals channel), and pick your final-warning time.\n"

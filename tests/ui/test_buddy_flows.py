@@ -160,7 +160,7 @@ async def test_odd_count_makes_a_trio_and_late_zone_delays_pairing(tmp_path):
         sizes = sorted(len(g.members) for g in await b.repos.buddies.groups(GUILD, W1))
         assert sizes == [2, 3]
         trio = next(g for g in await b.repos.buddies.groups(GUILD, W1) if len(g.members) == 3)
-        assert "accountability crew" in last_msg(b, trio.members[0]).content
+        assert "accountability buddies" in last_msg(b, trio.members[0]).content
     finally:
         await b.db.close()
 
@@ -238,7 +238,7 @@ async def test_report_is_private_and_reaches_admins_only(bot):
     assert "won't be paired again" in i.last()
     assert frozenset((A, buddy)) in await bot.repos.buddies.blocks(GUILD)
     i = await press(bot, f"mf:bd:ablk:{rid}", B)
-    assert "Only Momentum Fleet admins" in i.last()
+    assert "Only Momentum Crew admins" in i.last()
 
 
 # ------------------------------------------------------------------ misses, strict, halfway check

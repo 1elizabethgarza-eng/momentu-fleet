@@ -14,7 +14,7 @@ STRIKE_2_WEEK_ENDING = (
 STRICT_CHALLENGE_LOST = (
     "🚩 **CHALLENGE LOST** ⚔️ Strict mode\n\n"
     "Sorry, {member}. You chose Strict mode this week and missed a required check-in, so you have lost this "
-    "week's Momentum Fleet Challenge.\n\n"
+    "week's Momentum Crew Challenge.\n\n"
     "However, you can still keep updating your goals and finish what you committed to this week.\n\n"
     "**You may have lost the challenge, but you can still finish what you started. Don't give up on yourself.**"
 )
@@ -46,7 +46,7 @@ PAUSE_WINDOW_CLOSED = (
 )
 
 NOT_YOUR_TRACKER = "This tracker belongs to another member — only they can update it. Cheer them on in the chat! 💬"
-NOT_ADMIN = "This command is for Momentum Fleet admins."
+NOT_ADMIN = "This command is for Momentum Crew admins."
 
 REGISTRATION_REMINDER = (
     "⚓ **A new challenge week is starting, {member}!**\n"
@@ -99,8 +99,8 @@ PERSONAL_TRACKER_TAG = "🌱 Just for me"
 # One line under the goals card and the daily check-in summary (owner 2026-12-07; replaces the spec's
 # "Daily Reflection (Optional)" block, which took too much room).
 REFLECTION_LINE = "👇 Share how today went in the chat"
-CARD_FOOTER = "⚓ Momentum Fleet"
-CREW_COMING = "🤝 Crew is set Monday at 1 PM"
+CARD_FOOTER = "⚓ Momentum Crew"
+CREW_COMING = "🤝 Buddies are set Monday at 1 PM"
 
 # ------------------------------------------------------------------ catching up on missed days (owner request 2026-12-06)
 CATCH_UP_HINT = "📅 Still open to catch up: **{days}**. Late check-ins count toward your goals; tap **Change date**."
@@ -146,5 +146,5 @@ RECAP_STRICT = "⚔️ **{n}** member(s) completed Strict mode"
 RECAP_COMEBACKS = "🔥 Strong Comebacks: {members}"
 RECAP_LOST = "_{n} member(s) didn't complete the challenge. Every week is a new start._"
 RECAP_MINDSET = "🧠 {square} **{name}** · *{quote}*"   # owner 2026-12-08: as short as possible
-WEEKLY_IMAGES_INTRO = "_Last week's results, straight from the bot's records: standings first, then the buddy crews._"
+WEEKLY_IMAGES_INTRO = "_Last week's results, straight from the bot's records: standings first, then the buddy groups._"
 RECAP_FOOTER = "_Full results are in the weekly leaderboard. Keep going: small steps count._"
