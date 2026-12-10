@@ -93,7 +93,7 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     await tick_at(bot, chi(2027, 1, 4, 14, 1))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0/2 · **Your Buddies**" in lines                           # me + buddy
+    assert "⬛⬛⬛⬛⬛  0/2 · **Your Buddy**" in lines                             # me + buddy: singular
     assert lines[-1] == " · ".join(f"👀 <#{500 + u}>" for u in sorted([A, buddy]))   # 👀 not yet (⛵ once in)
     edits = len(msg.edits)
     await tick_at(bot, chi(2027, 1, 4, 15, 2))            # nothing changed: no edit

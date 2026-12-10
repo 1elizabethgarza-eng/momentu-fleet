@@ -120,7 +120,7 @@ class TrackerService:
         crew = await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)
         in_crew = [u for u in [e.user_id, *crew] if u in status]
         if crew and in_crew:
-            crew_line = line("Your Buddies", in_crew)
+            crew_line = line("Your Buddy" if len(crew) == 1 else "Your Buddies", in_crew)   # 2-person group: singular
             if crew_line:
                 lines.append(crew_line)
             icons = {"done": "⛵", "due": "👀", "rest": "➖", "out": "💀", "back": "🌟"}  # owner 2026-12-09
