@@ -56,8 +56,8 @@ def test_mockup_tracker_rows_and_totals():
     assert "🟧⏩🟧⬛⬛⬛⬛  200/300 · 📖 Book pages" in lines
     assert "**Morning Routine**" in lines and "**Night Routine**" in lines
     # (2/4 + 2/5 + 3/5 + 3/5 + 200/300) / 5 = 55.33% -> 55% (not the mockup's illustrative 56%)
-    assert "🟧🟧🟧⬛⬛  55% · **Progress**" in lines and r.footer == "⚓ Momentum Crew"
-    assert r.description.endswith("**Progress**") and "Share how today went" not in r.description
+    assert "🟧🟧🟧⬛⬛  55% · **My Progress**" in lines and r.footer == "⚓ Momentum Crew"
+    assert r.description.endswith("**My Progress**") and "Share how today went" not in r.description
     after = tracker.render(ctx(goals, entries, now=datetime(2026, 12, 15, 3, 0, tzinfo=UTC)))
     assert after.title == "⚓ Week 50"                                            # week over: no day
 
@@ -99,7 +99,7 @@ def test_goal_profiles_fit_discord_limits(n):
         r = tracker.render(c, page=p)
         assert layout.discord_len(r.description) <= layout.EMBED_DESCRIPTION_MAX
         assert layout.discord_len(r.description) + layout.discord_len(r.title) <= layout.EMBED_TOTAL_MAX
-        assert r.description.endswith("**Progress**")
+        assert r.description.endswith("**My Progress**")
     for page in render_details(goals, entries, W):
         assert layout.discord_len(page) <= layout.EMBED_DESCRIPTION_MAX
     text, pages = render_setup(week=W, theme=THEME, tz=CHI, goals=goals, groups=[], active_days=WEEKDAYS)
@@ -173,7 +173,7 @@ def test_tracker_shows_badge_line_before_legend():
     c = dataclasses.replace(ctx(goals, entries), badges="🔥 3-week check-in streak")
     lines = tracker.render(c).description.split("\n")
     i = lines.index("🔥 3-week check-in streak")
-    assert lines[i - 1].endswith("**Progress**") and i == len(lines) - 1
+    assert lines[i - 1].endswith("**My Progress**") and i == len(lines) - 1
     assert "🔥" not in tracker.render(ctx(goals, entries)).description
 
 

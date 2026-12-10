@@ -144,7 +144,7 @@ def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZ
         "",
         # Bars first so the three start in the same place (owner 2026-12-07); Progress is % only (which goals
         # are complete shows on each goal's own line above).
-        f"{progress_bar(progress, ctx.theme)}  {format_percent(score.progress, 0)} · **Progress**",
+        f"{progress_bar(progress, ctx.theme)}  {format_percent(score.progress, 0)} · **My Progress**",
         *ctx.team_lines,
         *([ctx.badges] if ctx.badges else []),
     ]
