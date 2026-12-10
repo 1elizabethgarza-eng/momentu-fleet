@@ -13,9 +13,9 @@ from ..db.repos.evidence import Evidence
 from ..domain import badges
 from ..domain import enrollment as enr
 from ..domain.calendar import WeekId, get_zone, local_date
-from ..domain.checkin import Entry
+from ..domain.checkin import Entry, EntryStatus, goal_actual
 from ..domain.enrollment import EnrollmentStatus
-from ..domain.goals import GoalDef
+from ..domain.goals import GoalDef, GoalType
 from ..domain.scoring import WeeklyScore, score_week
 from ..domain.themes import Theme, progress_bar
 from ..render import tracker as tracker_render
@@ -96,6 +96,28 @@ class TrackerService:
                 out[x.user_id] = "rest"
         return out
 
+    async def crew_goals(self, guild_id: int, week: WeekId, now: datetime,
+                         status: dict[int, str]) -> tuple[int, int]:
+        """Crew Goals (owner 2026-12-10): today's goals done / today's goals, for everyone still in the challenge
+        whose today is a check-in day. Today's goals are the ones a check-in would ask for (on a goal day, one-time
+        goals not done earlier); only published check-ins count."""
+        done = total = 0
+        for x in await self.r.enrollments.for_week(guild_id, week, (EnrollmentStatus.ENROLLED,)):
+            if status.get(x.user_id) not in ("done", "due"):
+                continue
+            today = now.astimezone(get_zone(x.timezone)).date()
+            entries = await self.r.checkins.entries(x.id)
+            earlier = [n for n in entries if n.day != today]
+            on_day = {n.goal_key: n.status for n in entries if n.day == today}
+            for g in await self.r.enrollments.goals(x.id):
+                if not g.eligible_on(today):
+                    continue
+                if g.type == GoalType.ONE_TIME and goal_actual(g, earlier, week) >= g.target:
+                    continue
+                total += 1
+                done += on_day.get(g.lineage_key) == EntryStatus.DONE
+        return done, total
+
     async def team_lines(self, e: Enrollment, theme: Theme, now: datetime) -> tuple[str, ...]:
         """Fleet and Crew on the goals card (owner decisions 2026-12-07): how many checked in today, each person
         counting once, then the crew's goals channels with ⛵ checked in / 👀 not yet / ➖ rest day / 💀 out of the
@@ -116,7 +138,8 @@ class TrackerService:
             pct = 100 * done / len(counted)
             return f"{progress_bar(pct, theme)}  {done}/{len(counted)} · **{label}**"
 
-        lines = [x for x in [line("Whole Crew", list(status))] if x]
+        done, total = await self.crew_goals(e.guild_id, e.week, now, status)
+        lines = [f"{progress_bar(100 * done / total, theme)}  {done}/{total} · **Crew Goals**"] if total else []
         crew = await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)
         in_crew = [u for u in [e.user_id, *crew] if u in status]
         if crew and in_crew:

@@ -83,7 +83,7 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     await tick_at(bot, chi(2027, 1, 4, 12))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0/4 · **Whole Crew**" in lines
+    assert "⬛⬛⬛⬛⬛  0/8 · **Crew Goals**" in lines                      # 4 members x 2 goals today
     assert lines[-1] == "🤝 Buddies are set Monday at 1 PM" and msg.embed.title.startswith("⚓ goals-41 · Week 1")
     await tick_at(bot, chi(2027, 1, 4, 13))               # Monday 1 PM pairing
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
@@ -106,6 +106,8 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
                                      goal_ids={goal.lineage_key: goal.goal_id})
     await tick_at(bot, chi(2027, 1, 4, 16, 3))
     assert len(msg.edits) == edits + 1
+    lines = (await card(bot, A))[1].embed.description.split("\n")
+    assert "🟧⬛⬛⬛⬛  1/8 · **Crew Goals**" in lines                      # D's published goal counts
 
 
 async def test_team_lines_skip_just_for_me_weeks(bot):

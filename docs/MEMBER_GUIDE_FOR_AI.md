@@ -58,7 +58,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - One row of squares per goal (one square per day). Tap **Numbers only** to hide the squares, or **Show squares** to
   bring them back.
 - **Progress**: your % for the week.
-- **Whole Crew**: how many people who joined the challenge on time checked in today (people on a rest day aren't counted).
+- **Crew Goals**: today's goals done by everyone in the challenge whose check-in day is today (people on a rest day
+  aren't counted). It moves each time someone publishes a check-in; marking goals without publishing doesn't count.
 - **Your Buddy / Your Buddies**: how many in your buddy group checked in today, followed by links to their channels
   (⛵ checked in, 👀 not yet, ➖ rest day (same sign as on the card), 💀 out of this week's challenge, 🌟 out but checked in today).
 - Before Monday's pairing the card says "Buddies are set Monday at 1 PM".
