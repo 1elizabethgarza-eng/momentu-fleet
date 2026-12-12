@@ -147,6 +147,28 @@ async def test_repeat_last_week_copies_definitions_not_progress(setup_svc, repos
     assert await repos.enrollments.for_member_week(GUILD, USER, W1.next()) is None  # copying never enrolls
 
 
+async def test_goal_tips_from_last_week_and_use_suggestions(setup_svc, repos):
+    """Owner 2026-12-12: nothing logged last week -> try less; Use Suggestions sets frequency/number goals only."""
+    await join(setup_svc, [habit("", "Gym", WEEKDAYS), flexible("", "Run", 4), numeric("", "Read", 30, "pages")])
+    next_sunday = SUN + timedelta(days=7)
+    ctx = await setup_svc.context(GUILD, USER, next_sunday)
+    d = await setup_svc.repeat_last_week(ctx, next_sunday)
+    tips = await setup_svc.tips(ctx)
+    by_title = {g.title: tips[g.lineage_key] for g in d.goals}
+    assert by_title["Gym"].advice == "try one less day" and by_title["Gym"].target is None
+    assert by_title["Run"].note == "-# last week 0% → try 3x"
+    assert by_title["Read"].advice == "try 15 pages"
+    assert [g.title for g in setup_svc.pending_tips(d, tips)] == ["Run", "Read"]
+    d, changed = await setup_svc.use_tips(ctx, d, next_sunday)
+    assert changed == 2 and [g.target for g in d.goals] == [Decimal(5), Decimal(3), Decimal(15)]
+    assert setup_svc.pending_tips(d, await setup_svc.tips(ctx)) == []     # applying twice changes nothing more
+
+
+async def test_no_tips_without_history(setup_svc):
+    ctx = await setup_svc.context(GUILD, USER, SUN)
+    assert await setup_svc.tips(ctx) == {}
+
+
 async def test_edit_after_confirm_until_logged(setup_svc, repos):
     await join(setup_svc, [habit("", "Gym", WEEKDAYS)])
     ctx = await setup_svc.context(GUILD, USER, SUN)

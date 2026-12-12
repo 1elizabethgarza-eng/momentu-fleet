@@ -121,9 +121,10 @@ async def show_enrolled(bot: MomentumBot, interaction: discord.Interaction, ctx:
 
 async def show_builder(bot: MomentumBot, interaction: discord.Interaction, ctx: SetupContext, draft: SetupDraft,
                        *, page: int = 0, notice: str = "", new: bool = False) -> None:
+    tips = await bot.setup_svc.tips(ctx)
     text, pages = render_setup(week=ctx.week, theme=ctx.theme, tz=get_zone(ctx.timezone), goals=draft.goals,
                                groups=draft.groups, active_days=draft.active_days, page=page,
-                               notice=notice or _window_line(ctx))
+                               notice=notice or _window_line(ctx), tips={k: t.note for k, t in tips.items()})
     page = clamp_page(page, pages)
     v = c.view()
     chunk = draft.goals[page * SETUP_PAGE_SIZE:(page + 1) * SETUP_PAGE_SIZE]
@@ -142,6 +143,8 @@ async def show_builder(bot: MomentumBot, interaction: discord.Interaction, ctx: 
              style=S if draft.active_days == ALL_DAYS else discord.ButtonStyle.secondary)
     c.button(v, "Custom Schedule", c.cid("su", "cdays"), row=2,
              style=S if draft.active_days not in (WEEKDAYS, ALL_DAYS) else discord.ButtonStyle.secondary)
+    if bot.setup_svc.pending_tips(draft, tips):
+        c.button(v, "Use Suggestions", c.cid("su", "tips"), style=P, emoji="💡", row=3)
     c.button(v, "Review & Confirm", c.cid("su", "review"), style=S, emoji="✅", row=3, disabled=not draft.goals)
     c.button(v, "Discard Draft", c.cid("su", "discard"), style=D, row=3)
     await _show(interaction, _embed(ctx, text), v, new)
@@ -247,10 +250,11 @@ def _group_field(current: str, groups: Sequence[str]):
 
 
 def goal_modal(goal_type: GoalType, custom_id: str, form: GoalForm | None = None, title: str = "Add goal",
-               group_hint: str = "", groups: Sequence[str] = ()) -> discord.ui.Modal:
+               group_hint: str = "", groups: Sequence[str] = (), heading: str = "") -> discord.ui.Modal:
+    """``heading`` replaces the title (the goal tip while editing, so it stays visible on a phone)."""
     label, placeholder = SPEC_LABELS[goal_type]
     f = form or GoalForm("", "", group_hint, placeholder if goal_type == GoalType.HABIT else "", "")
-    return c.modal(f"{title}: {TYPE_LABELS[goal_type]}", custom_id, [
+    return c.modal(heading or f"{title}: {TYPE_LABELS[goal_type]}", custom_id, [
         c.text_input("Short title", "title", default=f.title, max_length=100, placeholder="e.g. Gym"),
         c.text_input("Emoji (optional)", "emoji", default=f.emoji, required=False, max_length=10, placeholder="🏋"),
         _group_field(f.group, groups),
@@ -309,6 +313,9 @@ async def show_goal_menu(bot, interaction, key: str, notice: str = "") -> None:
         lines.append(f"Group: {g.group}")
     if g.description:
         lines.append(f"> {g.description}")
+    tip = (await bot.setup_svc.tips(ctx)).get(key)
+    if tip:
+        lines.append(f"💡 {tip.span.capitalize()} {tip.percent}% → {tip.advice}")
     if notice:
         lines += ["", notice]
     v = c.view()
@@ -325,8 +332,9 @@ async def edit(bot, interaction, args) -> None:
     ctx = await _ctx(bot, interaction)
     draft = await _draft(bot, ctx)
     g = draft.goals[draft.find(args[0])]
+    tip = (await bot.setup_svc.tips(ctx)).get(g.lineage_key)
     await interaction.response.send_modal(goal_modal(g.type, c.cid("su", "editm", g.lineage_key), form_of(g), "Edit",
-                                                     groups=group_names(draft)))
+                                                     groups=group_names(draft), heading=tip.short if tip else ""))
 
 
 @route("su", "editm")
@@ -337,6 +345,17 @@ async def edit_submit(bot, interaction, args) -> None:
     goal = parse_form(old.type, _form(interaction, draft), lineage_key=old.lineage_key)
     await bot.setup_svc.update_goal(ctx, draft, goal, bot.clock.now())
     await show_goal_menu(bot, interaction, old.lineage_key, notice="Saved.")
+
+
+@route("su", "tips")
+async def use_tips(bot, interaction, args) -> None:
+    """Use Suggestions: set each frequency/number goal to its tip (owner 2026-12-12). Scheduled habits stay as they
+    are: the member picks which day to add or drop."""
+    ctx = await _ctx(bot, interaction)
+    draft, changed = await bot.setup_svc.use_tips(ctx, await _draft(bot, ctx), bot.clock.now())
+    log.info("goal tips used guild=%s changed=%s", ctx.guild_id, changed)    # count only, for the owner
+    notice = f"💡 Updated {changed} goal{'s' if changed != 1 else ''}. Check them, then **Review & Confirm**."
+    await show_builder(bot, interaction, ctx, draft, notice=notice)
 
 
 @route("su", "mv")

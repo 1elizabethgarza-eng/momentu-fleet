@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -29,6 +29,7 @@ def target_text(g: GoalDef) -> str:
 def render_setup(
     *, week: WeekId, theme: Theme, tz: ZoneInfo, goals: Sequence[GoalDef], groups: Sequence[str],
     active_days: frozenset[int], page: int = 0, notice: str = "", enrolled: bool = False, now: datetime | None = None,
+    tips: Mapping[str, str] | None = None,
 ) -> tuple[str, int]:
     """Return (description, page_count)."""
     goals = sorted(goals, key=lambda x: x.sort)
@@ -50,6 +51,8 @@ def render_setup(
             current = grp
         label = f"{g.emoji} {g.title}" if g.emoji else g.title
         lines.append(f"{n}. {label} — {target_text(g)}")
+        if tips and g.lineage_key in tips:
+            lines.append(tips[g.lineage_key])   # coach tip, small gray (owner 2026-12-12)
     used = {g.group.strip() for g in goals}
     empty = [gr for gr in groups if gr not in used]
     if empty:

@@ -14,10 +14,12 @@ from ..db.repos import Repos
 from ..db.repos.enrollments import Enrollment
 from ..domain import enrollment as enr
 from ..domain.calendar import WeekId, enrollable_week, get_zone, local_date, registration_open
+from ..domain.goal_tips import WEEKS, GoalTip, tip_for
 from ..domain.goals import (
     GROUP_MAX,
     WEEKDAYS,
     GoalDef,
+    GoalType,
     ValidationResult,
     goal_from_dict,
     goal_to_dict,
@@ -26,6 +28,7 @@ from ..domain.goals import (
     validate_goal,
     validate_goal_set,
 )
+from ..domain.scoring import score_goal
 from ..domain.themes import Theme, ThemeLibrary
 
 DRAFT_KIND = "weekly_setup"
@@ -199,6 +202,47 @@ class EnrollmentService:
         draft = SetupDraft([replace(g, goal_id=None) for g in goals], [], ctx.enrollment.active_days,
                            strict=ctx.enrollment.strict)
         return await self.save(ctx, await self.with_monthly(ctx, draft), now)
+
+    # ------------------------------------------------------------------ goal tips (owner 2026-12-12)
+
+    async def tips(self, ctx: SetupContext) -> dict[str, GoalTip]:
+        """Per lineage: the coach tip from the last 3 weeks that goal ran (weeks before the one being set up; the
+        current week counts as it stands so far). Monthly and number goals manage themselves, so no tip."""
+        managed = {m.lineage_key for m in await self.monthly.goals(ctx.guild_id, ctx.user_id)}
+        managed |= {m.lineage_key for m in await self.reach.goals(ctx.guild_id, ctx.user_id)}
+        history: dict[str, list] = {}
+        last: dict[str, GoalDef] = {}
+        for e in await self.r.enrollments.for_member(ctx.guild_id, ctx.user_id, limit=8):
+            if e.week >= ctx.week or e.status == enr.EnrollmentStatus.WITHDRAWN:
+                continue
+            entries = await self.r.checkins.entries(e.id)
+            for g in await self.r.enrollments.goals(e.id):
+                if g.lineage_key in managed or g.target <= 0:
+                    continue
+                scores = history.setdefault(g.lineage_key, [])
+                if len(scores) < WEEKS:
+                    scores.append(score_goal(g, entries, e.week).score)
+                    last.setdefault(g.lineage_key, g)
+        out = {}
+        for key, scores in history.items():
+            tip = tip_for(last[key], scores)
+            if tip is not None:
+                out[key] = tip
+        return out
+
+    @staticmethod
+    def pending_tips(draft: SetupDraft, tips: dict[str, GoalTip]) -> list[GoalDef]:
+        """Goals in the draft whose number differs from the suggestion (what Use Suggestions would change)."""
+        return [g for g in draft.goals if (t := tips.get(g.lineage_key)) and t.target is not None
+                and g.type in (GoalType.FLEXIBLE, GoalType.NUMERIC) and g.target != t.target]
+
+    async def use_tips(self, ctx: SetupContext, draft: SetupDraft, now: datetime) -> tuple[SetupDraft, int]:
+        tips = await self.tips(ctx)
+        changed = 0
+        for g in self.pending_tips(draft, tips):
+            draft.goals[draft.find(g.lineage_key)] = replace(g, target=tips[g.lineage_key].target)
+            changed += 1
+        return await self.save(ctx, draft, now), changed
 
     # ------------------------------------------------------------------ goal builder
 
