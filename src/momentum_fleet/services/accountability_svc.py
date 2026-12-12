@@ -76,18 +76,16 @@ def registration_key(guild_id: int, user_id: int, week: WeekId) -> str:
 
 
 def comeback_buttons(enrollment_id: int) -> list[list[str]]:
-    """🔥 Check Back In / 💭 Mindset Reset / Skip on the out-of-the-challenge message (owner 2026-12-10).
-    Check Back In and Skip delete the message; only the member can use them."""
+    """🔥 Check Back In / Skip on the out-of-the-challenge message (owner 2026-12-10; Mindset Reset removed 12-12).
+    Both delete the message; only the member can use them."""
     return [[messages.CHECK_BACK_IN, f"mf:rc:back:{enrollment_id}"],
-            [messages.RECOVERY_MIND, f"mf:rc:mind:{enrollment_id}"],
             [messages.SKIP, f"mf:rc:skip:{enrollment_id}"]]
 
 
 def recovery_buttons(enrollment_id: int) -> list[list[str]]:
-    """🔥 Full Comeback / 🎯 One Thing / 💭 Mindset Reset. The first two work only for the member themself."""
+    """🔥 Full Comeback / 🎯 One Thing. They work only for the member themself."""
     return [[messages.RECOVERY_FULL, f"mf:rc:full:{enrollment_id}"],
-            [messages.RECOVERY_ONE, f"mf:rc:one:{enrollment_id}"],
-            [messages.RECOVERY_MIND, f"mf:rc:mind:{enrollment_id}"]]
+            [messages.RECOVERY_ONE, f"mf:rc:one:{enrollment_id}"]]
 
 
 def fraction_text(v: Fraction | None) -> str | None:

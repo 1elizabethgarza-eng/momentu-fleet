@@ -78,7 +78,7 @@ async def test_commands_registered_to_guild_only(bot):
                                                 "rebuild-tracker", "post-pause-panel", "pause-review", "reconcile",
                                                 "preview-board", "preview-weekly", "dry-run", "emoji-block",
                                                 "backup-status",
-                                                "post-rules", "post-mindset-panel", "theme", "data-requests",
+                                                "post-rules", "theme", "data-requests",
                                                 "correct-report", "pairs", "pairs-swap", "pairs-move", "pairs-run",
                                                 "post-voice-call", "voice-notes"}
 

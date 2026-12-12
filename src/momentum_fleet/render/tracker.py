@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 
 from ..domain.calendar import WEEKDAY_LETTERS, WeekId, checkin_deadline, local_date
 from ..domain.checkin import CellState, Entry, cell_state, goal_actual
-from ..domain.goals import GoalDef, format_amount
+from ..domain.goals import GoalDef, GoalType, format_amount
 from ..domain.scoring import format_percent, score_week
 from ..domain.themes import EMPTY_SQUARE, Theme, progress_bar
 from ..texts.messages import CARD_FOOTER, PERSONAL_TRACKER_TAG
@@ -35,12 +35,17 @@ _WIDE = {c: chr(0xFF21 + ord(c) - ord("A")) for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ
 WIDE_GAP = " "   # three-per-em space: a normal space left Sunday half over Saturday's square (owner 2026-12-09)
 
 
-def weekday_header(style: str = HEADER_WIDE) -> str:
+ALL_WEEKDAYS = frozenset(range(7))
+
+
+def weekday_header(style: str = HEADER_WIDE, days: frozenset[int] = ALL_WEEKDAYS) -> str:
+    """The day letters over the squares: only the member's check-in days (owner 2026-12-12, Mon–Fri shows 5)."""
+    letters = [c for i, c in enumerate(WEEKDAY_LETTERS) if i in (days or ALL_WEEKDAYS)]
     if style == HEADER_WIDE:
-        return WIDE_GAP.join(_WIDE[c] for c in WEEKDAY_LETTERS)
+        return WIDE_GAP.join(_WIDE[c] for c in letters)
     if style == HEADER_PLAIN:
-        return " ".join(WEEKDAY_LETTERS)
-    return INVISIBLE_SEPARATOR.join(_REGIONAL[c] for c in WEEKDAY_LETTERS)
+        return " ".join(letters)
+    return INVISIBLE_SEPARATOR.join(_REGIONAL[c] for c in letters)
 
 
 def legend(theme: Theme) -> str:
@@ -67,6 +72,7 @@ class TrackerContext:
     month_notes: tuple[tuple[str, str], ...] = ()   # monthly goals: (lineage key, "130/200 Dec") (owner 2026-12-09)
     strict: bool = False                # Strict mode: same-day deadline (normal mode: noon next day)
     emoji: str = "⚓"                   # the member's personal emoji, top left (owner 2026-12-12)
+    active_days: frozenset[int] = ALL_WEEKDAYS   # check-in days: squares and letters only for these (owner 12-12)
 
 
 @dataclass(frozen=True)
@@ -83,7 +89,10 @@ def cells(goal: GoalDef, ctx: TrackerContext) -> list[CellState]:
     today = local_date(ctx.now, ctx.tz)
     by_day = {e.day: e for e in ctx.entries if e.goal_key == goal.lineage_key}
     out = []
+    shown = ctx.active_days or ALL_WEEKDAYS
     for d in ctx.week.days():
+        if d.weekday() not in shown:     # rest days have no square (owner 2026-12-12)
+            continue
         out.append(cell_state(
             goal, d, by_day.get(d), week=ctx.week, all_entries=ctx.entries, today_local=today,
             checkin_required=d in ctx.required_days and d not in ctx.reported_days,
@@ -103,8 +112,16 @@ def row(goal: GoalDef, ctx: TrackerContext) -> str:
         text += f" · {month}"
     if ctx.numbers_only:
         return text
-    squares = "".join(ctx.theme.square if c == CellState.DONE else GLYPHS[c] for c in cells(goal, ctx))
+    if once_a_week(goal):            # one box, not a row of seven (owner 2026-12-12)
+        squares = ctx.theme.square if actual >= goal.target else EMPTY_SQUARE
+    else:
+        squares = "".join(ctx.theme.square if c == CellState.DONE else GLYPHS[c] for c in cells(goal, ctx))
     return f"{squares}  {text}"
+
+
+def once_a_week(goal: GoalDef) -> bool:
+    """One-time tasks and "once a week" goals get a single box on the card."""
+    return goal.type == GoalType.ONE_TIME or (goal.type == GoalType.FLEXIBLE and goal.target == 1)
 
 
 def goal_lines(goals: Sequence[GoalDef], ctx: TrackerContext) -> list[str]:
@@ -138,7 +155,7 @@ def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZ
     progress = float(score.progress) if score.progress is not None else 0.0
     # Owner 2026-12-07: no theme-name line (the week's colour is in the bars and the side stripe; the theme is
     # presented in the group's weekly post), no legend, one line each for me / crew / fleet.
-    lines = [] if ctx.numbers_only else [weekday_header(ctx.header_style)]
+    lines = [] if ctx.numbers_only else [weekday_header(ctx.header_style, ctx.active_days)]
     lines += goal_lines(goal_pages[page], ctx)
     if len(goal_pages) > 1:
         lines.append(f"*Goals page {page + 1}/{len(goal_pages)}*")

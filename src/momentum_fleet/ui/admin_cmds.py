@@ -397,7 +397,7 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
 def register_community(bot: MomentumBot, group: app_commands.Group, admin_check) -> None:
     from ..domain.calendar import WeekId, get_zone, local_date
     from . import components as c
-    from .community_ui import post_mindset_panel, post_rules_panel
+    from .community_ui import post_rules_panel
     from .publisher import NO_MENTIONS, NoChannelError
 
     async def theme_autocomplete(interaction: discord.Interaction, current: str) -> list[app_commands.Choice[str]]:
@@ -436,18 +436,6 @@ def register_community(bot: MomentumBot, group: app_commands.Group, admin_check)
         s = await bot.repos.guilds.get(interaction.guild_id)
         await interaction.response.send_message(f"Rules posted and pinned in <#{s.channel('read_rules')}>.",
                                                 ephemeral=True)
-
-    @group.command(name="post-mindset-panel", description="Post (and pin) the Mindset Reset panel")
-    @app_commands.check(admin_check)
-    async def post_mindset(interaction: discord.Interaction) -> None:
-        try:
-            await post_mindset_panel(bot)
-        except NoChannelError as exc:
-            await interaction.response.send_message(str(exc), ephemeral=True)
-            return
-        await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,
-                                     action="post-mindset-panel", now=bot.clock.now())
-        await interaction.response.send_message("Mindset Reset panel posted and pinned.", ephemeral=True)
 
     @group.command(name="theme", description="Choose the mindset theme for a week that hasn't started yet")
     @app_commands.describe(week="ISO week, e.g. 2027-W05", name="Theme from themes.toml")

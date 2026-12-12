@@ -345,7 +345,16 @@ class Worker:
                                          private_only=bool(item.payload.get("private_only")))
 
     async def _delete_msg(self, item: OutboxItem) -> int:
-        """Delayed delete of quiet messages (the 🐪 Hump Day Hype reminder at 1 PM, owner 2026-12-10)."""
+        """Delayed delete of quiet messages (the 🐪 Hump Day Hype reminder at 1 PM, owner 2026-12-10), or of one
+        message by its channel and id (the quick-goal ⏰ ping, owner 2026-12-12)."""
+        if "message_id" in item.payload:
+            try:
+                ch = self.bot.get_channel(int(item.payload["channel_id"])) or await self.bot.fetch_channel(
+                    int(item.payload["channel_id"]))
+                await ch.get_partial_message(int(item.payload["message_id"])).delete()
+            except (discord.HTTPException, KeyError):
+                pass                                        # already gone
+            return 0
         await notify.delete_sent(self.bot, int(item.payload["user_id"]), item.payload["keys"])
         return 0
 

@@ -76,14 +76,34 @@ async def test_one_card_grows_moves_down_and_only_the_win_notifies(bot):
     assert len([m for m in posts(bot, QUICK) if m.embed is None]) == 1
 
 
-async def test_time_up_marks_the_card_and_dms_the_owner(bot):
+async def test_time_up_marks_the_card_and_pings_only_the_owner_briefly(bot):
     await add(bot, "Call mom", "10m")
     await tick_at(bot, SUN_9AM + timedelta(minutes=11))
     (card,) = cards(bot)
-    assert "⏰ Call mom" in card.embed.description
-    (dm,) = [d for d in bot.dms if "Time's up" in d[1]]
-    assert dm[0] == USER and "Call mom" in dm[1]
-    assert all(m.silent for m in posts(bot, QUICK))
+    assert "⏰ Call mom" in card.embed.description and card.silent
+    assert not bot.dms                                          # no DMs (owner 2026-12-12)
+    (ping,) = [m for m in posts(bot, QUICK) if m.embed is None]
+    assert ping.content == f"⏰ <@{USER}> · Call mom" and not ping.silent   # rings the owner's phone
+    assert [u.id for u in ping.allowed_mentions.users] == [USER] and not ping.allowed_mentions.everyone
+    await tick_at(bot, SUN_9AM + timedelta(minutes=27))           # 15 minutes later it's gone
+    assert not [m for m in posts(bot, QUICK) if m.embed is None]
+
+
+async def test_rounds_a_finished_card_makes_way_for_a_fresh_one(bot):
+    await add(bot, "Workout")
+    await add(bot, "Read")
+    cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
+    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])     # morning round done: 🏆
+    await add(bot, "Groceries")                                  # afternoon round
+    (card,) = cards(bot)                                         # the finished card is gone, one fresh card
+    desc = card.embed.description
+    assert "Earlier today: 2 done" in desc and "⬜ Groceries" in desc and "Workout" not in desc and "0/1 done" in desc
+    i = await press(bot, f"mf:qg:done:{cid}")
+    (sel, _) = i.response.calls[-1][1]["view"].children
+    assert [o.label for o in sel.options] == ["Groceries"]       # only this round in the tick list
+    await press(bot, f"mf:qg:tick:{cid}", values=["3"])
+    wins = [m.content for m in posts(bot, QUICK) if m.embed is None]
+    assert len(wins) == 2 and "· 3/3 quick goals · 100%" in wins[-1]   # the day's total
 
 
 async def test_remove_and_bad_time(bot):

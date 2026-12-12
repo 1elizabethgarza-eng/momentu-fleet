@@ -82,3 +82,13 @@ def test_example_config_parses_once_ids_filled():
     import tomllib
     s = cfg.parse_guild_toml(tomllib.loads(text), dry_run=True)
     assert s.guild_id == 123 and s.channels == {}
+
+
+def test_retired_mindset_channel_in_an_old_config_is_ignored():
+    """Owner 2026-12-12: mindset-reset was removed; the server's config.toml still lists it."""
+    import tomllib
+    text = EXAMPLE.read_text(encoding="utf-8").replace("id = 0 ", "id = 123 ", 1)
+    text = text.replace("mindset_reset = 0 ", "mindset_reset = 555 ", 1)
+    assert "mindset_reset = 555" in text
+    s = cfg.parse_guild_toml(tomllib.loads(text), dry_run=True)
+    assert "mindset_reset" not in s.channels

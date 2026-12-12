@@ -16,7 +16,6 @@ REQUIRED: dict[str, frozenset[str]] = {
     "daily_status": BASE,
     "new_week_goals": BASE,
     "weekly_leaderboard": BASE,
-    "mindset_reset": BASE | {"pin_messages"},
     "personal": BASE | {"pin_messages", "attach_files"},
     "introductions": BASE,
     "podcast": BASE | {"attach_files"},

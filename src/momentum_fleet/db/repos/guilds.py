@@ -10,11 +10,13 @@ from .common import ts
 
 CHANNEL_KEYS = (
     "main_board", "read_rules", "pause_vacation", "daily_status", "new_week_goals",
-    "weekly_leaderboard", "mindset_reset", "my_goals_category", "introductions",
+    "weekly_leaderboard", "my_goals_category", "introductions",       # mindset-reset removed (owner 2026-12-12)
 )
 # Features that stay off until their channel is configured.
 OPTIONAL_CHANNEL_KEYS = ("podcast", "inactive_category", "quick_goals", "pause_category")
 ALL_CHANNEL_KEYS = CHANNEL_KEYS + OPTIONAL_CHANNEL_KEYS
+# Channels the bot no longer uses: ignored if an old config file still lists them.
+RETIRED_CHANNEL_KEYS = ("mindset_reset",)   # owner 2026-12-12
 
 SETTING_COLUMNS = (
     "announcement_weekday", "announcement_time", "announcement_timezone", "board_timezone",
@@ -63,7 +65,8 @@ class GuildRepo:
         s.dry_run = bool(row["dry_run"])
         s.buddies_enabled = bool(row["buddies_enabled"])
         for r in await self.db.fetchall("SELECT channel_key, channel_id FROM channel_map WHERE guild_id = ?", (guild_id,)):
-            s.channels[r["channel_key"]] = r["channel_id"]
+            if r["channel_key"] not in RETIRED_CHANNEL_KEYS:     # dropped on the next save
+                s.channels[r["channel_key"]] = r["channel_id"]
         for r in await self.db.fetchall("SELECT kind, discord_id FROM admins WHERE guild_id = ?", (guild_id,)):
             (s.admin_role_ids if r["kind"] == "role" else s.admin_user_ids).add(r["discord_id"])
         return s

@@ -374,9 +374,7 @@ async def deliver(bot: MomentumBot, payload: dict) -> int:
         for m in await bot.repos.members.list_bound(gid):
             await refresh_intro(bot, gid, m.user_id)
         return 0
-    if payload["what"] == "mindset":     # the pinned Mindset Reset panel gets its new button (an edit: no ping)
-        from .community_ui import refresh_mindset_panel
-        await refresh_mindset_panel(bot)
+    if payload["what"] == "mindset":     # the Mindset Reset channel is gone (owner 2026-12-12): nothing to refresh
         return 0
     if payload["what"] == "trackers":
         from ..services.accountability_svc import STATUS_LIVE

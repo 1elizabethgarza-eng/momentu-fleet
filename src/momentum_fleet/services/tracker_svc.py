@@ -222,7 +222,7 @@ class TrackerService:
             frozenset(r.local_date for r in wd.reports), personal=e.personal, badges=wd.badges,
             numbers_only=wd.numbers_only, team_lines=wd.team_lines, owner_name=wd.owner_name,
             proof=e.mode == enr.Mode.PROOF, month_notes=wd.month_notes + wd.reach_notes, strict=e.strict,
-            emoji=wd.emoji,
+            emoji=wd.emoji, active_days=e.active_days,
         )
 
     def receipt_text(self, wd: WeekData, day: date, member_mention: str, corrected: bool) -> str:

@@ -13,7 +13,7 @@ from momentum_fleet.domain.themes import load_library
 from momentum_fleet.render.leaderboard import render_leaderboard
 from momentum_fleet.texts import community
 from momentum_fleet.texts.approved import PRINCIPLE, REFLECTION_FOOTER
-from momentum_fleet.ui.community_ui import post_mindset_panel, post_rules_panel
+from momentum_fleet.ui.community_ui import mindset_view, post_rules_panel
 from momentum_fleet.ui.router import dispatch
 
 MAIN, RULES, MINDSET = 900, 901, 902
@@ -23,7 +23,7 @@ NEWBIE, ADMIN_OWNER = 77, 1
 @pytest.fixture
 async def bot(tmp_path):
     b = await make_bot(tmp_path, dry_run=True,
-                       extra_channels={"main_board": MAIN, "read_rules": RULES, "mindset_reset": MINDSET})
+                       extra_channels={"main_board": MAIN, "read_rules": RULES})
     yield b
     await b.db.close()
 
@@ -112,10 +112,9 @@ async def test_get_started_sets_timezone_and_mode(bot):
 # ------------------------------------------------------------------ mindset reset
 
 
-async def test_mindset_panel_and_exercises_store_and_log_nothing(bot, caplog):
-    await post_mindset_panel(bot)
-    panel = list(bot.channels[MINDSET].messages.values())[0]
-    assert ids(panel.view) == ["mf:mr:ex:overwhelmed", "mf:mr:ex:stuck", "mf:mr:ex:discouraged", "mf:mr:ex:fresh",
+async def test_mindset_exercises_store_and_log_nothing(bot, caplog):
+    """The channel and its panel are gone (owner 2026-12-12); old 💭 buttons still open the exercises privately."""
+    assert ids(mindset_view()) == ["mf:mr:ex:overwhelmed", "mf:mr:ex:stuck", "mf:mr:ex:discouraged", "mf:mr:ex:fresh",
                                 "mf:mr:ex:slipping"]
     before = await counts(bot)
     caplog.clear()

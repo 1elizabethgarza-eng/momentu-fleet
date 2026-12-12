@@ -11,7 +11,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
-from .db.repos.guilds import ALL_CHANNEL_KEYS, GuildSettings
+from .db.repos.guilds import ALL_CHANNEL_KEYS, RETIRED_CHANNEL_KEYS, GuildSettings
 from .domain.calendar import is_valid_timezone
 
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
@@ -94,6 +94,7 @@ def parse_guild_toml(data: dict, dry_run: bool) -> GuildSettings:
     guild_id = _id(g.get("id", 0), "guild.id")
     if guild_id == 0:
         raise ConfigError("guild.id is not set in config.toml")
+    ch = {k: v for k, v in ch.items() if k not in RETIRED_CHANNEL_KEYS}   # old config files keep working
     unknown = set(ch) - set(ALL_CHANNEL_KEYS)
     if unknown:
         raise ConfigError(f"Unknown [channels] keys: {', '.join(sorted(unknown))}")

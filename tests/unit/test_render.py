@@ -227,3 +227,17 @@ def test_quick_card_shows_the_profile_picture_by_the_name():
     finally:
         layout.AVATARS.pop(55)
 
+
+
+def test_only_check_in_days_get_letters_and_squares_and_once_a_week_gets_one_box():
+    """Owner 2026-12-12: Mon–Fri shows five letters and five squares; once-a-week goals get a single box."""
+    import dataclasses
+    goals, entries = mockup()
+    goals = [*goals, flexible("mom", "Call mom", 1, emoji="📞"), one_time("dentist", "Book dentist", emoji="🦷")]
+    entries = [*entries, Entry("mom", D[1], EntryStatus.DONE, Decimal(1))]
+    lines = tracker.render(dataclasses.replace(ctx(goals, entries), active_days=WEEKDAYS)).description.split("\n")
+    assert lines[0] == tracker.weekday_header(days=WEEKDAYS) and lines[0].count("Ｔ") == 2   # M T W T F
+    assert "🟧❌🟧⬛⬛  2/5 · 📚 Reading" in lines                                       # no weekend squares
+    assert f"{THEME.square}  1/1 · 📞 Call mom" in lines and "⬛  0/1 · 🦷 Book dentist" in lines
+    every_day = tracker.render(ctx(goals, entries)).description.split("\n")
+    assert every_day[0] == tracker.weekday_header() and "🟧❌🟧⬛⬛➖➖  2/5 · 📚 Reading" in every_day

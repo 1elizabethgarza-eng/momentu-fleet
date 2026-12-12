@@ -142,7 +142,7 @@ async def test_three_misses_take_them_out_quietly_with_a_way_back(live):
     assert not any("at risk" in (m.content or "") or "CHALLENGE LOST" in (m.content or "")
                    for m in posts(live, STATUS_CH))                          # normal mode: nothing public
     [back] = mine(live, messages.OUT_COMEBACK[:20])
-    assert ids(back.view) == [f"mf:rc:back:{eid}", f"mf:rc:mind:{eid}", f"mf:rc:skip:{eid}"]
+    assert ids(back.view) == [f"mf:rc:back:{eid}", f"mf:rc:skip:{eid}"]
     await tick_at(live, chi(2027, 1, 7, 12, 1))
     assert len(mine(live, messages.OUT_COMEBACK[:20])) == 1 and dms(live) == []
 
@@ -210,7 +210,7 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
 
 async def test_pause_via_buttons_and_single_welcome_back(live):
     i = await press(live, "mf:pz:open", ephemeral=False)
-    assert i.response.calls[0][0] == "modal"
+    assert "Pick your first day off" in i.last()                    # dropdowns, no typing (owner 2026-12-12)
     i = await press(live, "mf:pz:form:0", modal=True, fields={"start": "2027-01-12", "ret": "2027-01-20"})
     assert "Review your pause" in i.last()
     ok = [x for x in ids(i.view()) if x.startswith("mf:pz:ok")]
@@ -227,6 +227,23 @@ async def test_pause_via_buttons_and_single_welcome_back(live):
     assert "opens" in back.content and dms(live) == []
     assert ids(back.view) == ["mf:su:open", f"mf:msg:skip:{USER}"]
     assert await live.repos.enrollments.for_member(GUILD, USER) == []
+
+
+async def test_pause_dropdowns_and_not_sure_yet(live):
+    i = await press(live, "mf:pz:open", ephemeral=False)
+    (d1,) = [x for x in ids(i.view()) if x.startswith("mf:pz:d1")]
+    i = await press(live, d1, values=["2027-01-12"])
+    assert "First day off: **Tue, Jan 12**" in i.last()
+    (d2,) = [x for x in ids(i.view()) if x.startswith("mf:pz:d2")]
+    assert d2 == "mf:pz:d2:0:2027-01-12"
+    i = await press(live, d2, values=["2027-01-19"])                  # a week off
+    assert "Review your pause" in i.last() and "back on **Tue, Jan 19**" in i.last()
+    i = await press(live, d2, values=["open"])                         # not sure yet
+    assert "until you tap **I'm back**" in i.last() and "welcome-back" not in i.last()
+    i = await press(live, [x for x in ids(i.view()) if x.startswith("mf:pz:ok")][0])
+    assert "Pause saved" in i.last() and "I'm back" in i.last()
+    i = await press(live, "mf:pz:open", ephemeral=False)
+    assert "until you tap **I'm back**" in i.last()
 
 
 async def test_welcome_back_not_sent_on_a_later_day(live):

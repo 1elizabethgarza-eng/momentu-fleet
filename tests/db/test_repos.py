@@ -78,6 +78,17 @@ async def test_guild_seed_only_once(repos):
     assert (await repos.guilds.get(GUILD)).board_timezone == "America/Chicago"
 
 
+async def test_retired_mindset_channel_is_skipped_and_dropped_on_save(repos, db):
+    """Owner 2026-12-12: the server's channel map still has mindset_reset; loading skips it, saving drops it."""
+    await repos.guilds.ensure_seeded(GuildSettings(GUILD, channels={"main_board": 11}), NOW)
+    await db.execute("INSERT INTO channel_map (guild_id, channel_key, channel_id) VALUES (?, 'mindset_reset', 99)",
+                     (GUILD,))
+    s = await repos.guilds.get(GUILD)
+    assert s.channels == {"main_board": 11}
+    await repos.guilds.save(s, NOW)
+    assert await db.fetchone("SELECT 1 FROM channel_map WHERE channel_key = 'mindset_reset'") is None
+
+
 async def test_guild_rejects_unknown_channel_key(repos):
     with pytest.raises(ValueError):
         await repos.guilds.save(GuildSettings(GUILD, channels={"general": 1}), NOW)

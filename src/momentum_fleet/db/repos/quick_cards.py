@@ -16,6 +16,7 @@ class QuickGoal:
     what: str
     due: int | None = None      # Unix seconds, or no time at all
     done: bool = False
+    round: int = 0              # rounds in one day (owner 2026-12-12): finish them all, add more, a fresh card
 
 
 @dataclass
@@ -48,6 +49,21 @@ class QuickCard:
     @property
     def all_done(self) -> bool:
         return bool(self.goals) and not self.open_goals
+
+    @property
+    def round(self) -> int:
+        return max((g.round for g in self.goals), default=0)
+
+    @property
+    def shown(self) -> list[QuickGoal]:
+        """This round's goals: what the card lists. Earlier rounds are all done and only counted."""
+        r = self.round
+        return [g for g in self.goals if g.round == r]
+
+    @property
+    def earlier_done(self) -> int:
+        r = self.round
+        return sum(1 for g in self.goals if g.round < r and g.done)
 
     def goal(self, goal_id: int) -> QuickGoal | None:
         return next((g for g in self.goals if g.id == goal_id), None)
@@ -92,7 +108,8 @@ class QuickCardRepo:
         return card
 
     async def save(self, card: QuickCard, now: datetime) -> None:
-        goals = json.dumps([{"id": g.id, "what": g.what, "due": g.due, "done": g.done} for g in card.goals])
+        goals = json.dumps([{"id": g.id, "what": g.what, "due": g.due, "done": g.done, "round": g.round}
+                            for g in card.goals])
         async with self.db.transaction():
             await self.db.execute(
                 "UPDATE quick_card SET name = ?, goals_json = ?, channel_id = ?, message_id = ?, finished_at = ?, "

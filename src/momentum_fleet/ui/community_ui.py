@@ -77,22 +77,6 @@ async def post_rules_panel(bot: MomentumBot) -> int:
     return await _post_panel(bot, "read_rules", "rules_panel", txt.RULES, rules_view(), pin=True)
 
 
-async def refresh_mindset_panel(bot: MomentumBot) -> None:
-    """Edit the pinned Mindset Reset panel in place (new buttons; an edit never notifies). Never raises."""
-    ref = await bot.repos.messages.get(bot.cfg.guild.guild_id, "mindset_panel", "main")
-    if ref is None:
-        return
-    try:
-        ch = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
-        await ch.get_partial_message(ref[1]).edit(content=txt.MINDSET_PANEL, view=mindset_view())
-    except discord.HTTPException:
-        pass                                    # gone or not editable: /admin post-mindset-panel posts a new one
-
-
-async def post_mindset_panel(bot: MomentumBot) -> int:
-    return await _post_panel(bot, "mindset_reset", "mindset_panel", txt.MINDSET_PANEL, mindset_view(), pin=True)
-
-
 # ------------------------------------------------------------------ Get Started
 
 

@@ -5,13 +5,14 @@ Everything is stateless: the planned dates travel in the confirm button's custom
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 import discord
 from discord import app_commands
 
-from ..domain.calendar import WeekId, format_date
+from ..domain.calendar import WeekId, format_date, local_date
+from ..domain.pause import MAX_PAUSE_DAYS
 from ..services.pause_svc import PauseError
 from . import components as c
 from .router import UserFacingError, reply, route
@@ -43,18 +44,91 @@ def pause_modal(editing: int = 0, start: str = "", ret: str = "") -> discord.ui.
     ])
 
 
+# ------------------------------------------------------------------ dropdowns (owner 2026-12-12: no typing dates)
+
+DAYS_SHOWN = 25          # Discord shows 25 options at most
+NOT_SURE = "open"        # "Not sure yet": the pause runs until they tap I'm back (stored as the longest pause)
+PICK_START = "🏝️ **Plan a pause.** Pick your first day off."
+PICK_BACK = "🏝️ First day off: **{start}**. When are you back?"
+
+
+def open_ended(start: date, ret: date) -> bool:
+    return (ret - start).days == MAX_PAUSE_DAYS
+
+
+def describe(start: date, ret: date) -> str:
+    until = "until you tap **I'm back**" if open_ended(start, ret) else f"back on **{format_date(ret)}**"
+    return f"**{format_date(start)}** → {until}"
+
+
+async def _today(bot: MomentumBot, interaction: discord.Interaction) -> date:
+    from .reminder_ui import _member_zone
+    return local_date(bot.clock.now(), await _member_zone(bot, _gid(bot, interaction), interaction.user.id))
+
+
+def start_view(today: date, editing: int = 0) -> discord.ui.View:
+    v = c.view()
+    days = [today + timedelta(days=n) for n in range(DAYS_SHOWN)]
+    c.select(v, c.cid("pz", "d1", editing),
+             [(("Today · " if d == today else "Tomorrow · " if n == 1 else "") + format_date(d), d.isoformat(), "")
+              for n, d in enumerate(days)], placeholder="First day off…")
+    return v
+
+
+def back_view(start: date, editing: int = 0) -> discord.ui.View:
+    v = c.view()
+    opts = [("Not sure yet", NOT_SURE, "Tap I'm back when you return")]
+    opts += [(format_date(start + timedelta(days=n)), (start + timedelta(days=n)).isoformat(),
+              f"{n} day{'s' if n > 1 else ''} off") for n in range(1, DAYS_SHOWN)]
+    c.select(v, c.cid("pz", "d2", editing, start.isoformat()), opts, placeholder="Back on…")
+    return v
+
+
+@route("pz", "d1")
+async def pick_start(bot, interaction, args) -> None:
+    (value,) = c.select_values(interaction) or [""]
+    start = parse_day(value, "First paused day")
+    await interaction.response.edit_message(content=PICK_BACK.format(start=format_date(start)),
+                                            view=back_view(start, int(args[0]) if args else 0))
+
+
+@route("pz", "d2")
+async def pick_back(bot, interaction, args) -> None:
+    editing, start = int(args[0]), date.fromisoformat(args[1])
+    (value,) = c.select_values(interaction) or [""]
+    ret = start + timedelta(days=MAX_PAUSE_DAYS) if value == NOT_SURE else parse_day(value, "Return date")
+    await _review(bot, interaction, start, ret, editing or None, edit=True)
+
+
+async def _review(bot, interaction, start: date, ret: date, editing: int | None, *, edit: bool = False) -> None:
+    try:
+        pv = await bot.pause_svc.preview(interaction.user.id, start, ret, bot.clock.now(), editing=editing)
+    except PauseError as exc:
+        raise UserFacingError(str(exc)) from None
+    lines = list(pv.lines)
+    if open_ended(start, ret):       # no return date: say so, and skip the dated welcome-back line
+        lines = [f"Pause: {describe(start, ret)}."] + [x for x in lines[1:] if "welcome-back" not in x]
+    v = c.view()
+    c.button(v, "Confirm pause", c.cid("pz", "ok", start.isoformat(), ret.isoformat(), editing or 0), style=S)
+    c.button(v, "Cancel", c.cid("pz", "x"))
+    text = "**Review your pause**\n" + "\n".join(f"• {line}" for line in lines)
+    if edit:
+        await interaction.response.edit_message(content=text, view=v)
+    else:
+        await reply(interaction, text, view=v)
+
+
 async def status_screen(bot: MomentumBot, interaction: discord.Interaction) -> None:
-    """Show the member's planned pause (with Change / I'm back) or open the planning form."""
+    """Show the member's planned pause (with Change / I'm back) or the day picker."""
     pauses = await bot.repos.pauses.scheduled_for(_gid(bot, interaction), interaction.user.id)
     if not pauses:
-        await interaction.response.send_modal(pause_modal())
+        await reply(interaction, PICK_START, view=start_view(await _today(bot, interaction)))
         return
     p = pauses[0]
     v = c.view()
     c.button(v, "Change dates", c.cid("pz", "chg", p.id), style=P)
     c.button(v, "I'm back", c.cid("pz", "back"), style=S)
-    await reply(interaction, f"Your pause: **{format_date(p.plan.start)}** → back on "
-                             f"**{format_date(p.plan.return_date)}**.", view=v)
+    await reply(interaction, f"Your pause: {describe(p.plan.start, p.plan.return_date)}.", view=v)
 
 
 @route("pz", "open")
@@ -67,7 +141,7 @@ async def change_route(bot, interaction, args) -> None:
     p = await bot.repos.pauses.get(int(args[0]))
     if p is None or p.user_id != interaction.user.id:
         raise UserFacingError("That pause can't be changed any more.")
-    await interaction.response.send_modal(pause_modal(p.id, p.plan.start.isoformat(), p.plan.return_date.isoformat()))
+    await reply(interaction, PICK_START, view=start_view(await _today(bot, interaction), p.id))
 
 
 @route("pz", "form")
@@ -76,14 +150,7 @@ async def form_route(bot, interaction, args) -> None:
     vals = c.modal_values(interaction)
     start = parse_day(vals.get("start", ""), "First paused day")
     ret = parse_day(vals.get("ret", ""), "Return date")
-    try:
-        pv = await bot.pause_svc.preview(interaction.user.id, start, ret, bot.clock.now(), editing=editing)
-    except PauseError as exc:
-        raise UserFacingError(str(exc)) from None
-    v = c.view()
-    c.button(v, "Confirm pause", c.cid("pz", "ok", start.isoformat(), ret.isoformat(), editing or 0), style=S)
-    c.button(v, "Cancel", c.cid("pz", "x"))
-    await reply(interaction, "**Review your pause**\n" + "\n".join(f"• {line}" for line in pv.lines), view=v)
+    await _review(bot, interaction, start, ret, editing)
 
 
 @route("pz", "ok")
@@ -103,7 +170,7 @@ async def confirm_route(bot, interaction, args) -> None:
     gid = interaction.guild_id or bot.cfg.guild.guild_id
     await delete_sent_prefix(bot, interaction.user.id, f"reg:{gid}:{interaction.user.id}:")   # Sunday reminder: done
     await interaction.response.edit_message(
-        content=f"✅ Pause saved: back on **{format_date(ret)}**.{note}", view=None)
+        content=f"✅ Pause saved: {describe(start, ret)}.{note}", view=None)
 
 
 @route("pz", "x")

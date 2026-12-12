@@ -52,8 +52,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **Three missed check-ins in a row** end your challenge for that week (one miss in Strict mode).
 - One reminder per day, in your own channel, 2 hours before the deadline: **10 AM** the next day (Strict: **10 PM**
   the same day). It's silent (a red dot, no sound) and disappears once you check in. Tap **Skip** to clear it.
-- Out after three misses (one in Strict)? A quiet message in your channel offers **🔥 Check Back In**, a
-  **Mindset Reset** or **Skip**. Strict mode also posts "Challenge lost" in daily-status.
+- Out after three misses (one in Strict)? A quiet message in your channel offers **🔥 Check Back In** or
+  **Skip**. Strict mode also posts "Challenge lost" in daily-status.
 
 ## Your goals card
 
@@ -176,7 +176,6 @@ motivation). Drop a voice note or a text anytime before next Thursday's episode.
   ⚓). It shows on your intro card, your check-in card and the Monday images. Change it any time.
 - **/timezone**: change your time zone (applies from your next week).
 - **/mydata**: export your data or ask for it to be deleted.
-- Feeling stuck? Try the **mindset-reset** channel.
 
 ## Being a good teammate
 

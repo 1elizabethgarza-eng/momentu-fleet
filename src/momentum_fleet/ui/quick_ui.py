@@ -2,11 +2,13 @@
 
 * The quick-goals panel has one button, **🎯 Add a goal** (what + an optional time: "3pm", "45m", "1h 30m").
   The first goal of the member's day creates THEIR card ("🎯 Liz · Quick goals · Tuesday"); later goals join it.
-  Up to 20 goals. Each shows its time on the right, with a live countdown that Discord updates by itself.
+  Up to 25 open goals; once all are done, the next goal starts a fresh card ("✅ Earlier today: 5 done").
+  Each shows its time on the right, with a live countdown that Discord updates by itself.
 * Under the card: **✅ Mark done** (only the owner; a private list where they tick what they finished, untick a
   mistake, or remove a goal) and **➕** (add another goal). After every change the card moves to the bottom of the
   channel, silently.
-* When a goal's time is up: the card shows ⏰ (silent edit) and the owner gets a private DM, if their DMs are open.
+* When a goal's time is up: the card shows ⏰ (silent edit) and a short line pings only the owner (it deletes
+  itself after 15 minutes). No DM (owner 2026-12-12).
 * The ONLY post that notifies the channel: "🏆 Liz finished all 3 quick goals today! 🎉" (no @), once per card.
   Finished cards stay up. Unfinished cards are deleted 3 days later. A new day's card offers to bring over the
   goals left open on the member's last card.
@@ -36,7 +38,7 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-MAX_GOALS = 20
+MAX_GOALS = 25          # per round; Discord's tick list shows 25 at most (owner 2026-12-12)
 KEEP_UNFINISHED_DAYS = 3
 DUE_KIND = "qg_due"
 COLOR_OPEN, COLOR_DONE = 0xF0B232, 0x23A55A
@@ -47,7 +49,7 @@ WHAT_PLACEHOLDER = "e.g. finish my workout, read 20 pages"
 WHEN_LABEL = "Due by? (optional)"
 WHEN_PLACEHOLDER = "3pm · 15:30 · 45m · 1h 30m (or leave empty)"
 NOT_YOURS = "That card belongs to someone else. 🙂 Tap **🎯 Add a goal** for your own."
-FULL = f"Your card already has {MAX_GOALS} goals. 🙂"
+FULL = f"Your card already has {MAX_GOALS} open goals. Finish them and the next ones start a fresh card. 🙂"
 NO_WHAT = "Tell me what the goal is. 🙂"
 DONE_PLACEHOLDER = "✅ Tick what you finished…"
 REMOVE_PLACEHOLDER = "🗑️ Remove a goal…"
@@ -62,7 +64,8 @@ CLOSED = "You finished your day. 🏁 See you tomorrow!"
 FINISH_ASK = "Finish your day with **{done}/{n} · {pct}%**? Your card closes and your result is posted."
 FINISH_YES = "Yes, finish"
 FINISHED = "🏁 Day finished: **{done}/{n} · {pct}%**"
-DUE_DM = "⏰ Time's up: **{what}** · {link}"
+DUE_PING = "⏰ <@{uid}> · {what}"   # rings only the owner, then deletes itself (owner 2026-12-12)
+PING_MINUTES = 15
 
 
 # ------------------------------------------------------------------ rendering
@@ -80,8 +83,10 @@ def _line(g: QuickGoal, now_ts: int) -> str:
 def card_embed(card: QuickCard, now_ts: int) -> discord.Embed:
     mark = " ✅" if card.all_done else " 🏁" if card.summary_at else ""
     title = f"🎯 {card.name} · Quick goals · {card.local_date:%A}{mark}"
-    lines = [_line(g, now_ts) for g in card.goals] or ["_No goals yet._"]
-    lines.append(f"-# {sum(g.done for g in card.goals)}/{len(card.goals)} done")
+    shown = card.shown
+    lines = [f"-# ✅ Earlier today: {card.earlier_done} done"] if card.earlier_done else []   # rounds (owner 12-12)
+    lines += [_line(g, now_ts) for g in shown] or ["_No goals yet._"]
+    lines.append(f"-# {sum(g.done for g in shown)}/{len(shown)} done")
     e = discord.Embed(title=title, description="\n".join(lines), color=COLOR_DONE if card.all_done else COLOR_OPEN)
     if AVATARS.get(card.user_id):   # small profile picture next to the name (owner 2026-12-09)
         e.set_author(name=card.name, icon_url=AVATARS[card.user_id])
@@ -163,20 +168,23 @@ async def _cancel_due(bot: MomentumBot, card: QuickCard, goal_id: int) -> None:
 
 
 async def deliver_due(bot: MomentumBot, payload: dict) -> int:
-    """Time's up: the card shows ⏰ (silent edit) and the owner gets a private DM (skipped if DMs are closed)."""
+    """Time's up: the card shows ⏰ (silent edit) and a short line pings only the owner, so their phone rings; it
+    deletes itself after PING_MINUTES. No DM (owner 2026-12-12: no DMs except data deletion)."""
     card = await bot.repos.quick_cards.get(int(payload["card_id"]))
     g = card.goal(int(payload["goal_id"])) if card and not card.deleted_at else None
     if card is None or g is None or g.done:
         raise notify.SkipDelivery("goal done, removed or card gone")
     await refresh(bot, card)
-    link = c.jump(card.guild_id, card.channel_id, card.message_id) if card.channel_id else ""
-    try:
-        user = bot.get_user(card.user_id) or await bot.fetch_user(card.user_id)
-        msg = await user.send(DUE_DM.format(what=g.what, link=link), allowed_mentions=NO_MENTIONS)
-        return msg.id
-    except discord.HTTPException as exc:
-        log.info("Quick goal DM to %s not sent: %s", card.user_id, exc)
-        raise notify.SkipDelivery("DMs closed") from exc
+    if not card.channel_id:
+        return card.message_id or 0
+    now = bot.clock.now()
+    msg = await (await _channel(bot, card.channel_id)).send(
+        DUE_PING.format(uid=card.user_id, what=g.what),
+        allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(id=card.user_id)]))
+    await bot.repos.outbox.enqueue(dedupe_key=f"qgping:{card.id}:{g.id}:{msg.id}", kind="delete_msg",
+                                   guild_id=card.guild_id, now=now, due=now + timedelta(minutes=PING_MINUTES),
+                                   payload={"channel_id": msg.channel.id, "message_id": msg.id})
+    return msg.id
 
 
 # ------------------------------------------------------------------ cleanup
@@ -293,9 +301,12 @@ async def submit(bot, interaction, args) -> None:
         card = await bot.repos.quick_cards.create(gid, uid, today, name, now)
     if card.summary_at:
         raise UserFacingError(CLOSED)
-    if len(card.goals) >= MAX_GOALS:
+    rnd = card.round
+    if card.all_done:            # everything done: the new goal starts a fresh card (owner 2026-12-12)
+        rnd, card.finished_at = rnd + 1, None
+    elif len(card.shown) >= MAX_GOALS:
         raise UserFacingError(FULL)
-    g = QuickGoal(card.next_id(), what, due)
+    g = QuickGoal(card.next_id(), what, due, round=rnd)
     card.goals.append(g)
     await interaction.response.defer(ephemeral=True, thinking=True)
     await _schedule_due(bot, card, g)
@@ -321,20 +332,23 @@ async def carry(bot, interaction, args) -> None:
     prev = await bot.repos.quick_cards.get(int(args[1]))
     if prev is None or prev.user_id != card.user_id:
         raise UserFacingError(NOT_YOURS)
-    room = MAX_GOALS - len(card.goals)
-    have = {g.what for g in card.goals}
+    rnd = card.round + 1 if card.all_done else card.round
+    if rnd != card.round:
+        card.finished_at = None
+    room = MAX_GOALS - len([g for g in card.goals if g.round == rnd])
+    have = {g.what for g in card.goals if g.round == rnd}
     moved = [g for g in prev.open_goals if g.what not in have][:room]
     for g in moved:
-        card.goals.append(QuickGoal(card.next_id(), g.what))     # old times have passed: no time on the new day
+        card.goals.append(QuickGoal(card.next_id(), g.what, round=rnd))   # old times have passed: no time today
     await interaction.response.edit_message(content=CARRIED.format(n=len(moved)), view=None)
     await repost(bot, card)
 
 
 def _list_view(card: QuickCard) -> discord.ui.View:
     v = c.view()
-    opts = [(g.what, str(g.id), "") for g in card.goals]
+    opts = [(g.what, str(g.id), "") for g in card.shown]
     c.select(v, c.cid("qg", "tick", card.id), opts, placeholder=DONE_PLACEHOLDER, multi=True, row=0,
-             defaults=[str(g.id) for g in card.goals if g.done])
+             defaults=[str(g.id) for g in card.shown if g.done])
     c.select(v, c.cid("qg", "rm", card.id), opts, placeholder=REMOVE_PLACEHOLDER, row=1)
     return v
 
@@ -352,7 +366,7 @@ async def open_list(bot, interaction, args) -> None:
 async def tick(bot, interaction, args) -> None:
     card = await _own_card(bot, interaction, args)
     chosen = {int(x) for x in c.select_values(interaction)}
-    for g in card.goals:
+    for g in card.shown:         # earlier rounds stay done
         was = g.done
         g.done = g.id in chosen
         if g.done and not was:
