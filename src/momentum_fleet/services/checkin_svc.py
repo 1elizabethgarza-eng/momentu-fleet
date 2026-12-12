@@ -16,7 +16,7 @@ from ..db.repos.checkins import DailyReport
 from ..db.repos.enrollments import Enrollment
 from ..db.repos.evidence import Evidence
 from ..domain import enrollment as enr
-from ..domain.calendar import WeekId, checkin_deadline, get_zone, is_on_time, local_date
+from ..domain.calendar import WeekId, checkin_deadline, get_zone, is_on_time, local_date, open_day
 from ..domain.checkin import (
     Entry,
     EntryStatus,
@@ -114,7 +114,7 @@ class Editor:
 
     @property
     def deadline(self) -> datetime:
-        return checkin_deadline(self.day, self.tz)
+        return checkin_deadline(self.day, self.tz, strict=self.enrollment.strict)
 
     @property
     def proof_mode(self) -> bool:
@@ -156,14 +156,16 @@ def reportable_dates(e: Enrollment, now: datetime) -> list[date]:
 
 
 def default_date(e: Enrollment, reported: set[date], now: datetime) -> date | None:
-    """Today when it can be reported, otherwise the week's last open date.
-
-    Check-ins are due the same day, so yesterday is always past its deadline by now.
-    """
+    """Before noon (normal mode), yesterday if it's still open and not checked in (owner 2026-12-10); otherwise
+    today when it can be reported, otherwise the week's last open date."""
     options = reportable_dates(e, now)
     if not options:
         return None
-    today = local_date(now, get_zone(e.timezone))
+    tz = get_zone(e.timezone)
+    today = local_date(now, tz)
+    first = open_day(now, tz, strict=e.strict)
+    if first != today and first in options and first not in reported:
+        return first
     return today if today in options else options[-1]
 
 
@@ -372,7 +374,7 @@ class CheckinService:
             if errs:
                 raise CheckinError(f"{by_key[x.goal_key].title}: {errs[0]}")
         e = ed.enrollment
-        on_time = is_on_time(ed.now, ed.day, ed.tz)
+        on_time = is_on_time(ed.now, ed.day, ed.tz, strict=ed.enrollment.strict)
         goal_ids = {g.lineage_key: g.goal_id for g in ed.goals}
         evidence = [Evidence(p.attachment_id, p.message_id, p.channel_id, goal_ids[p.goal_key], ed.day)
                     for p in ed.draft.proof if p.goal_key in ed.positive_keys()]

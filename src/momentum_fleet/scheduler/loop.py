@@ -67,6 +67,20 @@ class Worker:
 
     async def _before(self) -> None:
         await self.bot.wait_until_ready()
+        await self.cancel_retired()
+
+    async def cancel_retired(self) -> int:
+        """Messages the bot no longer sends (owner 2026-12-12: one noon reminder, no nudges, no strike warnings) but
+        that may still be queued from before the update: cancelled, never sent. Safe on every start."""
+        outbox, now, n = self.bot.repos.outbox, self.bot.clock.now(), 0
+        for prefix in ("remind:", "finalwarn:", "strictremind:", "buddy:nudge:", "buddy:half:"):
+            n += await outbox.cancel_prefix(prefix, now)
+        for item in await outbox.pending_prefix("strike:"):
+            if item.dedupe_key.endswith((":1", ":2")):
+                n += await outbox.cancel(item.dedupe_key, now) or 0
+        if n:
+            log.info("Cancelled %d retired queued message(s)", n)
+        return n
 
     def start(self) -> None:
         if not self.loop.is_running():
@@ -91,7 +105,6 @@ class Worker:
         await acc.end_pauses(now)
         await acc.queue_registration_reminders(now)
         await acc.queue_daily_reminders(now)
-        await acc.queue_strict_reminders(now)
         await acc.evaluate_strikes(now)
         await acc.finalize_due(now)
         await bot.buddy_svc.tick(now)
@@ -205,18 +218,24 @@ class Worker:
         names = await self.display_names(ids)
         streaks = await acc.finish_streaks(week, ids, preview)
         came_back = {u for u, _ in comebacks}
+        own = await bot.repos.members.personal_emojis(gid)        # their personal emoji, ⚓ by default (2026-12-12)
+
+        def emoji(u: int) -> str:
+            return own.get(u) or "⚓"
         people = [wi.PersonRow(x.rank, names[x.row.user_id], x.row.progress,
                                perfect=x.row.progress == 100 and x.row.punctuality == 100,
-                               streak=streaks.get(x.row.user_id, 0), comeback=x.row.user_id in came_back)
+                               streak=streaks.get(x.row.user_id, 0), comeback=x.row.user_id in came_back,
+                               emoji=emoji(x.row.user_id))
                   for x in rank(eligible)]
         progress = {r.user_id: r.progress for r in eligible}
         crews = []
         for g in await bot.repos.buddies.groups(gid, week):
             done = [u for u in g.members if u in progress]
             if done:
-                crews.append((sum((progress[u] for u in done), Fraction(0)) / len(done), tuple(names[u] for u in done)))
+                crews.append((sum((progress[u] for u in done), Fraction(0)) / len(done), tuple(names[u] for u in done),
+                              tuple(emoji(u) for u in done)))
         crews.sort(key=lambda c: -c[0])
-        crew_rows = [wi.CrewRow(1 + sum(1 for p, _ in crews if p > pct), n, pct) for pct, n in crews]
+        crew_rows = [wi.CrewRow(1 + sum(1 for p, _, _ in crews if p > pct), n, pct, e) for pct, n, e in crews]
         avg = sum(progress.values(), Fraction(0)) / len(progress) if progress else None
         lines = ["🔎 **PREVIEW — not posted**"] if preview else []
         lines += [messages.RECAP_TITLE.format(week=week, week_no=week.iso_week),
@@ -265,6 +284,7 @@ class Worker:
             "leaderboard_post": self._leaderboard_post, "buddy": self._buddy, "voice_call": self._voice_call,
             "pod_invite": self._pod_invite, "reminder": self._reminder, "qg_due": self._quick_due,
             "reminder_panel": self._reminder_panel, "monthly": self._monthly,
+            "delete_msg": self._delete_msg,
         }
         try:
             handler = handlers.get(item.kind)
@@ -323,6 +343,11 @@ class Worker:
         return await notify.send_private(self.bot, int(item.payload["user_id"]), item.payload["content"],
                                          item.payload.get("buttons", []),
                                          private_only=bool(item.payload.get("private_only")))
+
+    async def _delete_msg(self, item: OutboxItem) -> int:
+        """Delayed delete of quiet messages (the 🐪 Hump Day Hype reminder at 1 PM, owner 2026-12-10)."""
+        await notify.delete_sent(self.bot, int(item.payload["user_id"]), item.payload["keys"])
+        return 0
 
     async def _post(self, item: OutboxItem) -> int:
         await self._check_conditions(item.payload)
@@ -385,7 +410,7 @@ class Worker:
                     week=ctx.week, closes=format_local(registration_closes(ctx.week, tz), tz)))
         else:
             lines.append(messages.PAUSE_WINDOW_CLOSED.format(opens=format_local(ctx.next_opening, tz)))
-        return await notify.send_dm(bot, p.user_id, "\n\n".join(lines), [["Open Weekly Setup", "mf:su:open"]])
+        return await notify.to_goals_channel(bot, p.user_id, "\n\n".join(lines), [["Open Weekly Setup", "mf:su:open"]])
 
     async def _board_create(self, item: OutboxItem) -> int:
         bot = self.bot

@@ -15,18 +15,17 @@ RULES = (
     "your local time. Set your goals in **new-week-goals**. Sunday is sign-up day; your week starts Monday "
     "(eager to get going Sunday? Use **quick-goals** for that day). Missed sign-up? **Set Up My Week** offers a "
     "🌱 just-for-me week: your own tracker for the rest of the week, outside the challenge.\n"
-    "**2. Check in every required day.** Each day's check-in is due **by 11:59 PM the same day**, your "
-    "local time. A zero-progress check-in is valid and welcome.\n"
+    "**2. Check in every required day.** Each day's check-in is due **by noon the next day**, your "
+    "local time (⚔️ Strict: by 11:59 PM the same day). A zero-progress check-in is valid and welcome.\n"
     "**3. Proof or Honor.** Proof members share a photo of their wins in their channel; Honor members don't.\n"
     "**4. Three missed check-ins in a row** end your challenge for that week. A late report still counts as "
     "showing up. Rest days never count against you. **⚔️ Strict mode** (optional, chosen each week in your "
     "setup): one missed check-in ends that week's challenge.\n"
     "**5. Be a teammate.** Cheer people on with reactions and replies. Encouragement, never ridicule.\n"
-    "**6. Your accountability buddy 🤝** Every Monday around 1 PM you're put in a buddy group of three (sometimes two) "
-    "from this week's members. Once, at the start of the week, your buddy's goals and big why "
-    "show up in your channel (or your DMs, if you choose in **/buddy**). Cheer each other on with one tap, "
-    "any day. ⚔️ Strict members are paired together. Buddy groups stay the same all week: if you drop out, your "
-    "buddies see 💀 next to your name.\n"
+    "**6. Your boat ⛵** Every Monday around 1 PM you're put on a boat of three (sometimes two) "
+    "from this week's members. Tap **⛵ My Boat** on your card to see your boat-mates' goals and big why. "
+    "On Wednesday you can send them a Hump Day Hype. ⚔️ Strict members share a boat. Boats stay the same all "
+    "week: if you drop out, your boat-mates see 💀 next to your name.\n"
     "**7. Need a break?** Use **pause-vacation-button**. Feeling stuck? Try **mindset-reset**.\n\n"
     "Tap **Get Started** to introduce yourself, get your own goals channel, and set your time zone and mode."
 )
@@ -150,6 +149,25 @@ MINDSET = {
         "keep.\n"
         "**5. Picture the first day back** going simply and well.\n"
         "**6. Take one small step today.** Coming back is a victory on its own.",
+    ),
+    "slipping": (   # owner 2026-12-12; the goal types are placeholders until the owner's coaching list
+        "My goal keeps slipping",
+        "🎯 **When a goal keeps slipping** (about 5 minutes)\n\n"
+        "**1. Look at it plainly.** Which goal, and for how many weeks? Just the facts, no blame.\n"
+        "**2. Ask what kind of goal it is.** Something you repeat (a routine), something that must get done (an "
+        "obligation), or something new you're building (a stretch)? Routines need a cue, obligations need a time "
+        "slot, and stretches need a smaller first step.\n"
+        "**3. Find what really gets in the way:** time, energy, forgetting, it's too big, or something else has to "
+        "happen first.\n"
+        "**4. Fix the root, not just the number.**\n"
+        "⏰ Time → fewer days or a set time\n"
+        "🔋 Energy → a smaller version still counts\n"
+        "🧠 Forgetting → tie it to something you already do (\"after coffee\")\n"
+        "🏔️ Too big → start where you are, not where you wish you were\n"
+        "🚧 Something else comes first → that might be this week's real goal\n"
+        "**5. Picture a version you could hit 4 days out of 5.**\n"
+        "**6. Take one small step:** adjust the goal when you set up your week. A goal you hit builds more momentum "
+        "than one you miss.",
     ),
 }
 

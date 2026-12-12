@@ -25,7 +25,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-momentum_fleet = ["db/migrations/*.sql", "copy/*.md"]
+momentum_fleet = ["db/migrations/*.sql", "copy/*.md", "assets/twemoji/*.png", "assets/twemoji/LICENSE*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

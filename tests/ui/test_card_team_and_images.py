@@ -79,12 +79,14 @@ def test_card_view_button_label_follows_the_style():
 # ------------------------------------------------------------------ Your crew / Fleet
 
 
-async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot):
+async def test_crew_goals_then_boat_rank_after_pairing_and_hourly_refresh(bot):
+    """Owner 2026-12-10/12: all weekly %. Crew Goals = everyone still in; ⛵ Your Boat = the boat's average, ranked."""
     await tick_at(bot, chi(2027, 1, 4, 12))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0/8 · **Crew Goals**" in lines                      # 4 members x 2 goals today
+    assert "⬛⬛⬛⬛⬛  0% · **Crew Goals**" in lines
     assert lines[-1] == "🤝 Buddies are set Monday at 1 PM" and msg.embed.title.startswith("⚓ goals-41 · Week 1")
+    assert not any(getattr(x, "label", None) == "My Boat" for x in msg.view.children)
     await tick_at(bot, chi(2027, 1, 4, 13))               # Monday 1 PM pairing
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
     edits = len(msg.edits)
@@ -93,12 +95,15 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     await tick_at(bot, chi(2027, 1, 4, 14, 1))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0/2 · **Your Buddy**" in lines                             # me + buddy: singular
+    assert "⬛⬛⬛⬛⬛  0% · **⛵ Your Boat 🥇 1st**" in lines                      # every boat at 0%: tied first
     assert lines[-1] == " · ".join(f"👀 <#{500 + u}>" for u in sorted([A, buddy]))   # 👀 not yet (⛵ once in)
+    e_a = await bot.repos.enrollments.for_member_week(GUILD, A, W1)
+    assert f"mf:bd:boat:{W1}:{A}" in ids(msg.view)                                    # ⛵ My Boat
     edits = len(msg.edits)
     await tick_at(bot, chi(2027, 1, 4, 15, 2))            # nothing changed: no edit
     assert len(msg.edits) == edits
-    e = await bot.repos.enrollments.for_member_week(GUILD, D, W1)   # someone checks in: the Fleet line moves
+    other = next(u for u in (A, B, C, D) if u not in (A, buddy))
+    e = await bot.repos.enrollments.for_member_week(GUILD, other, W1)   # someone on the other boat checks in
     goal = (await bot.repos.enrollments.goals(e.id))[0]
     await bot.repos.checkins.publish(enrollment_id=e.id, local_date=W1.monday, required=True,
                                      submitted_at=chi(2027, 1, 4, 15), on_time=True,
@@ -107,7 +112,16 @@ async def test_fleet_line_before_pairing_then_crew_line_after_hourly_refresh(bot
     await tick_at(bot, chi(2027, 1, 4, 16, 3))
     assert len(msg.edits) == edits + 1
     lines = (await card(bot, A))[1].embed.description.split("\n")
-    assert "🟧⬛⬛⬛⬛  1/8 · **Crew Goals**" in lines                      # D's published goal counts
+    crew = next(x for x in lines if x.endswith("· **Crew Goals**"))
+    assert not crew.startswith("⬛⬛⬛⬛⬛  0%")                                      # their goal counts
+    assert any(x.endswith("· **⛵ Your Boat 🥈 2nd**") for x in lines)              # the other boat is ahead
+    assert e_a.id
+
+
+def test_rank_labels():
+    from momentum_fleet.services.tracker_svc import rank_label
+    assert [rank_label(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 22)] == [
+        "🥇 1st", "🥈 2nd", "🥉 3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]
 
 
 async def test_team_lines_skip_just_for_me_weeks(bot):

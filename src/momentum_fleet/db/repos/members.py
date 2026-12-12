@@ -92,6 +92,34 @@ class MemberRepo:
             await self.db.execute("UPDATE members SET card_color = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
                                   (square, ts(now), guild_id, user_id))
 
+    async def personal_emoji(self, guild_id: int, user_id: int) -> str | None:
+        """The member's own emoji (owner 2026-12-12); None = the default ⚓."""
+        row = await self.db.fetchone("SELECT personal_emoji FROM members WHERE guild_id = ? AND user_id = ?",
+                                     (guild_id, user_id))
+        return row["personal_emoji"] if row else None
+
+    async def personal_emojis(self, guild_id: int) -> dict[int, str]:
+        rows = await self.db.fetchall("SELECT user_id, personal_emoji FROM members WHERE guild_id = ? "
+                                      "AND personal_emoji IS NOT NULL", (guild_id,))
+        return {r["user_id"]: r["personal_emoji"] for r in rows}
+
+    async def set_personal_emoji(self, guild_id: int, user_id: int, emoji: str | None, now: datetime) -> None:
+        await self.ensure(guild_id, user_id, now)
+        async with self.db.transaction():
+            await self.db.execute("UPDATE members SET personal_emoji = ?, updated_at = ? WHERE guild_id = ? "
+                                  "AND user_id = ?", (emoji, ts(now), guild_id, user_id))
+
+    async def emoji_rules(self, guild_id: int) -> dict[str, bool]:
+        """Admin changes to the built-in blocked list: emoji -> blocked (True) or allowed (False)."""
+        rows = await self.db.fetchall("SELECT emoji, blocked FROM blocked_emoji WHERE guild_id = ?", (guild_id,))
+        return {r["emoji"]: bool(r["blocked"]) for r in rows}
+
+    async def set_emoji_rule(self, guild_id: int, emoji: str, blocked: bool, now: datetime) -> None:
+        async with self.db.transaction():
+            await self.db.execute("INSERT INTO blocked_emoji (guild_id, emoji, blocked, updated_at) VALUES (?, ?, ?, ?) "
+                                  "ON CONFLICT(guild_id, emoji) DO UPDATE SET blocked = excluded.blocked, "
+                                  "updated_at = excluded.updated_at", (guild_id, emoji, int(blocked), ts(now)))
+
     async def quote(self, guild_id: int, user_id: int, week: str) -> str:
         """The member's quote for the week ('' if none) (owner 2026-12-09)."""
         row = await self.db.fetchone("SELECT quote FROM week_quote WHERE guild_id = ? AND user_id = ? AND iso_week = ?",

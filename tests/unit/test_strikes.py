@@ -11,7 +11,7 @@ MON_FRI = D[:5]
 
 
 def deadline(d):
-    return cal.checkin_deadline(d, CHI)
+    return cal.checkin_deadline(d, CHI, strict=True)  # the strike rules on their own (same-day deadline)
 
 
 def at_deadline(i, seconds=0):

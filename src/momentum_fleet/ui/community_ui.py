@@ -77,6 +77,18 @@ async def post_rules_panel(bot: MomentumBot) -> int:
     return await _post_panel(bot, "read_rules", "rules_panel", txt.RULES, rules_view(), pin=True)
 
 
+async def refresh_mindset_panel(bot: MomentumBot) -> None:
+    """Edit the pinned Mindset Reset panel in place (new buttons; an edit never notifies). Never raises."""
+    ref = await bot.repos.messages.get(bot.cfg.guild.guild_id, "mindset_panel", "main")
+    if ref is None:
+        return
+    try:
+        ch = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
+        await ch.get_partial_message(ref[1]).edit(content=txt.MINDSET_PANEL, view=mindset_view())
+    except discord.HTTPException:
+        pass                                    # gone or not editable: /admin post-mindset-panel posts a new one
+
+
 async def post_mindset_panel(bot: MomentumBot) -> int:
     return await _post_panel(bot, "mindset_reset", "mindset_panel", txt.MINDSET_PANEL, mindset_view(), pin=True)
 
@@ -157,13 +169,7 @@ async def get_started_mode(bot, interaction, args) -> None:
     res = await bot.members_svc.set_prefs(_gid(bot, interaction), interaction.user.id, bot.clock.now(),
                                           timezone=tz, mode=mode)
     done = txt.GET_STARTED_DONE.format(timezone=res.timezone, mode=MODE_NAMES[str(mode)])
-    s = await bot.repos.guilds.get(_gid(bot, interaction))
-    if s is not None and s.buddies_enabled:  # last step: where buddy messages go
-        from ..texts import buddies as btxt
-        from .buddy_ui import get_started_delivery_view
-        await _edit_or_reply(interaction, f"{done}\n\n{btxt.GET_STARTED_DELIVERY}", get_started_delivery_view())
-        return
-    await _edit_or_reply(interaction, done, _setup_week_view())
+    await _edit_or_reply(interaction, done, _setup_week_view())   # owner 2026-12-12: no DMs, so no "where" step
 
 
 # ------------------------------------------------------------------ Mindset Reset (no storage, no logs)

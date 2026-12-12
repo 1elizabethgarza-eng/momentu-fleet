@@ -10,41 +10,38 @@ CHEERS = {  # key -> (button label, emoji, line the buddy receives)
     "corner": ("Still in your corner", "❤️", "❤️ {sender} is still in your corner."),
 }
 
-PAIRED_ONE = "🤝 **Your accountability buddy this week: {buddies}**"
-PAIRED_CREW = "🤝 **Your accountability buddies this week: {buddies}**"
-PAIRED_STRICT = "⚔️ You're a Strict buddy group: everyone here chose Strict mode this week."
+PAIRED = "⛵ **You're on a boat with {buddies} this week. Row together!**"   # owner 2026-12-12
+PAIRED_STRICT = "⚔️ You're a Strict boat: everyone here chose Strict mode this week."
+BOAT_HEADER = "⛵ **Your boat this week: {buddies}**"
+NO_BOAT = "⛵ You're not on a boat this week. Boats are made every Monday around 1 PM."
 GOALS_HEADER = "**{name}'s goals**"
 GOALS_MORE = "…and {n} more in their channel."
 NO_GOALS = "_(goals not available)_"
 BIG_WHY_OF = "💭 Their big why: *{why}*"
-PAIRED_NUDGE_ONE = (
-    "Your buddy's in your corner this week, and you're in theirs. Say hi today and share the one goal "
-    "you're most focused on. Even a quick emoji counts. 💛\n"
-    "Tap a button below to cheer them on any day of the week."
-)
-PAIRED_NUDGE_CREW = (
-    "You're a group of three this week. Start a group chat and each share the one goal you're most "
-    "focused on. Even a quick emoji counts. 💛\n"
-    "Tap a button below to cheer them on any day of the week."
-)
-PAIRED_FOOTER = (
-    "_Something wrong? **Report / ask for a swap** is private: only admins see it._"
-)
-
 SOLO_WEEK = (
     "🤝 **Accountability buddies this week**\n"
     "You're the only member this week, so there's no buddy to pair you with. You've still got this! 💪"
 )
 
-HALFWAY = "👋 **Halfway check, {member}!** The week is half over."
-HALFWAY_WHY = "💭 Remember why you started: *{why}*"
-HALFWAY_NO_WHY = "💭 {line}"
-HALFWAY_BUDDIES = "{buddies} {verb} in your corner. Send a quick cheer: it takes one tap."
-
-NUDGE = (
-    "💛 **Your buddy {buddy} could use a cheer today.**\n"
-    "A quick tap below lets them know someone's in their corner."
+# 🐪 Hump Day Hype, Wednesday 9 AM (owner 2026-12-10): the member writes their own message to their boat.
+HYPE = "🐪 **Hump Day Hype!** Send {buddies} a message to keep them going."
+HYPE_BUTTON = "✍️ Write my message"
+HYPE_LABEL = "Your message to your boat"
+HYPE_HINTS = (
+    "You've got this, one check-in at a time!",
+    "Missed you yesterday, let's get back at it today!",
+    "Proud of you for showing up this week.",
+    "Rooting for you, the Crew's got your back!",
 )
+HYPE_RECEIVED = "🐪 **Hump Day Hype from {sender}:** {note}"
+HYPE_SENT = "🐪 Sent to {buddies}!"
+HYPE_EMPTY = "Write a few words first. 🙂"
+HYPE_ALREADY = "You already sent your Hump Day Hype today. 💛"
+
+
+def hype_hint(user_id: int) -> str:
+    return HYPE_HINTS[user_id % len(HYPE_HINTS)]
+
 
 THANKS_PROMPT = (
     "🙏 **The week is wrapping up, {member}.**\n"
@@ -57,7 +54,7 @@ CHANGED = "🔄 **Your buddy for this week has changed:** you're now with {buddi
 CHANGED_STRICT_OUT = (
     "🔄 **Your buddy is out for this week.** You've joined {buddies}. Say hi! 👋"
 )
-JOINED_YOU = "👋 **{member} joined your buddy group this week.** Say hi and make them feel welcome!"
+JOINED_YOU = "👋 **{member} joined your boat this week.** Say hi and make them feel welcome!"
 NOW_SOLO = (
     "🔄 **Your buddy is out for this week**, and there's no other group to join right now. "
     "Finish the week strong: you've still got this! 💪"
@@ -69,24 +66,14 @@ STRICT_OUT_SELF = (
 
 # Settings (/buddy and Get Started)
 SETTINGS = (
-    "🤝 **Accountability buddy settings**\n"
-    "• Buddy: **{status}**\n"
-    "• Buddy messages go to: **{where}**\n"
+    "⛵ **Buddy settings**\n"
+    "• Buddies: **{status}**\n"
     "• Your big why: {why}\n\n"
-    "Every Monday around 1 PM you're paired with a buddy from this week's members."
+    "Every Monday around 1 PM you're put on a boat with buddies from this week's members."
 )
-WHERE = {"channel": "your personal channel", "dm": "your DMs"}
 STATUS_IN = "on (paired every Monday)"
 STATUS_OUT = "off (you won't be paired)"
 WHY_NONE = "_not set_"
-GET_STARTED_DELIVERY = (
-    "🤝 **One more thing: accountability buddies.**\n"
-    "Every Monday you're paired with a buddy who's in your corner for the week. "
-    "Where should buddy messages go?\n"
-    "• **My channel** (recommended): posted in your personal channel. No private chats with strangers needed.\n"
-    "• **DM**: sent to you privately.\n"
-    "You can change this any time with **/buddy**."
-)
 SAVED = "✅ Saved."
 NO_OPT_OUT = ("🤝 Buddies are part of the weekly challenge, so everyone gets one. "
               "Something wrong? Tap **Report / ask for a swap**.")
@@ -96,12 +83,12 @@ WHY_CLEARED = "✅ Your big why was cleared."
 WHY_LABEL = "What's your big why? (optional)"
 WHY_PLACEHOLDER = "e.g. More fun, vacation time and family time: more joy."
 WHY_HELP = (
-    "💭 **Big why:** the reason behind your goals. It comes back to you on Thursday, and your buddy sees it "
-    "on Monday. It carries over each week until you change it."
+    "💭 **Big why:** the reason behind your goals. Your buddies see it on ⛵ My Boat. It carries over each week "
+    "until you change it."
 )
-REVIEW_BUDDY_LINE = "🤝 On Monday you'll get an accountability buddy who's in your corner this week."
+REVIEW_BUDDY_LINE = "⛵ On Monday you'll be put on a boat with buddies who are in your corner this week."
 REVIEW_WHY = "💭 Big why: *{why}*"
-REVIEW_WHY_NONE = "💭 Big why: _not set_ (optional: it reminds you on Thursday why you started)."
+REVIEW_WHY_NONE = "💭 Big why: _not set_ (optional: your buddies see it on ⛵ My Boat)."
 
 # Buttons and replies
 NOT_YOURS = "These buttons belong to another member. 🙂"

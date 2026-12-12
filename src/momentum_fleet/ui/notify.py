@@ -19,6 +19,14 @@ class SkipDelivery(Exception):
     """The message is no longer needed (cancelled, already reported, already enrolled...)."""
 
 
+SKIP_LABEL = "Skip"
+
+
+def skip_button(user_id: int) -> list[str]:
+    """Skip on every quiet message in a member's channel: deletes it right away; only that member can use it."""
+    return [SKIP_LABEL, f"mf:msg:skip:{user_id}"]
+
+
 def buttons_view(buttons: Sequence[Sequence[str]]) -> discord.ui.View | None:
     if not buttons:
         return None
@@ -26,6 +34,8 @@ def buttons_view(buttons: Sequence[Sequence[str]]) -> discord.ui.View | None:
     for label, target in buttons:
         if target.startswith("http"):
             c.link(v, label, target)
+        elif label == SKIP_LABEL:
+            c.button(v, label, target)
         else:
             c.button(v, label, target, style=discord.ButtonStyle.primary)
     return v
@@ -42,52 +52,67 @@ async def send_dm(bot: MomentumBot, user_id: int, content: str, buttons: Sequenc
 
 
 async def send_buddy(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = ()) -> int:
-    """Buddy messages go where the member chose: their personal channel (default) or DMs.
-
-    If DMs are closed, the message is posted in their personal channel instead (and /admin pairs shows it).
-    In the channel only the member is pinged; buttons check who presses them.
-    """
-    gid = bot.cfg.guild.guild_id
-    profile = await bot.repos.buddies.profile(gid, user_id)
-    if profile.delivery == "dm":
-        try:
-            mid = await send_dm(bot, user_id, content, buttons)
-            if profile.dm_blocked:
-                await bot.repos.buddies.update_profile(gid, user_id, bot.clock.now(), dm_blocked=False)
-            return mid
-        except discord.Forbidden:
-            await bot.repos.buddies.update_profile(gid, user_id, bot.clock.now(), dm_blocked=True)
+    """Buddy messages go to the member's own goals channel, quietly (owner 2026-12-12: no DMs)."""
     return await to_goals_channel(bot, user_id, content, buttons)
 
 
 async def send_private(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = (), *,
                        private_only: bool = False) -> int:
-    """Reminders and notices: by DM, or the goals channel if the member chose it in /reminders.
-
-    If DMs are closed the notice goes to the goals channel instead, so it's never lost. ``private_only`` notices
-    (data deletion) are only ever sent by DM.
-    """
-    where = "dm" if private_only else await bot.repos.members.reminder_where(bot.cfg.guild.guild_id, user_id)
-    if where == "dm":
-        try:
-            return await send_dm(bot, user_id, content, buttons)
-        except discord.Forbidden:
-            if private_only:
-                raise
+    """Reminders and notices go to the member's own goals channel, quietly (owner 2026-12-12: no DMs).
+    ``private_only`` notices (the data-deletion confirmation) are the bot's only DM."""
+    if private_only:
+        return await send_dm(bot, user_id, content, buttons)
     return await to_goals_channel(bot, user_id, content, buttons)
 
 
-async def to_goals_channel(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = ()) -> int:
-    """Post in the member's own goals channel, pinging only them. Buttons check who presses them."""
-    channel = await bot.publisher.personal_channel(bot.cfg.guild.guild_id, user_id)
+async def to_goals_channel(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = (), *,
+                           silent: bool = True, skip: bool = True) -> int:
+    """Post in the member's own goals channel with their @name, silent by default (owner 2026-12-12: the red dot,
+    no sound), with a Skip button. Buttons check who presses them. A member without a goals channel gets nothing."""
+    try:
+        channel = await bot.publisher.personal_channel(bot.cfg.guild.guild_id, user_id)
+    except NoChannelError as exc:
+        raise SkipDelivery(str(exc)) from exc
+    if skip and not any(label == SKIP_LABEL for label, _ in buttons):
+        buttons = [*buttons, skip_button(user_id)]
     view = buttons_view(buttons)
     kwargs = {"allowed_mentions": discord.AllowedMentions(everyone=False, roles=False,
-                                                          users=[discord.Object(id=user_id)])}
+                                                          users=[discord.Object(id=user_id)]), "silent": silent}
     if view is not None:
         kwargs["view"] = view
-    text = content if f"<@{user_id}>" in content else f"<@{user_id}>\n{content}"
+    text = content if f"<@{user_id}>" in content else f"<@{user_id}> {content}"
     msg = await channel.send(text, **kwargs)
     return msg.id
+
+
+async def delete_sent(bot: MomentumBot, user_id: int, dedupe_keys: Sequence[str]) -> int:
+    """Delete delivered messages from the member's goals channel (reminders once done, owner 2026-12-12).
+    Pending ones are cancelled instead. Never raises."""
+    n, channel = 0, None
+    now = bot.clock.now()
+    for key in dedupe_keys:
+        item = await bot.repos.outbox.get(key)
+        if item is None:
+            continue
+        if item.status == "pending":
+            await bot.repos.outbox.cancel(key, now)
+            continue
+        if item.status != "sent" or not item.result_message_id:
+            continue
+        try:
+            channel = channel or await bot.publisher.personal_channel(bot.cfg.guild.guild_id, user_id)
+            await channel.get_partial_message(item.result_message_id).delete()
+            n += 1
+        except (discord.HTTPException, NoChannelError, KeyError):
+            pass                                    # already gone
+    return n
+
+
+async def delete_sent_prefix(bot: MomentumBot, user_id: int, prefix: str) -> int:
+    """delete_sent for every message whose outbox key starts with ``prefix``."""
+    keys = [i.dedupe_key for i in await bot.repos.outbox.sent_prefix(prefix)]
+    keys += [i.dedupe_key for i in await bot.repos.outbox.pending_prefix(prefix)]
+    return await delete_sent(bot, user_id, keys)
 
 
 async def post_to_id(bot: MomentumBot, channel_id: int, content: str, buttons: Sequence[Sequence[str]] = ()) -> int:

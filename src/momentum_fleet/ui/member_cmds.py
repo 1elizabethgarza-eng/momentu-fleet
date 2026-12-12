@@ -82,38 +82,6 @@ def register(bot: MomentumBot) -> None:
             return
         await interaction.response.send_message(describe(res, res.timezone), ephemeral=True)
 
-    @app_commands.command(name="reminders", description="Your daily check-in reminder: time, off, and DM or your channel")
-    @app_commands.describe(time="When to remind you, your local time (only if you haven't checked in yet)",
-                           where="Where your daily reminder goes",
-                           final_warning="When to warn you on a day one more miss would remove you from the challenge")
-    @app_commands.choices(time=[app_commands.Choice(name=label, value=value) for value, label in REMINDER_LABELS.items()],
-                          where=[app_commands.Choice(name=label, value=value) for value, label in WHERE_LABELS.items()],
-                          final_warning=[app_commands.Choice(name=label, value=value)
-                                         for value, label in WARNING_LABELS.items()])
-    @app_commands.guild_only()
-    async def reminders_cmd(interaction: discord.Interaction, time: app_commands.Choice[str] | None = None,
-                            where: app_commands.Choice[str] | None = None,
-                            final_warning: app_commands.Choice[str] | None = None) -> None:
-        from ..texts import messages
-        gid = interaction.guild_id or bot.cfg.guild.guild_id
-        now = bot.clock.now()
-        if time is not None:
-            await bot.repos.members.set_reminder_time(gid, interaction.user.id,
-                                                      None if time.value == "20:00" else time.value, now)
-        if where is not None:
-            await bot.repos.members.set_reminder_where(gid, interaction.user.id, where.value, now)
-        if final_warning is not None:
-            await bot.repos.members.set_warning_time(gid, interaction.user.id,
-                                                     None if final_warning.value == "18:00" else final_warning.value, now)
-        current = await bot.repos.members.reminder_time(gid, interaction.user.id) or "20:00"
-        text = messages.REMINDER_OFF if current == "off" else messages.REMINDER_AT.format(time=REMINDER_LABELS[current])
-        place = await bot.repos.members.reminder_where(gid, interaction.user.id)
-        text += "\n" + (messages.REMINDER_WHERE_CHANNEL if place == "channel" else messages.REMINDER_WHERE_DM)
-        warn = await bot.repos.members.warning_time(gid, interaction.user.id) or "18:00"
-        text += "\n" + messages.WARNING_AT.format(time=_hour_label(warn))
-        saved = time is not None or where is not None or final_warning is not None
-        await interaction.response.send_message(("✅ Saved. " if saved else "") + text, ephemeral=True)
-
     @app_commands.command(name="help", description="How Momentum Crew works")
     @app_commands.guild_only()
     async def help_cmd(interaction: discord.Interaction) -> None:
@@ -123,14 +91,14 @@ def register(bot: MomentumBot) -> None:
         await interaction.response.send_message(
             "**Momentum Crew**\n"
             "• `/setup`: set your time zone and Proof/Honor mode.\n"
-            "• `/timezone`: change your time zone for future weeks. `/reminders`: move, turn off or redirect your "
-            "daily reminder (DM or your goals channel), and pick your final-warning time.\n"
+            "• `/timezone`: change your time zone for future weeks.\n"
             "• `/weekly-setup`: set your goals for the week. `/checkin`: report a day. `/tracker`, `/history`.\n"
             "• Join each week from Sunday 12:00 AM until Monday 11:59 AM, your local time.\n"
-            "• Check in for each active day by 11:59 PM the same day.\n"
-            "• Optional ⚔️ Strict mode (in weekly setup): one missed check-in ends that week's challenge.\n"
-            "• 🤝 Every Monday around 1 PM you get an accountability buddy. `/buddy`: where buddy messages go "
-            "and your big why. `/intro`: edit your introduction card.\n"
+            "• Check in for each active day by noon the next day (11:59 AM).\n"
+            "• Optional ⚔️ Strict mode (in weekly setup): check in by 11:59 PM the same day; one missed check-in "
+            "ends that week's challenge.\n"
+            "• ⛵ Every Monday around 1 PM you're put on a boat with your buddies. `/buddy`: your big why. "
+            "`/intro`: edit your introduction card.\n"
             "• `/pause` and `/resume`: plan a break. `/mydata`: export your data or ask for deletion.\n"
             f"Full rules are in {where}.",
             ephemeral=True,
@@ -206,5 +174,5 @@ def register(bot: MomentumBot) -> None:
         from .tracker_ui import show_history
         await show_history(bot, interaction, interaction.guild_id, interaction.user.id)
 
-    for cmd in (setup_cmd, timezone_cmd, reminders_cmd, help_cmd, weekly_setup_cmd, checkin_cmd, tracker_cmd, history_cmd):
+    for cmd in (setup_cmd, timezone_cmd, help_cmd, weekly_setup_cmd, checkin_cmd, tracker_cmd, history_cmd):
         bot.tree.add_command(cmd, guild=guild)

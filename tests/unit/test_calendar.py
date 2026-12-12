@@ -63,14 +63,19 @@ def test_timezone_search_limits_and_matches():
     assert len(cal.search_timezones("a")) == 25
 
 
-# ---------------------------------------------------------------- check-in deadline (same day, 11:59 PM local)
+# ---------------------------------------------------------------- check-in deadline
+# Normal mode: noon the next day. Strict: 11:59 PM the same day (owner 2026-12-10).
 
 def test_deadline_chicago_boundary_seconds():
     d = date(2027, 1, 4)  # Monday
-    deadline = cal.checkin_deadline(d, CHI)
-    assert deadline == utc(2027, 1, 5, 6, 0)  # Tue 00:00 CST
-    assert cal.is_on_time(deadline - timedelta(seconds=1), d, CHI)   # Mon 23:59:59 on time
-    assert not cal.is_on_time(deadline, d, CHI)                       # Tue 00:00:00 late
+    deadline = cal.checkin_deadline(d, CHI, strict=False)
+    assert deadline == utc(2027, 1, 5, 18, 0)  # Tue 12:00 CST
+    assert cal.is_on_time(deadline - timedelta(seconds=1), d, CHI, strict=False)   # Tue 11:59:59 on time
+    assert not cal.is_on_time(deadline, d, CHI, strict=False)                       # Tue 12:00:00 late
+    strict = cal.checkin_deadline(d, CHI, strict=True)
+    assert strict == utc(2027, 1, 5, 6, 0)  # Tue 00:00 CST
+    assert cal.is_on_time(strict - timedelta(seconds=1), d, CHI, strict=True)
+    assert not cal.is_on_time(strict, d, CHI, strict=True)
 
 
 @pytest.mark.parametrize(
@@ -84,36 +89,45 @@ def test_deadline_chicago_boundary_seconds():
     ],
 )
 def test_deadline_international(tz, expected):
-    assert cal.checkin_deadline(date(2027, 1, 4), tz) == expected
+    assert cal.checkin_deadline(date(2027, 1, 4), tz, strict=True) == expected
+    assert cal.checkin_deadline(date(2027, 1, 4), tz, strict=False) == expected + timedelta(hours=12)
 
 
 def test_deadline_across_us_dst_start_is_not_24h_shortcut():
-    # US DST starts Sun 2027-03-14 at 2 AM. Sunday's check-in is due at Monday 00:00 CDT (05:00 UTC).
+    # US DST starts Sun 2027-03-14 at 2 AM. Sunday's Strict check-in is due at Monday 00:00 CDT (05:00 UTC).
     sat, sun = date(2027, 3, 13), date(2027, 3, 14)
-    assert cal.checkin_deadline(sat, CHI) == utc(2027, 3, 14, 6, 0)   # Sun 00:00 CST
-    assert cal.checkin_deadline(sun, CHI) == utc(2027, 3, 15, 5, 0)
-    assert cal.checkin_deadline(sun, CHI) - cal.checkin_deadline(sat, CHI) == timedelta(hours=23)
+    assert cal.checkin_deadline(sat, CHI, strict=True) == utc(2027, 3, 14, 6, 0)   # Sun 00:00 CST
+    assert cal.checkin_deadline(sun, CHI, strict=True) == utc(2027, 3, 15, 5, 0)
+    assert cal.checkin_deadline(sat, CHI, strict=False) == utc(2027, 3, 14, 17, 0)  # Sun 12:00 CDT
 
 
 def test_deadline_across_eu_dst_and_us_dst_end():
     # UK BST starts Sun 2027-03-28; US DST ends Sun 2027-11-07.
-    assert cal.checkin_deadline(date(2027, 3, 28), LON) == utc(2027, 3, 28, 23, 0)
-    assert cal.checkin_deadline(date(2027, 11, 6), CHI) == utc(2027, 11, 7, 5, 0)
-    assert cal.checkin_deadline(date(2027, 11, 7), CHI) == utc(2027, 11, 8, 6, 0)
+    assert cal.checkin_deadline(date(2027, 3, 28), LON, strict=True) == utc(2027, 3, 28, 23, 0)
+    assert cal.checkin_deadline(date(2027, 11, 6), CHI, strict=True) == utc(2027, 11, 7, 5, 0)
+    assert cal.checkin_deadline(date(2027, 11, 6), CHI, strict=False) == utc(2027, 11, 7, 18, 0)  # noon CST
 
 
-def test_sunday_checkin_due_sunday_midnight_and_equals_week_finalization():
+def test_sunday_normal_deadline_equals_week_finalization_monday_noon():
     w = WeekId(2027, 1)
-    assert cal.checkin_deadline(w.sunday, CHI) == cal.week_finalize_instant(w, CHI)
-    assert cal.week_finalize_instant(w, CHI) == utc(2027, 1, 11, 6, 0)
+    assert cal.checkin_deadline(w.sunday, CHI, strict=False) == cal.week_finalize_instant(w, CHI)
+    assert cal.week_finalize_instant(w, CHI) == utc(2027, 1, 11, 18, 0)
 
 
-def test_reminder_at_8pm_local_same_day_before_deadline():
+def test_one_reminder_two_hours_before_the_deadline():
     d = date(2027, 1, 4)
-    assert cal.reminder_instant(d, CHI) == utc(2027, 1, 5, 2, 0)
-    assert cal.reminder_instant(d, KOL) == utc(2027, 1, 4, 14, 30)
+    assert cal.reminder_due(d, CHI, strict=False) == utc(2027, 1, 5, 16, 0)   # Tue 10 AM
+    assert cal.reminder_due(d, CHI, strict=True) == utc(2027, 1, 5, 4, 0)     # Mon 10 PM
     for tz in (CHI, KOL, KTM, LON, AKL, HNL):
-        assert cal.reminder_instant(d, tz) < cal.checkin_deadline(d, tz)
+        for strict in (False, True):
+            gap = cal.checkin_deadline(d, tz, strict=strict) - cal.reminder_due(d, tz, strict=strict)
+            assert gap == timedelta(hours=2)
+
+
+def test_open_day_is_yesterday_until_noon_in_normal_mode():
+    assert cal.open_day(utc(2027, 1, 5, 17, 59), CHI, strict=False) == date(2027, 1, 4)   # Tue 11:59 AM
+    assert cal.open_day(utc(2027, 1, 5, 18, 0), CHI, strict=False) == date(2027, 1, 5)
+    assert cal.open_day(utc(2027, 1, 5, 17, 59), CHI, strict=True) == date(2027, 1, 5)
 
 
 # ---------------------------------------------------------------- registration window
@@ -156,5 +170,6 @@ def test_tracker_publish_monday_midnight():
 
 
 def test_display_formats():
-    assert cal.format_deadline(date(2027, 1, 4), CHI) == "Mon, Jan 4 · 11:59 PM"
+    assert cal.format_deadline(date(2027, 1, 4), CHI, strict=True) == "Mon, Jan 4 · 11:59 PM"
+    assert cal.format_deadline(date(2027, 1, 4), CHI, strict=False) == "Tue, Jan 5 · 11:59 AM"
     assert cal.format_date(date(2027, 1, 5)) == "Tue, Jan 5"

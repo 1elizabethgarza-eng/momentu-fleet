@@ -21,7 +21,6 @@ from ..db.repos.enrollments import Enrollment
 from ..domain import buddies as rules
 from ..domain.calendar import (
     WeekId,
-    checkin_deadline,
     get_zone,
     local_date,
     local_instant,
@@ -29,7 +28,6 @@ from ..domain.calendar import (
 )
 from ..domain.enrollment import EnrollmentStatus
 from ..render.layout import CONTENT_MAX, mention, truncate
-from ..texts import approved
 from ..texts import buddies as txt
 from .accountability_svc import AccountabilityService
 
@@ -127,8 +125,18 @@ class BuddyService:
         return cheer_buttons(week, user_id) + [["Report / ask for a swap", f"mf:bd:rep:{week}:{user_id}"]]
 
     async def pairing_text(self, week: WeekId, user_id: int, buddies: list[int], strict: bool) -> str:
-        head = (txt.PAIRED_ONE if len(buddies) == 1 else txt.PAIRED_CREW).format(buddies=names(buddies))
-        lines = [head, ""]
+        """Monday pairing message: the headline only (owner 2026-12-12); goals and big why are on ⛵ My Boat."""
+        lines = [txt.PAIRED.format(buddies=names(buddies))]
+        if strict:
+            lines.append(txt.PAIRED_STRICT)
+        return "\n".join(lines)
+
+    async def boat_text(self, week: WeekId, user_id: int) -> str:
+        """⛵ My Boat: the boat-mates' goals and big why (private, any day of the week)."""
+        buddies = await self.r.buddies.buddies_of(self.guild_id, week, user_id)
+        if not buddies:
+            return txt.NO_BOAT
+        lines = [txt.BOAT_HEADER.format(buddies=names(buddies)), ""]
         profiles = await self.r.buddies.profiles(self.guild_id, buddies)
         for b in buddies:
             lines.append(txt.GOALS_HEADER.format(name=mention(b)))
@@ -136,11 +144,7 @@ class BuddyService:
             if profiles[b].big_why:
                 lines.append(txt.BIG_WHY_OF.format(why=profiles[b].big_why))
             lines.append("")
-        lines.append(txt.PAIRED_NUDGE_ONE if len(buddies) == 1 else txt.PAIRED_NUDGE_CREW)
-        if strict:
-            lines.append(txt.PAIRED_STRICT)
-        lines += ["", txt.PAIRED_FOOTER]
-        return "\n".join(lines)
+        return truncate("\n".join(lines).strip(), CONTENT_MAX)
 
     # ------------------------------------------------------------------ scheduler entry point
 
@@ -153,7 +157,6 @@ class BuddyService:
                 continue
             # Owner 2026-12-09: crews stay as paired all week, in both modes. Whoever loses, withdraws or pauses
             # stays on their crew's card (💀 / ➖) and nobody is moved, so handle_departures no longer runs.
-            await self.queue_nudges(week, now)
             await self.queue_weekly(week, now)
 
     # ------------------------------------------------------------------ pairing
@@ -283,56 +286,26 @@ class BuddyService:
 
     # ------------------------------------------------------------------ nudges, halfway check, thank-you
 
-    async def queue_nudges(self, week: WeekId, now: datetime) -> int:
-        """Normal mode: the morning after a missed check-in, each buddy gets one 'could use a cheer' prompt."""
-        n = 0
-        groups = await self.r.buddies.groups(self.guild_id, week)
-        in_group = {u: g for g in groups for u in g.members}
-        es = [e for u in in_group if (e := await self._enrollment(week, u)) is not None
-              and e.status == EnrollmentStatus.ENROLLED and not e.strict]
-        dry_lost = await self.r.strikes.dry_run_lost([e.id for e in es]) if self.dry_run else set()
-        weeks = await self.acc.member_weeks(es)
-        for e in es:
-            if e.id in dry_lost:
-                continue
-            mw = weeks[e.id]
-            for d in mw.required:
-                deadline = checkin_deadline(d, mw.tz)
-                if d in mw.reports or d in mw.held or not deadline <= now < deadline + NUDGE_LOOKBACK:
-                    continue
-                for b in in_group[e.user_id].members:
-                    if b == e.user_id:
-                        continue
-                    btz = await self._tz(week, b)
-                    due = max(now, local_instant(d + timedelta(days=1), rules.NUDGE_TIME, btz))
-                    n += await self._queue(
-                        f"buddy:nudge:{self.guild_id}:{week}:{e.user_id}:{d}:{b}", b,
-                        txt.NUDGE.format(buddy=mention(e.user_id)), now, due=due,
-                        not_after=local_instant(d + timedelta(days=2), time(0), btz),
-                        buttons=cheer_buttons(week, b), week=week,
-                        extra={"unless_reported": [e.id, d.isoformat()]})
-        return n
-
     async def queue_weekly(self, week: WeekId, now: datetime) -> int:
-        """Thursday halfway check (with the member's own big why) and the Sunday thank-your-buddy prompt."""
+        """🐪 Hump Day Hype on Wednesday 9 AM (owner 2026-12-10) and the Sunday thank-your-buddy prompt.
+
+        The Hype reminder deletes itself once the message is sent or skipped, otherwise at 1 PM."""
         n = 0
         for g in await self.r.buddies.groups(self.guild_id, week):
             if len(g.members) < 2:
                 continue
-            profiles = await self.r.buddies.profiles(self.guild_id, list(g.members))
             for u in g.members:
                 tz = await self._tz(week, u)
                 others = [m for m in g.members if m != u]
                 half = rules.halfway_instant(week, tz)
-                if half <= now < local_instant(week.monday + timedelta(days=4), time(0), tz):
-                    why = profiles[u].big_why
-                    lines = [txt.HALFWAY.format(member=mention(u)),
-                             txt.HALFWAY_WHY.format(why=why) if why else txt.HALFWAY_NO_WHY.format(
-                                 line=approved.PRINCIPLE),
-                             txt.HALFWAY_BUDDIES.format(buddies=names(others), verb="is" if len(others) == 1 else "are")]
-                    n += await self._queue(f"buddy:half:{self.guild_id}:{week}:{u}", u, "\n\n".join(lines), now,
-                                           not_after=local_instant(week.monday + timedelta(days=4), time(0), tz),
-                                           buttons=cheer_buttons(week, u), week=week)
+                gone = rules.hype_ends(week, tz)
+                if half <= now < gone:
+                    key = self.hype_key(week, u)
+                    if await self._queue(key, u, txt.HYPE.format(buddies=names(others)), now, not_after=gone,
+                                         buttons=[[txt.HYPE_BUTTON, f"mf:bd:hh:{week}:{u}"]], week=week):
+                        n += 1
+                        await self.r.outbox.enqueue(dedupe_key=f"{key}:del", kind="delete_msg", guild_id=self.guild_id,
+                                                    payload={"user_id": u, "keys": [key]}, due=gone, now=now)
                 thanks = rules.thanks_instant(week, tz)
                 until = week_finalize_instant(week, tz)
                 if thanks <= now < until:
@@ -364,6 +337,29 @@ class BuddyService:
                 keys.append(key)
         if not sent:
             raise BuddyError(txt.CHEER_ALREADY)
+        return sent, keys
+
+    def hype_key(self, week: WeekId, user_id: int) -> str:
+        return f"buddy:hype:{self.guild_id}:{week}:{user_id}"
+
+    async def hype(self, week: WeekId, sender: int, note: str, now: datetime) -> tuple[list[int], list[str]]:
+        """The member's own Hump Day Hype message to everyone on their boat."""
+        buddies = await self.r.buddies.buddies_of(self.guild_id, week, sender)
+        if not buddies:
+            raise BuddyError(txt.NOT_PAIRED)
+        note = " ".join(note.split())[:300]
+        if not note:
+            raise BuddyError(txt.HYPE_EMPTY)
+        content = txt.HYPE_RECEIVED.format(sender=mention(sender), note=note)
+        today = local_date(now, await self._tz(week, sender))
+        sent, keys = [], []
+        for b in buddies:
+            key = f"buddy:hyped:{self.guild_id}:{week}:{sender}:{b}:{today}"
+            if await self._queue(key, b, content, now, week=week):
+                sent.append(b)
+                keys.append(key)
+        if not sent:
+            raise BuddyError(txt.HYPE_ALREADY)
         return sent, keys
 
     async def thank(self, week: WeekId, sender: int, note: str, now: datetime) -> tuple[list[int], list[str]]:
@@ -409,16 +405,12 @@ class BuddyService:
             return [f"**Buddies · {week}:** not paired yet.{when}"]
         slots = await self.r.buddies.slots(self.guild_id, week)
         groups = await self.r.buddies.groups(self.guild_id, week)
-        ids = sorted({s.user_id for s in slots})
-        profiles = await self.r.buddies.profiles(self.guild_id, ids)
         lines = [f"**Buddies · {week}** ({len(groups)} group(s))"]
         moved = {s.user_id: s.reason for s in slots if s.status == "active" and s.moved}
         for i, g in enumerate(groups, 1):
             tags = []
             for u in g.members:
                 t = mention(u)
-                if profiles[u].delivery == "dm":
-                    t += " ✉️" + ("⚠️" if profiles[u].dm_blocked else "")
                 if u in moved:
                     t += f" (moved: {moved[u]})"
                 tags.append(t)
@@ -433,7 +425,6 @@ class BuddyService:
         if reports:
             lines.append("**Open reports:** " + "; ".join(
                 f"#{r.id} {mention(r.reporter_id)} ({r.week})" + (f": {r.note}" if r.note else "") for r in reports))
-        lines.append("_✉️ = gets buddy messages by DM · ⚠️ = DMs closed, using their channel_")
         return lines
 
     async def _all_profiles(self) -> dict[int, BuddyProfile]:

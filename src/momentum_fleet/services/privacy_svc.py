@@ -54,7 +54,7 @@ class PrivacyService:
 
     async def export(self, user_id: int, now: datetime) -> dict[str, Any]:
         g, u = self.guild_id, user_id
-        member = await self._rows("SELECT user_id, personal_channel_id, created_at FROM members "
+        member = await self._rows("SELECT user_id, personal_channel_id, personal_emoji, created_at FROM members "
                                   "WHERE guild_id = ? AND user_id = ?", (g, u))
         weeks = []
         for e in await self._rows("SELECT * FROM enrollment WHERE guild_id = ? AND user_id = ? ORDER BY iso_week",

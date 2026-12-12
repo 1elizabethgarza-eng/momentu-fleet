@@ -122,14 +122,39 @@ async def test_month_end_check_and_keep_raise_lower(bot):  # noqa: F811
     from momentum_fleet.ui.monthly_ui import review_message
     await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
     [g] = await bot.setup_svc.monthly.goals(GUILD, USER)
-    text, view = await review_message(bot, GUILD, USER, "2027-01")
-    assert "January is done" in text and "0/200" in text and "want to try" in text      # gentle lower nudge
+    text, view = await review_message(bot, GUILD, USER, "2027-01", date(2027, 1, 31))
+    assert "February starts this week" in text and "0/200" in text and "on pace for **0**" in text
+    assert "want to try" in text                                                          # gentle lower nudge
     assert f"mf:mo:set:{USER}:{g.id}:2027-02:200" in ids(view)
     i = await press(bot, f"mf:mo:set:{USER}:{g.id}:2027-02:150")
     assert "150 calls" in i.last() and "February" in i.last()
     assert await bot.setup_svc.monthly.target(g, "2027-02") == 150
     assert await bot.setup_svc.monthly.target(g, "2027-03") == 150                     # it carries on
     assert await bot.setup_svc.monthly.target(g, "2027-01") == 200
+
+
+def test_monthly_check_goes_out_the_sunday_before_the_week_of_the_1st():
+    from momentum_fleet.ui.monthly_ui import check_month
+    assert check_month(date(2027, 1, 31)) == "2027-01"     # Sun Jan 31: the week of Mon Feb 1
+    assert check_month(date(2027, 2, 28)) == "2027-02"     # Sun Feb 28: the week of Mon Mar 1
+    assert check_month(date(2027, 3, 28)) == "2027-03"     # Sun Mar 28: the week of Mon Mar 29 has Apr 1
+    assert check_month(date(2027, 3, 21)) is None
+    assert check_month(date(2027, 4, 1)) is None           # never on the 1st itself
+    assert check_month(date(2027, 1, 30)) is None          # Saturdays never
+
+
+async def test_monthly_check_is_queued_for_sunday_8am(bot):  # noqa: F811
+    from momentum_fleet.ui.monthly_ui import queue
+    await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
+    sun_7am = datetime(2027, 1, 31, 13, 0, tzinfo=UTC)                 # Sun Jan 31, 7 AM Chicago
+    await queue(bot, sun_7am)
+    assert await bot.repos.outbox.get(f"monthly:review:{GUILD}:{USER}:2027-01") is None
+    await queue(bot, sun_7am + timedelta(hours=1))
+    item = await bot.repos.outbox.get(f"monthly:review:{GUILD}:{USER}:2027-01")
+    assert item.next_attempt_utc == sun_7am + timedelta(hours=1)
+    assert item.not_after_utc == datetime(2027, 2, 1, 18, 0, tzinfo=UTC)   # until sign-up closes Monday noon
+    await queue(bot, datetime(2027, 2, 1, 14, 0, tzinfo=UTC))           # Feb 1: no old-style check any more
+    assert await bot.repos.outbox.get(f"monthly:review:{GUILD}:{USER}:2027-01") is not None
 
 
 async def test_offer_after_the_first_week_once(bot):  # noqa: F811
@@ -165,7 +190,7 @@ async def test_intro_cards_get_the_button_once_after_deploy(bot):  # noqa: F811
     from momentum_fleet.ui.monthly_ui import queue
     await queue(bot, bot.clock.now())
     await queue(bot, bot.clock.now())
-    item = await bot.repos.outbox.get(f"monthly:intros:{GUILD}:v2")
+    item = await bot.repos.outbox.get(f"monthly:intros:{GUILD}:v3")
     assert item is not None and item.payload == {"what": "intros"}
 
 
@@ -192,7 +217,7 @@ async def test_goals_cards_are_redrawn_once_after_deploy(bot):  # noqa: F811
     from momentum_fleet.ui.monthly_ui import deliver, queue
     eid = await enroll_via_ui(bot)
     await queue(bot, bot.clock.now())
-    item = await bot.repos.outbox.get(f"monthly:trackers:{GUILD}:v3")
+    item = await bot.repos.outbox.get(f"monthly:trackers:{GUILD}:v4")
     assert item is not None and item.payload == {"what": "trackers"}
     calls = []
     real = bot.publisher.refresh_tracker

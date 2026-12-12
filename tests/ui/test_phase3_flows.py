@@ -102,6 +102,11 @@ def posts(bot, cid):
     return list(bot.channels[cid].messages.values())
 
 
+def mine(bot, text):
+    """Messages in the member's own goals channel containing ``text``."""
+    return [m for m in posts(bot, PERSONAL) if m.content and text in m.content]
+
+
 async def report(bot, eid, d, at, on_time=True):
     await bot.repos.checkins.publish(enrollment_id=eid, local_date=d, required=True, submitted_at=at, on_time=on_time,
                                      entries=[], goal_ids={})
@@ -110,51 +115,50 @@ async def report(bot, eid, d, at, on_time=True):
 # ------------------------------------------------------------------ reminders and strikes
 
 
-async def test_reminder_dm_and_cancel_when_reported(live):
+async def test_reminder_in_their_channel_quietly_and_cancelled_when_reported(live):
+    from momentum_fleet.texts import messages
     eid = await enroll_via_ui(live)
     await tick_at(live, chi(2027, 1, 4, 20))
-    assert len(dms(live)) == 1 and "THE CLOCK IS TICKING" in dms(live)[0]
-    assert ids(live.fake_users[USER].dms[0].view) == [f"mf:ci:open:{eid}:2027-01-04"]
+    assert mine(live, "Until noon") == []                                 # no 8 PM reminder any more
+    await tick_at(live, chi(2027, 1, 5, 10))
+    [r] = mine(live, "Until noon")
+    assert r.content == f"<@{USER}> " + messages.NOON_REMINDER.format(date="Mon, Jan 4")
+    assert r.silent and dms(live) == []                                   # the red dot, no sound, no DM
+    assert ids(r.view) == [f"mf:ci:open:{eid}:2027-01-04", f"mf:msg:skip:{USER}"]
     # Tuesday's reminder is queued, then the member reports before it goes out
-    await live.accountability.queue_daily_reminders(chi(2027, 1, 5, 20))
-    await report(live, eid, W1.monday.replace(day=5), chi(2027, 1, 5, 19))
-    key = f"remind:{GUILD}:{USER}:{W1}:2027-01-05"
+    await live.accountability.queue_daily_reminders(chi(2027, 1, 6, 10))
+    await report(live, eid, W1.monday.replace(day=5), chi(2027, 1, 6, 9))
+    key = f"noonremind:{GUILD}:{USER}:{W1}:2027-01-05"
     await live.worker.deliver(key)
-    assert (await live.repos.outbox.get(key)).status == "cancelled" and len(dms(live)) == 1
+    assert (await live.repos.outbox.get(key)).status == "cancelled" and len(mine(live, "Until noon")) == 1
 
 
-async def test_live_strikes_dm_then_targeted_public_warning_then_lost(live):
-    await enroll_via_ui(live)
-    await tick_at(live, chi(2027, 1, 5, 0))
-    assert not any("No check-in yesterday" in (m.content or "") for m in posts(live, PERSONAL))   # quiet night
-    await tick_at(live, chi(2027, 1, 5, 8))
-    notice = [m for m in posts(live, PERSONAL) if m.content and "No check-in yesterday" in m.content]
-    assert len(notice) == 1 and not any("No check-in" in t for t in dms(live))   # their channel, not a DM
-    assert "only you were notified" in notice[0].content
-    await tick_at(live, chi(2027, 1, 6, 0))
-    assert not any("at risk" in (m.content or "") for m in posts(live, STATUS_CH))
-    await tick_at(live, chi(2027, 1, 6, 8))
-    warn = [m for m in posts(live, STATUS_CH) if m.content and "at risk" in m.content]
-    assert len(warn) == 1 and f"<@{USER}>" in warn[0].content
-    am = warn[0].allowed_mentions
-    assert not am.everyone and not am.roles and [u.id for u in am.users] == [USER]
-    await tick_at(live, chi(2027, 1, 7, 8))
-    assert sum(1 for m in posts(live, STATUS_CH) if m.content and "CHALLENGE LOST" in m.content) == 1
-    await tick_at(live, chi(2027, 1, 7, 8, 1))
-    assert sum(1 for m in posts(live, STATUS_CH) if m.content and "CHALLENGE LOST" in m.content) == 1
+async def test_three_misses_take_them_out_quietly_with_a_way_back(live):
+    from momentum_fleet.texts import messages
+    eid = await enroll_via_ui(live)
+    for day in (5, 6, 7):
+        await tick_at(live, chi(2027, 1, day, 12))                         # each day's deadline: noon the next day
+    assert (await live.repos.enrollments.get(eid)).status.value == "lost"
+    assert not any("at risk" in (m.content or "") or "CHALLENGE LOST" in (m.content or "")
+                   for m in posts(live, STATUS_CH))                          # normal mode: nothing public
+    [back] = mine(live, messages.OUT_COMEBACK[:20])
+    assert ids(back.view) == [f"mf:rc:back:{eid}", f"mf:rc:mind:{eid}", f"mf:rc:skip:{eid}"]
+    await tick_at(live, chi(2027, 1, 7, 12, 1))
+    assert len(mine(live, messages.OUT_COMEBACK[:20])) == 1 and dms(live) == []
 
 
-async def test_dry_run_posts_nothing_public_and_sends_no_strike_dms(dry):
+async def test_dry_run_posts_nothing_public_and_takes_no_one_out(dry):
+    from momentum_fleet.texts import messages
     eid = await enroll_via_ui(dry)
-    for day in (4, 5, 6):
-        await tick_at(dry, chi(2027, 1, day, 20))
-        await tick_at(dry, chi(2027, 1, day + 1, 0))
-    await tick_at(dry, chi(2027, 1, 11, 1))
+    for day in (5, 6, 7):
+        await tick_at(dry, chi(2027, 1, day, 10))
+        await tick_at(dry, chi(2027, 1, day, 12))
+    await tick_at(dry, chi(2027, 1, 11, 13))
     assert posts(dry, STATUS_CH) == [] and leaderboards(dry) == []
-    assert all("THE CLOCK IS TICKING" in t for t in dms(dry)) and len(dms(dry)) == 2  # reminders only
-    last = [m for m in posts(dry, PERSONAL) if m.content and "to stay in this week's challenge" in m.content]
-    assert len(last) == 1 and "Wed, Jan 6" in last[0].content           # day 3: the final warning instead
-    assert not any("No check-in yesterday" in (m.content or "") for m in posts(dry, PERSONAL))   # no strike notices
+    reminders = [m.content for m in posts(dry, PERSONAL) if m.content and m.content.startswith(f"<@{USER}> ")
+                 and ("Until noon" in m.content or "counting on you" in m.content)]
+    assert len(reminders) == 3 and reminders[-1].endswith(messages.LAST_CHANCE_LINE.format(date="Wed, Jan 6"))
+    assert mine(dry, messages.OUT_COMEBACK[:20]) == []                    # no way-back message: nobody is out
     assert (await dry.repos.enrollments.get(eid)).status.value == "enrolled"
     assert len(await dry.repos.strikes.for_enrollment(eid)) == 3
 
@@ -182,21 +186,21 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
     eid = await enroll_via_ui(live)
     for d in range(4, 9):
         await report(live, eid, W1.monday.replace(day=d), chi(2027, 1, d, 20))
-    await tick_at(live, chi(2027, 1, 11, 8, 4))
-    assert leaderboards(live) == []                       # Monday 8 AM + 5 min: no pings at night
-    await tick_at(live, chi(2027, 1, 11, 8, 5))
+    await tick_at(live, chi(2027, 1, 11, 12, 4))
+    assert leaderboards(live) == []                       # results after Monday noon (+ 5 min)
+    await tick_at(live, chi(2027, 1, 11, 12, 5))
     lb = leaderboards(live)
     assert len(lb) == 1 and "MOMENTUM WEEKLY · Week 1" in lb[0].content and "🧠" in lb[0].content
     assert [f.filename for f in lb[0].files] == ["crew-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
-    await tick_at(live, chi(2027, 1, 11, 8, 10))
+    await tick_at(live, chi(2027, 1, 11, 12, 10))
     assert lb[0].edits == []  # nothing changed: no edit
     goal = (await live.repos.enrollments.goals(eid))[0]
     from momentum_fleet.domain.checkin import Entry, EntryStatus
     await live.repos.checkins.publish(enrollment_id=eid, local_date=W1.monday, required=True,
-                                      submitted_at=chi(2027, 1, 11, 9), on_time=False,
+                                      submitted_at=chi(2027, 1, 11, 13), on_time=False,
                                       entries=[Entry(goal.lineage_key, W1.monday, EntryStatus.DONE)],
                                       goal_ids={goal.lineage_key: goal.goal_id})
-    await tick_at(live, chi(2027, 1, 11, 9, 1))
+    await tick_at(live, chi(2027, 1, 11, 13, 1))
     assert len(lb[0].edits) == 1 and len(lb[0].edits[0]["attachments"]) == 2   # images redrawn in place
     assert len(leaderboards(live)) == 1
 
@@ -216,11 +220,12 @@ async def test_pause_via_buttons_and_single_welcome_back(live):
     i = await press(live, "mf:pz:form:0", modal=True, fields={"start": "2027-01-12", "ret": "soon"})
     assert "YYYY" not in i.last() and "2027-01-18" in i.last()
     await tick_at(live, chi(2027, 1, 20, 8, 59))
-    assert dms(live) == []
+    assert mine(live, "Welcome back") == []
     await tick_at(live, chi(2027, 1, 20, 9))
     await tick_at(live, chi(2027, 1, 20, 10))
-    assert len(dms(live)) == 1 and "Welcome back" in dms(live)[0] and "opens" in dms(live)[0]
-    assert ids(live.fake_users[USER].dms[0].view) == ["mf:su:open"]
+    [back] = mine(live, "Welcome back")                                   # in their channel, not a DM
+    assert "opens" in back.content and dms(live) == []
+    assert ids(back.view) == ["mf:su:open", f"mf:msg:skip:{USER}"]
     assert await live.repos.enrollments.for_member(GUILD, USER) == []
 
 
@@ -228,7 +233,7 @@ async def test_welcome_back_not_sent_on_a_later_day(live):
     i = await press(live, "mf:pz:form:0", modal=True, fields={"start": "2027-01-12", "ret": "2027-01-20"})
     await press(live, [x for x in ids(i.view()) if x.startswith("mf:pz:ok")][0])
     await tick_at(live, chi(2027, 1, 21, 9))  # bot was down all of the return date
-    assert dms(live) == []
+    assert mine(live, "Welcome back") == []
 
 
 async def test_resume_cancels_welcome_back(live):
@@ -237,7 +242,7 @@ async def test_resume_cancels_welcome_back(live):
     i = await press(live, "mf:pz:back")
     assert "Welcome back! Your pause is cancelled." in i.last()
     await tick_at(live, chi(2027, 1, 20, 9))
-    assert dms(live) == []
+    assert mine(live, "Welcome back") == []
 
 
 async def test_admin_review_buttons_are_admin_only(live):
@@ -251,7 +256,7 @@ async def test_admin_review_buttons_are_admin_only(live):
     assert "Only Momentum Crew admins" in i.last()
     i = await press(live, f"mf:pr:dec:{x.id}:approve", user=1)  # guild owner
     assert "Done (approve)" in i.last()
-    assert any("won't count against you" in t for t in dms(live))
+    assert mine(live, "won't count against you")
 
 
 async def test_dm_buttons_work_without_guild_id(live):
@@ -279,12 +284,13 @@ async def test_startup_records_outage(tmp_path):
         await b.db.close()
 
 
-async def test_strict_mode_monday_reminder_dm_delivered(live):
+async def test_strict_reminder_at_10pm_in_their_channel(live):
+    from momentum_fleet.texts import messages
     eid = await enroll_via_ui(live)
     e = await live.repos.enrollments.get(eid)
     await live.repos.enrollments.replace_goals(eid, await live.repos.enrollments.goals(eid), e.version, SUN_9AM,
                                                strict=True)
     await tick_at(live, chi(2027, 1, 4, 9))
-    assert any("STRICT MODE IS ON" in t for t in dms(live))
-    await tick_at(live, chi(2027, 1, 4, 9, 5))
-    assert sum("STRICT MODE IS ON" in t for t in dms(live)) == 1
+    assert posts(live, PERSONAL) == [] or not mine(live, "STRICT")      # no Monday "Strict mode is on" message
+    await tick_at(live, chi(2027, 1, 4, 22))
+    assert len(mine(live, messages.STRICT_LAST_CHANCE.format(date="Mon, Jan 4"))) == 1

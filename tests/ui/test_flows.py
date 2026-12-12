@@ -55,7 +55,7 @@ class FakeMessage:
 
     async def edit(self, **kw):
         self.edits.append(kw)
-        for k in ("content", "embed"):
+        for k in ("content", "embed", "view"):
             if k in kw:
                 setattr(self, k, kw[k])
         if "embeds" in kw:                       # the goals card: badge + goals; .embed is the goals part

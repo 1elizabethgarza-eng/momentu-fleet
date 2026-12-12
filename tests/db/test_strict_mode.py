@@ -79,14 +79,16 @@ async def test_strict_member_loses_at_first_missed_deadline(repos, svc):
     a = AccountabilityService(repos, svc, GUILD, False)
     assert await a.evaluate_strikes(chi(2027, 1, 4, 23, 59)) == []
     out = await a.evaluate_strikes(chi(2027, 1, 5, 0))
-    assert sorted(x.split(" · ")[0] for x in out) == ["stage 1", "stage 3"]
+    assert [x.split(" · ")[0] for x in out] == ["stage 3"]   # normal mode: Monday is due Tuesday noon
     assert (await repos.enrollments.get(strict_e.id)).status == EnrollmentStatus.LOST
     assert (await repos.enrollments.get(normal_e.id)).status == EnrollmentStatus.ENROLLED
     lost = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{MON}:3")
-    assert lost.kind == "post" and lost.payload["content"] == (
-        messages.STRICT_CHALLENGE_LOST.format(member=f"<@{USER}>") + "\n\n" + messages.COMEBACK_LINE)
+    assert lost.kind == "post" and lost.payload["content"] == messages.STRICT_CHALLENGE_LOST.format(member=f"<@{USER}>")
+    assert lost.next_attempt_utc == chi(2027, 1, 5, 8)   # a midnight miss is told at 8 AM
+    back = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{MON}:3:comeback")   # the way back in, privately
+    assert back.kind == "dm" and back.payload["content"] == messages.OUT_COMEBACK_STRICT.format(date="Mon, Jan 4")
     assert await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{MON}:1") is None  # no warning first
-    assert await a.evaluate_strikes(chi(2027, 1, 6, 0)) == ["stage 2 · <@43> · 2027-W01 · Tue, Jan 5"]
+    assert await a.evaluate_strikes(chi(2027, 1, 6, 0)) == ["stage 1 · <@43> · 2027-W01 · Mon, Jan 4"]
 
 
 async def test_strict_dry_run_records_loss_without_changing_status(repos, svc):
@@ -126,29 +128,14 @@ def test_strict_loss_text_keeps_the_approved_closing():
     assert messages.STRICT_CHALLENGE_LOST.endswith(closing)
 
 
-async def test_monday_strict_reminder_once_for_strict_members_only(repos, svc):
+async def test_strict_reminder_at_10pm_same_day(repos, svc):
     await join(svc, strict=True)
     await join(svc, OTHER)
     a = AccountabilityService(repos, svc, GUILD, True)  # private reminders are sent even in DRY_RUN
-    assert await a.queue_strict_reminders(chi(2027, 1, 4, 8, 59)) == 0
-    assert await a.queue_strict_reminders(chi(2027, 1, 4, 9)) == 1
-    assert await a.queue_strict_reminders(chi(2027, 1, 4, 15)) == 0  # deduped
-    item = await repos.outbox.get(f"strictremind:{GUILD}:{USER}:{W1}")
-    assert item.kind == "dm" and item.payload["user_id"] == USER
-    assert "STRICT MODE IS ON" in item.payload["content"] and "Mon, Jan 4 · 11:59 PM" in item.payload["content"]
+    assert await a.queue_daily_reminders(chi(2027, 1, 4, 21, 59)) == 0
+    assert await a.queue_daily_reminders(chi(2027, 1, 4, 22)) == 1     # Strict only: normal is Tuesday 10 AM
+    item = await repos.outbox.get(f"noonremind:{GUILD}:{USER}:{W1}:{MON}")
+    assert item.kind == "dm" and item.payload["content"] == messages.STRICT_LAST_CHANCE.format(date="Mon, Jan 4")
     assert item.not_after_utc == chi(2027, 1, 5, 0)
-    assert await repos.outbox.get(f"strictremind:{GUILD}:{OTHER}:{W1}") is None
-
-
-async def test_strict_turned_on_monday_morning_still_reminded(repos, svc):
-    mon_8am = chi(2027, 1, 4, 8)
-    e = await join(svc, now=mon_8am)
-    a = AccountabilityService(repos, svc, GUILD, False)
-    assert await a.queue_strict_reminders(chi(2027, 1, 4, 9)) == 0
-    ctx = await svc.context(GUILD, USER, chi(2027, 1, 4, 10))
-    draft = await svc.edit_existing(ctx, chi(2027, 1, 4, 10))
-    await svc.set_strict(ctx, draft, True, chi(2027, 1, 4, 10))
-    assert (await svc.confirm(ctx, draft, chi(2027, 1, 4, 10))).strict
-    assert await a.queue_strict_reminders(chi(2027, 1, 4, 10, 1)) == 1
-    assert e.id == (await repos.enrollments.for_member_week(GUILD, USER, W1)).id
-    assert await a.queue_strict_reminders(chi(2027, 1, 5, 0)) == 0  # window over
+    assert await a.queue_daily_reminders(chi(2027, 1, 5, 10)) == 1     # the normal member's, for Monday
+    assert (await repos.outbox.get(f"noonremind:{GUILD}:{OTHER}:{W1}:{MON}")).not_after_utc == chi(2027, 1, 5, 12)

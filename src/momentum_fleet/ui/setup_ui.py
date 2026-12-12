@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
@@ -19,6 +20,8 @@ from .router import UserFacingError, route
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
+
+log = logging.getLogger(__name__)
 
 P = discord.ButtonStyle.primary
 S = discord.ButtonStyle.success
@@ -418,7 +421,8 @@ async def review(bot, interaction, args) -> None:
     tz = get_zone(ctx.timezone)
     lines = [f"**Review · {ctx.week}**", f"{len(draft.goals)} goals · check-in days: {format_days(draft.active_days)}",
              f"Mode: {ctx.mode.title()} · time zone {ctx.timezone}", "",
-             "Each active day, check in by **11:59 PM the same day** (your local time).",
+             ("Each active day, check in by **11:59 PM the same day** (your local time)." if draft.strict else
+              "Each active day, check in by **noon the next day** (your local time)."),
              "Goal days and check-in days are separate: you can still work on flexible goals on rest days.", ""]
     quote = await bot.repos.members.quote(ctx.guild_id, ctx.user_id, str(ctx.week))
     lines += [QUOTE_LINE.format(quote=discord.utils.escape_markdown(quote)) if quote else QUOTE_NONE, ""]
@@ -535,6 +539,15 @@ async def confirm(bot, interaction, args) -> None:
     if not editing:
         from .inactive import restore
         await restore(bot, e.user_id)   # back from the Inactive category, if they were there
+        from ..services.accountability_svc import registration_key
+        from .notify import delete_sent
+        await delete_sent(bot, e.user_id, [registration_key(e.guild_id, e.user_id, e.week)])   # its job is done
+        last = await bot.repos.enrollments.for_member_week(e.guild_id, e.user_id, e.week.prev())
+        if last is not None:   # this week's card drops its Set Up Next Week button
+            try:
+                await bot.publisher.refresh_tracker(last.id)
+            except discord.HTTPException:
+                log.info("Card %s not refreshed after joining", last.id)
     if not editing and not e.personal:
         from .join_roll import refresh
         await refresh(bot, e.week)      # everyone sees who's in, as they join

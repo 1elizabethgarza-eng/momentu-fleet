@@ -61,7 +61,7 @@ def board_text(week: WeekId, people: Joined) -> str:
     """The Who's In list in weekly-leaderboard (owner request 2026-12-07): who joined this week's challenge, so
     members can see who their buddy may be. Plain text, edited in place as people join."""
     return "\n".join([f"🤝 **WHO'S IN THIS WEEK · {week.short}**",
-                      "Everyone who joined this week's challenge. Your accountability buddy comes from this list.",
+                      "Everyone who joined this week's challenge. Your boat-mates come from this list.",
                       "", *lines(week, people)])
 
 

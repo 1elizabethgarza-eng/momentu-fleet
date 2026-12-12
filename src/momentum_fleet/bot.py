@@ -109,6 +109,7 @@ class MomentumBot(commands.Bot):
             checkin_ui,
             community_ui,
             correction_ui,
+            emoji_ui,
             intro_ui,
             member_cmds,
             monthly_ui,

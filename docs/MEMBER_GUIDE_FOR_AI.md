@@ -41,16 +41,19 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 ## Checking in every day
 
 - Tap **✅ Check in** on your goals card (or use **/checkin**) and mark what you did today.
-- It's due **by 11:59 PM the same day**, your local time. Late check-ins still count as showing up.
+- It's due **by noon the next day** (11:59 AM), your local time. Strict mode: by 11:59 PM the same day.
+  Late check-ins still count as showing up.
+- Before noon, **Check in** opens yesterday if you haven't checked in for it yet.
 - You can tap **Check in** again the same day to update it.
 - Proof members: just post your photos in your channel. Check-ins never ask for a photo.
 - After you check in, the bot posts a one-line summary (for example "✅ @Name · On time · 2/3 goals") and moves
   your goals card to the bottom of your channel.
 - Rest days never count against you.
 - **Three missed check-ins in a row** end your challenge for that week (one miss in Strict mode).
-- Missed a day? At 8 AM your time you get "📅 No check-in yesterday" in your channel, with a button to report it
-  late. It disappears once you check in. Nothing from the bot notifies anyone between midnight and 8 AM.
-- If you miss a check-in, the bot posts a short, neutral notice in your goals channel.
+- One reminder per day, in your own channel, 2 hours before the deadline: **10 AM** the next day (Strict: **10 PM**
+  the same day). It's silent (a red dot, no sound) and disappears once you check in. Tap **Skip** to clear it.
+- Out after three misses (one in Strict)? A quiet message in your channel offers **🔥 Check Back In**, a
+  **Mindset Reset** or **Skip**. Strict mode also posts "Challenge lost" in daily-status.
 
 ## Your goals card
 
@@ -58,11 +61,14 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - One row of squares per goal (one square per day). Tap **Numbers only** to hide the squares, or **Show squares** to
   bring them back.
 - **My Progress**: your % for the week.
-- **Crew Goals**: today's goals done by everyone in the challenge whose check-in day is today (people on a rest day
-  aren't counted). It moves each time someone publishes a check-in; marking goals without publishing doesn't count.
-- **Your Buddy / Your Buddies**: how many in your buddy group checked in today, followed by links to their channels
-  (⛵ checked in, 👀 not yet, ➖ rest day (same sign as on the card), 💀 out of this week's challenge, 🌟 out but checked in today).
+- **Crew Goals**: the average weekly % of everyone still in the challenge.
+- **⛵ Your Boat**: your boat's average weekly %, and its place among all the boats (🥇🥈🥉 for the top three,
+  then 4th, 5th…; ties share a place; people who are out don't count). Then links to your boat-mates' channels
+  (⛵ checked in, 👀 not yet, ➖ rest day, 💀 out of this week's challenge, 🌟 out but checked in today).
 - Before Monday's pairing the card says "Buddies are set Monday at 1 PM".
+- **⛵ My Boat** shows your boat-mates' goals and big why, just for you.
+- **⚓ Set Up Next Week** appears on Sunday (until Monday noon) if you haven't joined the next week yet.
+- Your **personal emoji** sits at the top left of your card (⚓ until you pick one).
 - The **daily-status** board (posted silently at midnight Central, updated through the day) lists everyone for that
   date, late joiners included: ✅ checked in, 👀 not yet, ➖ rest day, 💀 out, 🌟 out of the challenge but checked in
   anyway (you can keep checking in after losing; it shows). The count in its title (like 5/8) is
@@ -101,25 +107,27 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   The goals card's 📊 button lists your numbers, and 📉 **Number trend** shows them as a chart, just for you.
 - Reached it? 🎉 Edit it to a new target or remove it from 🏁 **Number goals**.
 
-## Accountability buddy 🤝
+## Your boat ⛵
 
-- Every Monday around **1 PM** you're put in a buddy group of **three** (two only when the numbers don't divide evenly)
-  from that week's members.
-- At the start of the week your buddy's goals and big why show up in your channel (or your DMs, if you choose that
-  in **/buddy**).
+- Every Monday around **1 PM** you're put on a boat of **three** (two only when the numbers don't divide evenly)
+  from that week's members: "⛵ You're on a boat with … this week. Row together!"
+- Tap **⛵ My Boat** on your card any day to see your boat-mates' goals and big why.
 - Cheer each other on with one tap, any day of the week.
-- Strict members are paired together.
-- Buddy groups stay the same all week, in both modes. If someone loses the challenge, withdraws or pauses, nobody is
+- **🐪 Hump Day Hype**: Wednesday 9 AM you can write your boat a message of your own. The prompt disappears once
+  you send it, skip it, or at 1 PM.
+- Strict members share a boat.
+- Boats stay the same all week, in both modes. If someone loses the challenge, withdraws or pauses, nobody is
   moved: their buddies keep seeing them on the card with 💀 (out) or ➖ (pause/rest).
-- Everyone who joins the challenge on time (by Monday noon) gets a buddy; it isn't optional. Your buddy
-  just shows up on your card, so there's nothing extra you have to do.
+- Everyone who joins the challenge on time (by Monday noon) gets a boat; it isn't optional. Your boat-mates
+  just show up on your card, so there's nothing extra you have to do.
 
-## Reminders
+## Messages from the bot
 
-- **/reminders**: choose your daily reminder time (any hour from 6 AM to 10 PM), turn it off, and choose DM or your
-  channel.
-- On a day when one more miss would end your week, you get a final warning instead (default 6 PM, can't be turned
-  off).
+- Everything comes to your own goals channel, silently (a red dot, no sound), with a **Skip** button. No DMs,
+  except the confirmation when you ask to delete your data.
+- Sunday 9 AM: a reminder to set up your week, if you haven't. It disappears once you join or plan a pause.
+- The monthly check (if you have monthly goals): 8 AM on the Sunday before the week the new month starts in, with
+  your month so far, your pace, and buttons to set next month's number.
 
 ## Quick goals 🎯
 
@@ -131,7 +139,7 @@ join it (up to 20). Times show a live countdown.
 - **➕ Add a goal** adds another one.
 - **🏁 Finish my day**: done for today with some goals left? Tap it (and confirm) to post your result right away
   ("🎯 Name · 7/10 quick goals · 70%"). Your card closes; tomorrow you start a new one.
-- When a goal's time is up, the card shows ⏰ and you get a private DM (if your DMs are open).
+- When a goal's time is up, the card shows ⏰.
 - The channel is notified once a day per member: when you finish **all** your goals ("🏆 Name · 3/3 quick goals ·
   100% 🎉"), or, if some are left, at 8 AM the next morning, your time ("🎯 Name · 3/5 quick goals · 60%").
 - A new day's card offers to bring over goals you didn't finish. Unfinished cards disappear after 3 days.
@@ -144,9 +152,9 @@ you're paused, your goals channel moves to the On Pause / Vacation section and r
 
 ## Mondays: weekly results
 
-Every Monday at 8 AM the weekly-leaderboard gets one post (the only one there that notifies): **Momentum Weekly** with
-the week's mindset theme, plus two images, **Crew Standings** (everyone's progress, with PERFECT, STREAK and
-COMEBACK badges) and **Momentum Weekly** (buddy groups).
+Every Monday after noon the weekly-leaderboard gets one post (the only one there that notifies): **Momentum Weekly**
+with the week's mindset theme, plus two images, **Crew Standings** (everyone's progress, with PERFECT, STREAK and
+COMEBACK badges) and **Momentum Weekly** (the boats). Each name has its personal emoji; the top three get 🥇🥈🥉.
 
 ## Weekly review 🏁
 
@@ -164,6 +172,8 @@ motivation). Drop a voice note or a text anytime before next Thursday's episode.
 
 - **/help**: how Momentum Crew works.
 - **/intro**: write or edit your intro card.
+- **😀 My Emoji** on your intro card: pick your personal emoji (about 20 to choose from, type your own, or back to
+  ⚓). It shows on your intro card, your check-in card and the Monday images. Change it any time.
 - **/timezone**: change your time zone (applies from your next week).
 - **/mydata**: export your data or ask for it to be deleted.
 - Feeling stuck? Try the **mindset-reset** channel.
@@ -171,3 +181,7 @@ motivation). Drop a voice note or a text anytime before next Thursday's episode.
 ## Being a good teammate
 
 Cheer people on with reactions and replies. Encouragement, never ridicule.
+
+---
+
+*Emoji pictures on the Monday images: Twemoji by Twitter, Inc. and other contributors, licensed under CC-BY 4.0.*

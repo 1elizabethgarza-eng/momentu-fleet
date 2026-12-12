@@ -214,9 +214,9 @@ class CorrectionService:
         if not losses:
             return True  # no recorded evaluation to revisit: leave the status alone
         tz = get_zone(e.timezone)
-        at = checkin_deadline(max(losses), tz)
+        at = checkin_deadline(max(losses), tz, strict=e.strict)
         exempt = await self.r.exempt.dates(e.id)
         required = [d for d in enr.required_days(e.week, e.active_days, e.first_allowed_date) if d not in exempt]
         reported = {r.local_date for r in await self.r.checkins.reports(e.id) if r.first_valid_submitted_at < at}
-        state = strikes.evaluate(required, reported, lambda d: checkin_deadline(d, tz), at)
+        state = strikes.evaluate(required, reported, lambda d: checkin_deadline(d, tz, strict=e.strict), at)
         return len(state.run) >= strikes.loss_threshold(e.strict)

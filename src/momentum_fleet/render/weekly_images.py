@@ -5,7 +5,8 @@ the Tuesday recap:
    then boxes for Perfect week, On streak, Strong comebacks and a count of "Challenge not completed" (no names).
 2. Momentum Weekly: the fleet's numbers and the buddy crews ranked by their average progress.
 
-Pure drawing (data in, PNG bytes out). No emoji are drawn: server fonts have none, so medals and tags are shapes.
+Pure drawing (data in, PNG bytes out). Server fonts have no emoji, so medals (top three only) and personal emojis are
+pasted in as Twemoji pictures (owner 2026-12-12), drawn like Discord shows them; without the pictures, plain shapes.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from ..domain.calendar import WeekId
 from ..domain.scoring import format_percent
+from . import twemoji
 
 W = 840
 PAD = 40
@@ -61,6 +63,7 @@ class PersonRow:
     perfect: bool = False      # 100% and every check-in on time
     streak: int = 0            # consecutive weeks finishing the challenge (shown from 2)
     comeback: bool = False     # 🔥 strong comeback
+    emoji: str = ""            # their personal emoji, before the name
 
 
 @dataclass(frozen=True)
@@ -68,6 +71,7 @@ class CrewRow:
     rank: int
     names: tuple[str, ...]
     progress: Fraction
+    emojis: tuple[str, ...] = ()   # each boat-mate's personal emoji, same order as names
 
 
 def clean_name(name: str) -> str:
@@ -126,7 +130,46 @@ def _bar(img: Image.Image, x0: int, y0: int, x1: int, h: int, pct: float) -> Non
     img.paste(strip, (x0, y0), mask)
 
 
-def _rank(d: ImageDraw.ImageDraw, cx: int, cy: int, rank: int, r: int = 16) -> None:
+MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
+
+
+def _emoji(img: Image.Image, x: int, cy: int, emoji: str, size: int) -> bool:
+    """Paste a Twemoji picture with its left edge at x, centred on cy. False if there's no picture for it."""
+    pic = twemoji.image(emoji, size) if emoji else None
+    if pic is None:
+        return False
+    img.paste(pic, (int(x), int(cy - size / 2)), pic)
+    return True
+
+
+def _named(img: Image.Image, d: ImageDraw.ImageDraw, x: int, cy: int, parts: Sequence[tuple[str, str]], f,
+           width: float, size: int = 22) -> None:
+    """Names with their emoji pictures in front ("🦋 Ana · 🐢 Ben"), cut to fit ``width``."""
+    end = x + width
+    for i, (emoji, name) in enumerate(parts):
+        if i:
+            sep = " · "
+            if x + _w(d, sep, f) >= end:
+                return
+            d.text((x, cy), sep, font=f, fill=MUTED, anchor="lm")
+            x += _w(d, sep, f)
+        if emoji and twemoji.has(emoji) and x + size + 8 < end:
+            _emoji(img, x, cy, emoji, size)
+            x += size + 7
+        text = _fit(d, name, f, end - x)
+        if not text:
+            return
+        d.text((x, cy), text, font=f, fill=WHITE, anchor="lm")
+        x += _w(d, text, f)
+        if text != name:
+            return
+
+
+def _rank(d: ImageDraw.ImageDraw, cx: int, cy: int, rank: int, r: int = 16, img: Image.Image | None = None) -> None:
+    """🥇🥈🥉 for the top three (ties share them), a plain number after (owner 2026-12-12)."""
+    size = 2 * r - 2
+    if img is not None and rank in MEDALS and _emoji(img, cx - size // 2, cy, MEDALS[rank], size):
+        return
     color = {1: GOLD, 2: SILVER, 3: BRONZE}.get(rank)
     f = font(17, True)
     if color:
@@ -206,9 +249,8 @@ def standings_png(week: WeekId, people: Sequence[PersonRow], not_completed: int,
         y += 60
     for p in shown:
         cy = y + row_h // 2
-        _rank(d, PAD + 16, cy, p.rank)
-        d.text((name_x, cy), _fit(d, p.name, font(19, True), bar_x0 - name_x - 14), font=font(19, True),
-               fill=WHITE, anchor="lm")
+        _rank(d, PAD + 16, cy, p.rank, img=img)
+        _named(img, d, name_x, cy, [(p.emoji, p.name)], font(19, True), bar_x0 - name_x - 14)
         _bar(img, bar_x0, cy - 9, bar_x1, 18, float(p.progress))
         d.text((pct_r, cy), format_percent(p.progress, 0), font=font(19, True), fill=WHITE, anchor="rm")
         x = tag_x
@@ -265,20 +307,20 @@ def crews_png(week: WeekId, theme_name: str, finished: int, average: Fraction | 
         d.text((x + sw / 2, y + 36), big, font=font(32, True), fill=ORANGE, anchor="mm")
         d.text((x + sw / 2, y + 70), small, font=font(16), fill=SOFT, anchor="mm")
     y += 92 + 26
-    d.text((PAD, y), "Buddy groups", font=font(22, True), fill=WHITE)
+    d.text((PAD, y), "Boats", font=font(22, True), fill=WHITE)
     y += 44
-    names_x, bar_x0, bar_x1, pct_r = PAD + 50, PAD + 330, W - PAD - 84, W - PAD
+    names_x, bar_x0, bar_x1, pct_r = PAD + 50, PAD + 400, W - PAD - 84, W - PAD
     if not shown:
-        d.text((PAD, y + 6), "No buddy groups this week.", font=font(18), fill=SOFT)
+        d.text((PAD, y + 6), "No boats this week.", font=font(18), fill=SOFT)
         y += 50
     for c in shown:
         cy = y + row_h // 2
-        _rank(d, PAD + 18, cy, c.rank, r=18)
-        d.text((names_x, cy), _fit(d, " · ".join(c.names), font(19, True), bar_x0 - names_x - 16),
-               font=font(19, True), fill=WHITE, anchor="lm")
+        _rank(d, PAD + 18, cy, c.rank, r=18, img=img)
+        emojis = c.emojis if len(c.emojis) == len(c.names) else ("",) * len(c.names)
+        _named(img, d, names_x, cy, list(zip(emojis, c.names, strict=True)), font(19, True), bar_x0 - names_x - 16)
         _bar(img, bar_x0, cy - 12, bar_x1, 24, float(c.progress))
         d.text((pct_r, cy), format_percent(c.progress, 0), font=font(21, True), fill=WHITE, anchor="rm")
         y += row_h
-    d.text((W // 2, y + 36), "Every buddy group that showed up moved the crew forward. Small steps count.", font=font(17),
+    d.text((W // 2, y + 36), "Every boat that showed up moved the crew forward. Small steps count.", font=font(17),
            fill=MUTED, anchor="mm")
     return _png(img)

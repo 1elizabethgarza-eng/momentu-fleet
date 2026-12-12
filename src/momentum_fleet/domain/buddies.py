@@ -20,8 +20,9 @@ from zoneinfo import ZoneInfo
 from .calendar import WeekId, local_instant
 
 PAIRING_TIME = time(13, 0)          # one hour after registration closes (Monday 11:59 AM)
-HALFWAY_TIME = time(9, 0)           # Thursday halfway check
-NUDGE_TIME = time(9, 0)             # morning after a missed check-in
+HALFWAY_TIME = time(9, 0)           # Wednesday 🐪 Hump Day Hype (owner 2026-12-10; was the Thursday halfway check)
+HYPE_GONE_TIME = time(13, 0)        # the Hype reminder deletes itself at 1 PM if unused
+NUDGE_TIME = time(9, 0)             # messages about overnight events go out at 9 AM
 THANKS_TIME = time(17, 0)           # Sunday thank-your-buddy
 MAX_GROUP = 3
 PAIRING_TRIES = 400
@@ -67,7 +68,11 @@ def pairing_instant(week: WeekId, zones: Iterable[ZoneInfo]) -> datetime | None:
 
 
 def halfway_instant(week: WeekId, tz: ZoneInfo) -> datetime:
-    return local_instant(week.monday + timedelta(days=3), HALFWAY_TIME, tz)
+    return local_instant(week.monday + timedelta(days=2), HALFWAY_TIME, tz)
+
+
+def hype_ends(week: WeekId, tz: ZoneInfo) -> datetime:
+    return local_instant(week.monday + timedelta(days=2), HYPE_GONE_TIME, tz)
 
 
 def thanks_instant(week: WeekId, tz: ZoneInfo) -> datetime:

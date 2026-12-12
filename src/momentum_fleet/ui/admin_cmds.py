@@ -404,6 +404,25 @@ def register_community(bot: MomentumBot, group: app_commands.Group, admin_check)
         names = [t.name for t in bot.setup_svc.themes.themes]
         return [app_commands.Choice(name=n, value=n) for n in names if current.casefold() in n.casefold()][:25]
 
+    @group.command(name="emoji-block", description="Block or allow a personal emoji, or list the blocked ones")
+    @app_commands.describe(emoji="One emoji (leave empty to see the list)", allow="Allow it instead of blocking it")
+    @app_commands.check(admin_check)
+    async def emoji_block(interaction: discord.Interaction, emoji: str | None = None, allow: bool = False) -> None:
+        from ..domain import emojis
+        gid = interaction.guild_id or bot.cfg.guild.guild_id
+        if emoji:
+            e = emojis.clean(emoji)
+            await bot.repos.members.set_emoji_rule(gid, e, not allow, bot.clock.now())
+            await bot.repos.audit.record(guild_id=gid, actor_id=interaction.user.id,
+                                         action="emoji-allow" if allow else "emoji-block", target=e,
+                                         now=bot.clock.now())
+        rules = await bot.repos.members.emoji_rules(gid)
+        blocked = sorted({x for x in emojis.BLOCKED if emojis.is_blocked(x, rules)}
+                         | {x for x, b in rules.items() if b})
+        head = (f"✅ {emojis.clean(emoji)} is now {'allowed' if allow else 'blocked'}.\n" if emoji else "")
+        await interaction.response.send_message(head + "Blocked personal emojis: " + (" ".join(blocked) or "none"),
+                                                ephemeral=True)
+
     @group.command(name="post-rules", description="Post (and pin) the rules with a Get Started button in the rules channel")
     @app_commands.check(admin_check)
     async def post_rules(interaction: discord.Interaction) -> None:

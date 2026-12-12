@@ -45,8 +45,8 @@ MISSES = {(41, date(2027, 1, 5)),                 # Strict member misses Tuesday
 
 
 def kind_of(text: str) -> str:
-    for key, marker in [("paired", "Your accountability buddy this week"), ("paired", "Your accountability buddies"),
-                        ("halfway", "Halfway check"), ("nudge", "could use a cheer"),
+    for key, marker in [("paired", "You're on a boat with"),
+                        ("hump day hype", "Hump Day Hype!"), ("hype received", "Hump Day Hype from"),
                         ("thanks prompt", "The week is wrapping up"), ("thanks received", "says thanks for this"),
                         ("changed", "Your buddy for this week has changed"),
                         ("moved after buddy left", "You've joined"), ("finishing solo", "no other group to join"),
@@ -267,16 +267,18 @@ def check(sim: Sim) -> list[str]:
     ok.append("The three Strict members were a Strict crew for two weeks, then mixed into normal crews in week 3.")
 
     per = Counter((s[0], s[1], s[3].astimezone(ZONE[s[0]]).isocalendar()[1]) for s in sim.sent)
-    if any(n > 1 for (u, k, _), n in per.items() if k in ("paired", "halfway", "thanks prompt")):
+    if any(n > 1 for (u, k, _), n in per.items() if k in ("paired", "hump day hype", "thanks prompt")):
         p.append("Someone got the same weekly message twice")
-    ok.append("Nobody got the pairing, halfway or thank-you prompt twice in a week.")
+    ok.append("Nobody got the pairing, Hump Day Hype or thank-you prompt twice in a week.")
 
-    nudges = [s for s in sim.sent if s[1] == "nudge"]
-    if len(nudges) < 2:
-        p.append(f"Expected nudges for Fay's and Dee's misses, got {len(nudges)}")
-    if any(s[3].astimezone(ZONE[s[0]]).hour != 9 for s in nudges):
-        p.append("A nudge went out outside 9 AM local")
-    ok.append("Each normal-mode miss sent one cheer nudge to the buddy at 9 AM the next morning.")
+    hype = [s for s in sim.sent if s[1] == "hump day hype"]
+    if not hype:
+        p.append("No Hump Day Hype went out")
+    if any((s[3].astimezone(ZONE[s[0]]).weekday(), s[3].astimezone(ZONE[s[0]]).hour) != (2, 9) for s in hype):
+        p.append("A Hump Day Hype went out outside Wednesday 9 AM local")
+    if any(s[1] == "nudge" for s in sim.sent):
+        p.append("A cheer nudge went out (removed 2026-12-12)")
+    ok.append("Hump Day Hype went out Wednesday 9 AM local; no more cheer nudges after a miss.")
 
     w1 = {s.user_id: s for s in sim.slots[WEEKS[0]]}
     if w1[41].status != "active":
@@ -286,13 +288,11 @@ def check(sim: Sim) -> list[str]:
         p.append("someone was moved mid-week")
     ok.append("Ana's Strict miss kept her crew as it was (crews stay fixed all week, owner 2026-12-09).")
 
-    if any(s[0] == 45 and s[2] == "DM" and s[3] < chi(2027, 1, 17, 9) for s in sim.sent):
-        p.append("Eli got DMs while closed")
-    if not any(s[0] == 45 and s[2] == "channel" for s in sim.sent):
-        p.append("Eli's messages didn't fall back to the channel")
-    if not any(s[0] == 44 and s[2] == "DM" for s in sim.sent):
-        p.append("Dee chose DMs but got none")
-    ok.append("Dee's buddy messages came by DM; Eli's DMs were closed, so they went to Eli's channel instead.")
+    if any(s[2] == "DM" for s in sim.sent):
+        p.append("A buddy message went by DM (everything goes to their own channel now)")
+    if not any(s[0] == 44 and s[2] == "channel" for s in sim.sent):
+        p.append("Dee chose DMs before, and got nothing in the channel")
+    ok.append("No DMs: Dee and Eli had chosen DMs before, and their buddy messages went to their own channel.")
 
     if not sim.reports or not any("Buddy report" in a for a in sim.alerts):
         p.append("Fay's report didn't reach the alert channel")

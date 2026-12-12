@@ -125,36 +125,59 @@ async def thanks_submit(bot, interaction, args) -> None:
     await _deliver(bot, keys)
 
 
+@route("bd", "hh")
+async def hype_open(bot, interaction, args) -> None:
+    """🐪 Hump Day Hype: the member writes their own message to their boat (owner 2026-12-10)."""
+    uid = _owner(interaction, args[1])
+    await interaction.response.send_modal(c.modal("Hump Day Hype", c.cid("bd", "hhm", args[0], uid), [
+        c.text_input(txt.HYPE_LABEL, "note", max_length=300, long=True, placeholder=txt.hype_hint(uid))]))
+
+
+@route("bd", "hhm")
+async def hype_submit(bot, interaction, args) -> None:
+    week, uid = WeekId.parse(args[0]), _owner(interaction, args[1])
+    try:
+        sent, keys = await bot.buddy_svc.hype(week, uid, c.modal_values(interaction).get("note", ""), bot.clock.now())
+    except BuddyError as exc:
+        raise UserFacingError(str(exc)) from None
+    await reply(interaction, txt.HYPE_SENT.format(buddies=names(sent)))
+    await _deliver(bot, keys)
+    from .notify import delete_sent
+    await delete_sent(bot, uid, [bot.buddy_svc.hype_key(week, uid)])   # the reminder did its job
+
+
+@route("bd", "boat")
+async def my_boat(bot, interaction, args) -> None:
+    """⛵ My Boat on the check-in card: the boat-mates' goals and big why, privately, any day (owner 2026-12-12)."""
+    week, uid = WeekId.parse(args[0]), _owner(interaction, args[1])
+    text = await bot.buddy_svc.boat_text(week, uid)
+    await reply(interaction, text)
+
+
 # ------------------------------------------------------------------ settings (/buddy, Get Started, setup review)
 
 
 async def settings_text(bot: MomentumBot, uid: int) -> tuple[str, discord.ui.View]:
     p = await bot.buddy_svc.profile(uid)
-    text = txt.SETTINGS.format(status=txt.STATUS_IN, where=txt.WHERE[p.delivery],
-                               why=f"*{p.big_why}*" if p.big_why else txt.WHY_NONE)
+    text = txt.SETTINGS.format(status=txt.STATUS_IN, why=f"*{p.big_why}*" if p.big_why else txt.WHY_NONE)
     v = c.view()
-    c.button(v, "My channel", c.cid("bd", "dl", "channel"), style=S if p.delivery == "channel" else P, emoji="📌")
-    c.button(v, "DM", c.cid("bd", "dl", "dm"), style=S if p.delivery == "dm" else P, emoji="✉️")
     c.button(v, "Set my big why", c.cid("bd", "why", "set"), emoji="💭")
     return text, v
 
 
 @route("bd", "dl")
 async def delivery(bot, interaction, args) -> None:
-    place = args[0]
-    if place not in txt.WHERE:
-        raise UserFacingError("Please choose My channel or DM.")
-    await bot.buddy_svc.update(interaction.user.id, bot.clock.now(), delivery=place)
-    if len(args) > 1 and args[1] == "gs":   # last Get Started step
+    """Old "My channel / DM" buttons: everything goes to their own channel now (owner 2026-12-12)."""
+    if len(args) > 1 and args[1] == "gs":
         prefs = await bot.members_svc.current(interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id,
                                               bot.clock.now())
         from .community_ui import MODE_NAMES, _setup_week_view
         done = ctxt.GET_STARTED_DONE.format(timezone=prefs.timezone if prefs else "?",
                                             mode=MODE_NAMES[str(prefs.mode)] if prefs else "?")
-        await _edit_or_reply(interaction, f"{done}\n🤝 Buddy messages: **{txt.WHERE[place]}**.", _setup_week_view())
+        await _edit_or_reply(interaction, done, _setup_week_view())
         return
     text, v = await settings_text(bot, interaction.user.id)
-    await _edit_or_reply(interaction, f"{txt.SAVED}\n\n{text}", v)
+    await _edit_or_reply(interaction, text, v)
 
 
 @route("bd", "why")
@@ -177,13 +200,6 @@ async def why_submit(bot, interaction, args) -> None:
     text, v = await settings_text(bot, interaction.user.id)
     head = txt.WHY_SAVED.format(why=p.big_why) if p.big_why else txt.WHY_CLEARED
     await reply(interaction, f"{head}\n\n{text}", view=v)
-
-
-def get_started_delivery_view() -> discord.ui.View:
-    v = c.view()
-    c.button(v, "My channel (recommended)", c.cid("bd", "dl", "channel", "gs"), style=S, emoji="📌")
-    c.button(v, "DM", c.cid("bd", "dl", "dm", "gs"), style=P, emoji="✉️")
-    return v
 
 
 # ------------------------------------------------------------------ admin buttons

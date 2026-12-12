@@ -91,6 +91,10 @@ class Msg:
         self.content = kw.get("content", self.content)
         self.embed = kw["embeds"][-1] if kw.get("embeds") else kw.get("embed", self.embed)
 
+    async def delete(self):
+        self.channel.calls.hit("delete", self.channel.id)
+        self.channel.messages.pop(self.id, None)
+
     async def pin(self, reason=None):
         self.channel.calls.hit("pin", self.channel.id)
         self.pinned = True
@@ -260,8 +264,8 @@ class Sim:
         if p.behaviour == "sometimes_late":
             if r < 0.1:
                 return None
-            if r < 0.4:  # after the same-day 11:59 PM deadline
-                return local_instant(nxt, dtime(self.rng.randint(1, 10)), tz)
+            if r < 0.4:  # after the noon deadline the next day
+                return local_instant(nxt, dtime(self.rng.randint(13, 20)), tz)
         return local_instant(d, dtime(self.rng.randint(18, 23)), tz)
 
     async def act(self, kind: str, p: Persona, arg) -> None:
@@ -392,14 +396,14 @@ class Sim:
                 if e.status != want:
                     prob.append(f"ghost {p.uid} status {e.status} (expected {want})")
         # reminders: never for a date the member had already reported when it was sent
-        reminders = await db.fetchall("SELECT dedupe_key, status FROM outbox WHERE dedupe_key LIKE 'remind:%'")
+        reminders = await db.fetchall("SELECT dedupe_key, status FROM outbox WHERE dedupe_key LIKE 'noonremind:%'")
         res.facts["reminders"] = Counter(r["status"] for r in reminders)
         # pause: exactly one welcome back per pauser, no registration reminder while paused
-        for p in self.people:
+        for i, p in enumerate(self.people):
             if p.behaviour == "pauser_week2":
-                n = sum(1 for m in self.users[p.uid].dms if "Welcome back" in (m.content or ""))
-                if n != 1:
-                    prob.append(f"pauser {p.uid} got {n} welcome-back DMs")
+                n = sum(1 for m in self.chans[20_000 + i].messages.values() if "Welcome back" in (m.content or ""))
+                if n != 1 or any("Welcome back" in (m.content or "") for m in self.users[p.uid].dms):
+                    prob.append(f"pauser {p.uid} got {n} welcome-back messages in their channel (no DMs)")
                 if await db.fetchone("SELECT 1 FROM outbox WHERE dedupe_key = ? AND status = 'sent'",
                                      (f"reg:{GUILD}:{p.uid}:{FIRST_WEEK.next()}",)):
                     prob.append(f"pauser {p.uid} got a registration reminder while paused")

@@ -109,7 +109,8 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
 
     card, nudge = msgs(bot, ch.id)
     assert ids(nudge.view) == ["mf:su:open"] and not nudge.content and not nudge.pinned   # ⚓ Set My Goals
-    assert ids(card.view) == [f"mf:in:ed:{NEW}", f"mf:mo:list:{NEW}", f"mf:rg:list:{NEW}"]   # ✏️, 🎯 Monthly, 🏁 Number
+    assert ids(card.view) == [f"mf:in:ed:{NEW}", f"mf:mo:list:{NEW}", f"mf:rg:list:{NEW}",
+                              f"mf:em:open:{NEW}"]   # ✏️, 🎯 Monthly, 🏁 Number, 😀 My Emoji
     assert card.pinned and card.embed.title == "🇺🇸 Meet Liz G!!"
     assert card.embed.description.splitlines() == [
         "📍 **From:** Houston, Texas, 38", "🎯 **Main goal:** Gym and reading.",
@@ -249,7 +250,7 @@ async def test_my_intro_button_shows_the_card_privately(bot):
     i = await press(bot, f"mf:in:show:{NEW}", user=NEW)
     kind, kw = i.response.calls[0]
     assert kind == "send" and kw["ephemeral"] and kw["embed"].title == "🇺🇸 Meet Liz G!!"
-    assert ids(kw["view"]) == [f"mf:in:ed:{NEW}", f"mf:mo:list:{NEW}", f"mf:rg:list:{NEW}"]
+    assert ids(kw["view"]) == [f"mf:in:ed:{NEW}", f"mf:mo:list:{NEW}", f"mf:rg:list:{NEW}", f"mf:em:open:{NEW}"]
     i = await press(bot, f"mf:in:show:{NEW}", user=A)                              # someone else: read only
     kind, kw = i.response.calls[0]
     assert kw["ephemeral"] and kw["embed"].title == "🇺🇸 Meet Liz G!!" and kw.get("view") is None

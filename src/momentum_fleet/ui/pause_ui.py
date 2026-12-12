@@ -99,6 +99,9 @@ async def confirm_route(bot, interaction, args) -> None:
     except PauseError as exc:
         raise UserFacingError(str(exc)) from None
     note = " An admin will review the days in weeks you already joined." if requests else ""
+    from .notify import delete_sent_prefix
+    gid = interaction.guild_id or bot.cfg.guild.guild_id
+    await delete_sent_prefix(bot, interaction.user.id, f"reg:{gid}:{interaction.user.id}:")   # Sunday reminder: done
     await interaction.response.edit_message(
         content=f"✅ Pause saved: back on **{format_date(ret)}**.{note}", view=None)
 

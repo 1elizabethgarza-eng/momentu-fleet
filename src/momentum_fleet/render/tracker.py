@@ -65,6 +65,8 @@ class TrackerContext:
     owner_name: str = ""               # shown in the title so visitors know whose card it is
     proof: bool = False                # Proof member: 📷 at the end of the title (owner 2026-12-08, no extra text)
     month_notes: tuple[tuple[str, str], ...] = ()   # monthly goals: (lineage key, "130/200 Dec") (owner 2026-12-09)
+    strict: bool = False                # Strict mode: same-day deadline (normal mode: noon next day)
+    emoji: str = "⚓"                   # the member's personal emoji, top left (owner 2026-12-12)
 
 
 @dataclass(frozen=True)
@@ -85,7 +87,7 @@ def cells(goal: GoalDef, ctx: TrackerContext) -> list[CellState]:
         out.append(cell_state(
             goal, d, by_day.get(d), week=ctx.week, all_entries=ctx.entries, today_local=today,
             checkin_required=d in ctx.required_days and d not in ctx.reported_days,
-            deadline_passed=ctx.now >= checkin_deadline(d, ctx.tz),
+            deadline_passed=ctx.now >= checkin_deadline(d, ctx.tz, strict=ctx.strict),
         ))
     return out
 
@@ -126,7 +128,7 @@ def card_title(ctx: TrackerContext) -> str:
     day = f" · {today:%A}" if ctx.week.monday <= today <= ctx.week.monday + timedelta(days=6) else ""
     who = f"{ctx.owner_name} · " if ctx.owner_name else ""
     tag = f" · {PERSONAL_TRACKER_TAG}" if ctx.personal else ""
-    return f"⚓ {who}Week {ctx.week.iso_week}{day}{tag}" + (" 📷" if ctx.proof else "")
+    return f"{ctx.emoji or '⚓'} {who}Week {ctx.week.iso_week}{day}{tag}" + (" 📷" if ctx.proof else "")
 
 
 def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZE) -> TrackerRender:

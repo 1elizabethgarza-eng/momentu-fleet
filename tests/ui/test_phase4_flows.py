@@ -115,7 +115,8 @@ async def test_get_started_sets_timezone_and_mode(bot):
 async def test_mindset_panel_and_exercises_store_and_log_nothing(bot, caplog):
     await post_mindset_panel(bot)
     panel = list(bot.channels[MINDSET].messages.values())[0]
-    assert ids(panel.view) == ["mf:mr:ex:overwhelmed", "mf:mr:ex:stuck", "mf:mr:ex:discouraged", "mf:mr:ex:fresh"]
+    assert ids(panel.view) == ["mf:mr:ex:overwhelmed", "mf:mr:ex:stuck", "mf:mr:ex:discouraged", "mf:mr:ex:fresh",
+                                "mf:mr:ex:slipping"]
     before = await counts(bot)
     caplog.clear()
     with caplog.at_level(logging.DEBUG, logger="momentum_fleet"):
@@ -140,7 +141,8 @@ def test_mindset_copy_is_safe_and_complete():
         low = body.lower()
         assert not any(w in low for w in banned), label
         assert all(f"**{n}." in body for n in range(1, 7)), label
-        assert "minute" in low and "breath" in low and "small step" in low
+        assert "minute" in low and "small step" in low
+        assert "breath" in low or label == "My goal keeps slipping", label
     assert "stop" in community.SUPPORT_NOTE and "professional" in community.SUPPORT_NOTE
 
 

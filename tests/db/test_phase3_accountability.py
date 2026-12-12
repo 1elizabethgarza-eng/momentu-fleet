@@ -65,20 +65,23 @@ async def pending_keys(repos, prefix=""):
 # ------------------------------------------------------------------ reminders
 
 
-async def test_daily_reminder_only_between_8pm_and_deadline(repos, setup_svc):
+async def test_one_reminder_at_10am_until_the_noon_deadline(repos, setup_svc):
+    from momentum_fleet.texts import messages
     e = await join(setup_svc)
     a = acc(repos, setup_svc)
-    assert await a.queue_daily_reminders(chi(2027, 1, 4, 19, 59)) == 0
-    assert await a.queue_daily_reminders(chi(2027, 1, 4, 20)) == 1
-    assert await a.queue_daily_reminders(chi(2027, 1, 4, 20, 30)) == 0  # deduped
-    item = await repos.outbox.get(f"remind:{GUILD}:{USER}:{W1}:{MON}")
+    assert await a.queue_daily_reminders(chi(2027, 1, 4, 20)) == 0       # no 8 PM reminder any more
+    assert await a.queue_daily_reminders(chi(2027, 1, 5, 9, 59)) == 0
+    assert await a.queue_daily_reminders(chi(2027, 1, 5, 10)) == 1       # Tuesday 10 AM, for Monday
+    assert await a.queue_daily_reminders(chi(2027, 1, 5, 10, 30)) == 0   # deduped
+    item = await repos.outbox.get(f"noonremind:{GUILD}:{USER}:{W1}:{MON}")
     assert item.kind == "dm" and item.payload["unless_reported"] == [e.id, MON.isoformat()]
-    assert item.not_after_utc == chi(2027, 1, 5, 0)
-    assert "THE CLOCK IS TICKING" in item.payload["content"]
+    assert item.not_after_utc == chi(2027, 1, 5, 12)
+    assert item.payload["content"] == messages.NOON_REMINDER.format(date="Mon, Jan 4")
+    assert item.payload["buttons"] == [[messages.CHECK_IN, f"mf:ci:open:{e.id}:{MON.isoformat()}"]]
     # Reported already: no reminder for Tuesday
     await report(repos, e.id, TUE, chi(2027, 1, 5, 19))
-    assert await a.queue_daily_reminders(chi(2027, 1, 5, 20)) == 0
-    assert await a.queue_daily_reminders(chi(2027, 1, 5, 0, 0)) == 0  # Monday's deadline passed: no stale reminder
+    assert await a.queue_daily_reminders(chi(2027, 1, 6, 10)) == 0
+    assert await a.queue_daily_reminders(chi(2027, 1, 5, 12)) == 0  # Monday's deadline passed: no stale reminder
 
 
 async def test_registration_reminder_rules(repos, setup_svc):
@@ -108,31 +111,38 @@ async def test_sunday_return_date_replaces_registration_reminder(repos, setup_sv
 
 
 async def test_three_consecutive_misses_escalate_to_lost(repos, setup_svc):
+    from momentum_fleet.texts import messages
     e = await join(setup_svc)
     a = acc(repos, setup_svc)
-    assert await a.evaluate_strikes(chi(2027, 1, 4, 23, 59)) == []
-    out = await a.evaluate_strikes(chi(2027, 1, 5, 0))
+    assert await a.evaluate_strikes(chi(2027, 1, 5, 11, 59)) == []
+    out = await a.evaluate_strikes(chi(2027, 1, 5, 12))              # Monday's deadline: Tuesday noon
     assert len(out) == 1 and "stage 1" in out[0]
-    s1 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{MON}:1")
-    assert s1.kind == "dm" and s1.payload["channel"] and "No check-in yesterday" in s1.payload["content"]
-    assert s1.next_attempt_utc == chi(2027, 1, 5, 8)        # told at 8 AM their time, never at midnight
-    assert await a.evaluate_strikes(chi(2027, 1, 5, 1)) == []  # never twice
-    await a.evaluate_strikes(chi(2027, 1, 6, 0))
-    s2 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{TUE}:2")
-    assert s2.kind == "post" and s2.payload["channel_key"] == "daily_status"
-    assert s2.payload["mention_user_id"] == USER and "Next required check-in" in s2.payload["content"]
-    await a.evaluate_strikes(chi(2027, 1, 7, 0))
-    s3 = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{WED}:3")
-    assert "CHALLENGE LOST" in s3.payload["content"]
+    assert await a.evaluate_strikes(chi(2027, 1, 5, 13)) == []        # never twice
+    await a.evaluate_strikes(chi(2027, 1, 6, 12))
+    assert await pending_keys(repos, "strike:") == []                 # no warnings (owner 2026-12-10)
+    await a.evaluate_strikes(chi(2027, 1, 7, 12))
     assert (await repos.enrollments.get(e.id)).status == EnrollmentStatus.LOST
-    # Recovery Mode: buttons ride on the same three messages (no extra notification)
-    recovery = [f"mf:rc:full:{e.id}", f"mf:rc:one:{e.id}", f"mf:rc:mind:{e.id}"]
-    assert [b[1] for b in s1.payload["buttons"]] == [f"mf:ci:open:{e.id}:{MON.isoformat()}", *recovery]
-    assert [b[1] for b in s2.payload["buttons"]] == recovery == [b[1] for b in s3.payload["buttons"]]
-    assert "Your comeback starts now." in s3.payload["content"]
+    # Normal mode: nothing public (the 💀 says it), a quiet way back in, in their own channel
+    assert await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{WED}:3") is None
+    back = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{WED}:3:comeback")
+    assert back.kind == "dm" and back.payload["content"] == messages.OUT_COMEBACK
+    assert [b[0] for b in back.payload["buttons"]] == [messages.CHECK_BACK_IN, messages.RECOVERY_MIND, messages.SKIP]
     # Lost members get no further reminders or strikes
-    assert await a.queue_daily_reminders(chi(2027, 1, 8, 9)) == 0
+    assert await a.queue_daily_reminders(chi(2027, 1, 8, 10)) == 0
     assert await a.evaluate_strikes(chi(2027, 1, 8, 12)) == []
+
+
+async def test_reminder_text_follows_the_missed_streak(repos, setup_svc):
+    from momentum_fleet.texts import messages
+    e = await join(setup_svc)
+    a = acc(repos, setup_svc)
+    for day in (5, 6, 7):
+        await a.evaluate_strikes(chi(2027, 1, day, 12))
+        await a.queue_daily_reminders(chi(2027, 1, day + 1, 10))
+    texts = [(await repos.outbox.get(f"noonremind:{GUILD}:{USER}:{W1}:{d}")).payload["content"] for d in (TUE, WED)]
+    assert texts[0] == messages.BUDDIES_COUNTING                     # second day in a row
+    assert texts[1] == messages.BUDDIES_COUNTING + messages.LAST_CHANCE_LINE.format(date="Wed, Jan 6")
+    assert e.id
 
 
 async def test_late_report_rescues_the_run(repos, setup_svc):
@@ -163,7 +173,7 @@ async def test_dry_run_records_but_sends_nothing_then_acts_once_live(repos, setu
     live = acc(repos, setup_svc)
     await live.evaluate_strikes(chi(2027, 1, 7, 12, 1))
     await live.evaluate_strikes(chi(2027, 1, 7, 12, 2))
-    assert await pending_keys(repos, "strike:") == [f"strike:{GUILD}:{USER}:{W1}:{WED}:3"]
+    assert await pending_keys(repos, "strike:") == [f"strike:{GUILD}:{USER}:{W1}:{WED}:3:comeback"]
     assert [ev.dry_run for ev in await repos.strikes.for_enrollment(e.id)] == [True, True, False]
     assert (await repos.enrollments.get(e.id)).status == EnrollmentStatus.LOST
 
@@ -176,8 +186,8 @@ async def test_dry_run_skips_board_and_leaderboard_posts(repos, setup_svc):
     live = acc(repos, setup_svc)
     assert await live.queue_board(chi(2027, 1, 4, 0, 1), "America/Chicago")  # Monday midnight: Monday's board
     assert await pending_keys(repos, "board:") == [f"board:{GUILD}:{MON}"]
-    assert not await live.queue_leaderboard(chi(2027, 1, 11, 8, 4), 5)  # Monday 8 AM + 5 min not reached (quiet nights)
-    assert await live.queue_leaderboard(chi(2027, 1, 11, 8, 5), 5)
+    assert not await live.queue_leaderboard(chi(2027, 1, 11, 12, 4), 5)  # Monday noon + 5 min not reached
+    assert await live.queue_leaderboard(chi(2027, 1, 11, 12, 5), 5)
     assert await pending_keys(repos, "leaderboard:") == [f"leaderboard:{GUILD}:{W1}"]
 
 
@@ -216,9 +226,9 @@ def test_rank_ties_share_rank_and_lost_section():
 async def test_finalize_snapshot_and_late_changes(repos, setup_svc):
     e = await join(setup_svc)
     a = acc(repos, setup_svc)
-    assert await a.finalize_due(chi(2027, 1, 10, 23, 59)) == 0
-    assert await a.finalize_due(chi(2027, 1, 11, 0)) == 1
-    assert await a.finalize_due(chi(2027, 1, 11, 1)) == 0  # frozen once
+    assert await a.finalize_due(chi(2027, 1, 11, 11, 59)) == 0
+    assert await a.finalize_due(chi(2027, 1, 11, 12)) == 1     # Monday noon: Sunday's deadline
+    assert await a.finalize_due(chi(2027, 1, 11, 13)) == 0  # frozen once
     goal = (await repos.enrollments.goals(e.id))[0]
     from momentum_fleet.domain.checkin import Entry, EntryStatus
     await repos.checkins.publish(enrollment_id=e.id, local_date=MON, required=True, submitted_at=chi(2027, 1, 11, 14),
@@ -309,8 +319,8 @@ async def test_end_pauses_on_return_date(repos, setup_svc):
 async def test_outage_holds_deadlines_until_reconciled(repos, setup_svc):
     e = await join(setup_svc)
     a = acc(repos, setup_svc)
-    oid = await repos.outages.record(chi(2027, 1, 4, 23), chi(2027, 1, 5, 1))  # Mon's deadline inside
-    assert await a.evaluate_strikes(chi(2027, 1, 5, 2)) == []
+    oid = await repos.outages.record(chi(2027, 1, 5, 11), chi(2027, 1, 5, 13))  # Mon's deadline (Tue noon) inside
+    assert await a.evaluate_strikes(chi(2027, 1, 5, 14)) == []
     assert await a.outage_dates(oid) == {e.id: [MON]}
     assert await a.reconcile(oid, "grace", 7, chi(2027, 1, 5, 15)) == 1
     assert MON in await repos.exempt.dates(e.id)
@@ -322,8 +332,8 @@ async def test_outage_holds_deadlines_until_reconciled(repos, setup_svc):
 async def test_outage_normal_rules_escalate_after_review(repos, setup_svc):
     await join(setup_svc)
     a = acc(repos, setup_svc)
-    oid = await repos.outages.record(chi(2027, 1, 4, 23), chi(2027, 1, 5, 1))
-    assert await a.evaluate_strikes(chi(2027, 1, 5, 2)) == []
+    oid = await repos.outages.record(chi(2027, 1, 5, 11), chi(2027, 1, 5, 13))
+    assert await a.evaluate_strikes(chi(2027, 1, 5, 14)) == []
     await a.reconcile(oid, "normal", 7, chi(2027, 1, 5, 15))
     out = await a.evaluate_strikes(chi(2027, 1, 5, 16))
     assert len(out) == 1 and "stage 1" in out[0]
@@ -355,23 +365,6 @@ def test_backup_creates_verifies_and_rotates(tmp_path):
     restored.close()
 
 
-async def test_reminder_warns_publicly_next_only_after_one_miss(repos, setup_svc):
-    from momentum_fleet.texts import messages
-    e = await join(setup_svc)
-    other = await join(setup_svc, OTHER)
-    a = acc(repos, setup_svc)
-    await a.queue_daily_reminders(chi(2027, 1, 4, 20))           # Monday: nothing missed yet
-    mon = (await repos.outbox.get(f"remind:{GUILD}:{USER}:{W1}:{MON}")).payload["content"]
-    assert messages.REMINDER_PUBLIC_NEXT not in mon
-    await report(repos, other.id, MON, chi(2027, 1, 5, 9), on_time=False)  # OTHER reports Monday late
-    await a.queue_daily_reminders(chi(2027, 1, 5, 20))           # Tuesday 8 PM
-    tue = (await repos.outbox.get(f"remind:{GUILD}:{USER}:{W1}:{TUE}")).payload["content"]
-    assert tue.endswith(messages.REMINDER_PUBLIC_NEXT) and "daily-check-in-status" in tue
-    other_tue = (await repos.outbox.get(f"remind:{GUILD}:{OTHER}:{W1}:{TUE}")).payload["content"]
-    assert messages.REMINDER_PUBLIC_NEXT not in other_tue
-    assert e.id != other.id
-
-
 async def test_strong_comebacks_section(repos, setup_svc):
     e = await join(setup_svc)                                       # Mon–Fri
     other = await join(setup_svc, OTHER)
@@ -387,17 +380,3 @@ async def test_strong_comebacks_section(repos, setup_svc):
                                         updated_at=None, tz=ZoneInfo("UTC"), comebacks=[(USER, 4)]))
     assert text.index("Challenge Not Completed") < text.index("🔥 **Strong Comebacks**")
     assert f"<@{USER}> · on time for the last 4 check-ins" in text
-
-
-async def test_personal_reminder_time_and_off(repos, setup_svc):
-    await join(setup_svc)
-    await join(setup_svc, OTHER)
-    a = acc(repos, setup_svc)
-    await repos.members.set_reminder_time(GUILD, USER, "18:00", SUN)
-    await repos.members.set_reminder_time(GUILD, OTHER, "off", SUN)
-    assert await a.queue_daily_reminders(chi(2027, 1, 4, 17, 59)) == 0
-    assert await a.queue_daily_reminders(chi(2027, 1, 4, 18)) == 1          # USER at 6 PM
-    assert await a.queue_daily_reminders(chi(2027, 1, 4, 20)) == 0          # OTHER turned it off
-    assert await repos.outbox.get(f"remind:{GUILD}:{OTHER}:{W1}:{MON}") is None
-    await repos.members.set_reminder_time(GUILD, OTHER, None, SUN)          # back to the default
-    assert await a.queue_daily_reminders(chi(2027, 1, 5, 20)) == 2

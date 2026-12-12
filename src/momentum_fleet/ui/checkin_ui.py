@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import discord
 
-from ..domain.calendar import checkin_deadline, format_date, format_deadline
+from ..domain.calendar import format_date, format_deadline
 from ..domain.checkin import EntryStatus
 from ..domain.goals import format_amount, parse_amount
 from ..render.layout import EMBED_DESCRIPTION_MAX, clamp_page, pages, truncate
@@ -48,7 +48,7 @@ def _status(ed: Editor, g) -> str:
 
 
 def editor_text(ed: Editor, page: int) -> str:
-    lines = [f"Deadline: **{format_deadline(ed.day, ed.tz)}** (your local time)"]
+    lines = [f"Deadline: **{format_deadline(ed.day, ed.tz, strict=ed.enrollment.strict)}** (your local time)"]
     if ed.existing_report:
         timing = "on time" if ed.existing_report.on_time else "late"
         lines.append(f"Already published ({timing}). Publishing again saves a correction; punctuality doesn't change.")
@@ -332,9 +332,9 @@ def day_status(mw, d: date, now) -> tuple[str, str]:
     if d in mw.reports:
         return ("✅", "done" if mw.reports[d] or d not in mw.required else "done (late)")
     if d in mw.required:
-        if checkin_deadline(d, mw.tz) <= now:
+        if mw.deadline(d) <= now:
             return ("❌", "needs check-in")
-        return ("⏳", "due today by 11:59 PM")
+        return ("⏳", "due today by 11:59 PM" if mw.strict else "due by noon tomorrow")
     return ("⏸️", "paused") if d in mw.exempt else ("💤", "rest day")
 
 
@@ -342,7 +342,7 @@ async def missing_days(bot: MomentumBot, ed: Editor) -> list[date]:
     """Required dates of this week whose deadline passed with no check-in yet (oldest first)."""
     mw = await bot.accountability.member_week(ed.enrollment)
     now = bot.clock.now()
-    return [d for d in mw.required if d not in mw.reports and checkin_deadline(d, mw.tz) <= now]
+    return [d for d in mw.required if d not in mw.reports and mw.deadline(d) <= now]
 
 
 @route("ci", "date")
@@ -473,23 +473,11 @@ async def latest_post(bot, interaction, args) -> None:
 
 
 async def clear_missed_notices(bot: MomentumBot, e, day: date) -> None:
-    """A check-in deletes the "📅 No check-in yesterday" notices of the past week from the member's channel
-    (owner request 2026-12-09)."""
-    prefix = f"strike:{e.guild_id}:{e.user_id}:"
-    channel = None
-    for item in await bot.repos.outbox.sent_prefix(prefix):
-        parts = item.dedupe_key.split(":")
-        try:
-            missed = date.fromisoformat(parts[-2])
-        except (ValueError, IndexError):
-            continue
-        if parts[-1] != "1" or not day - timedelta(days=8) <= missed <= day:
-            continue
-        try:
-            channel = channel or await bot.publisher.personal_channel(e.guild_id, e.user_id)
-            await channel.get_partial_message(item.result_message_id).delete()
-        except (discord.HTTPException, KeyError):
-            pass                                    # already gone
+    """A check-in for a day deletes that day's reminder from the member's channel (owner 2026-12-12: reminders
+    delete themselves once done)."""
+    from ..services.accountability_svc import reminder_key
+    from .notify import delete_sent
+    await delete_sent(bot, e.user_id, [reminder_key(e.guild_id, e.user_id, e.week, day.isoformat())])
 
 
 @route("ci", "pub")
@@ -590,3 +578,35 @@ async def recovery_mindset(bot, interaction, args) -> None:
     from ..texts import community as ctxt
     from .community_ui import mindset_view
     await interaction.response.send_message(ctxt.MINDSET_PANEL, view=mindset_view(), ephemeral=True)
+
+
+@route("rc", "back")
+async def recovery_back(bot, interaction, args) -> None:
+    """🔥 Check Back In on the comeback message: opens the check-in; the message disappears (owner 2026-12-10)."""
+    e = await _own_enrollment(bot, interaction, int(args[0]))
+    await show_editor(bot, interaction, e.id, None, new_message=True)
+    await _delete_message(interaction)
+
+
+@route("rc", "skip")
+async def recovery_skip(bot, interaction, args) -> None:
+    await _own_enrollment(bot, interaction, int(args[0]))
+    await interaction.response.defer()
+    await _delete_message(interaction)
+
+
+@route("msg", "skip")
+async def skip_message(bot, interaction, args) -> None:
+    """Skip on any quiet message in a member's channel: deletes it; only that member can use it (owner 2026-12-12)."""
+    if int(args[0]) != interaction.user.id:
+        raise UserFacingError(messages.NOT_YOUR_RECOVERY)
+    await interaction.response.defer()
+    await _delete_message(interaction)
+
+
+async def _delete_message(interaction: discord.Interaction) -> None:
+    try:
+        if interaction.message is not None:
+            await interaction.message.delete()
+    except discord.HTTPException:
+        pass                                        # already gone

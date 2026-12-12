@@ -4,19 +4,19 @@ from datetime import UTC, datetime
 
 from test_flows import bot, enroll_via_ui, ids, press  # noqa: F401  (bot is a fixture)
 
-WED_10AM = datetime(2027, 1, 6, 16, 0, tzinfo=UTC)    # Wednesday 10:00 Chicago: Mon and Tue were missed
+WED_1PM = datetime(2027, 1, 6, 19, 0, tzinfo=UTC)     # Wednesday 1 PM Chicago: Mon and Tue were missed (noon deadline)
 
 
 async def test_catching_up_on_two_missed_days(bot):  # noqa: F811
     eid = await enroll_via_ui(bot)
-    bot.clock.set(WED_10AM)
+    bot.clock.set(WED_1PM)
     i = await press(bot, f"mf:ci:open:{eid}:2027-01-06", ephemeral=False)
     assert "Still open to catch up: **Mon, Jan 4, Tue, Jan 5**" in i.last()
 
     i = await press(bot, f"mf:ci:date:{eid}:2027-01-06")
     options = {o.value: (o.label, o.description) for o in i.view().children[0].options}
     assert options["2027-01-04"] == ("❌ Mon, Jan 4", "needs check-in")
-    assert options["2027-01-06"] == ("⏳ Wed, Jan 6", "due today by 11:59 PM")
+    assert options["2027-01-06"] == ("⏳ Wed, Jan 6", "due by noon tomorrow")
 
     await press(bot, f"mf:ci:zeroc:{eid}:2027-01-04")
     i = await press(bot, f"mf:ci:pub:{eid}:2027-01-04")
@@ -34,7 +34,7 @@ async def test_catching_up_on_two_missed_days(bot):  # noqa: F811
 
 async def test_recovery_buttons(bot):  # noqa: F811
     eid = await enroll_via_ui(bot)
-    bot.clock.set(WED_10AM)
+    bot.clock.set(WED_1PM)
     i = await press(bot, f"mf:rc:full:{eid}", user=999)                # someone else tapped the public post
     assert "for the member this message is about" in i.last()
     i = await press(bot, f"mf:rc:full:{eid}")
@@ -49,19 +49,3 @@ async def test_recovery_buttons(bot):  # noqa: F811
 
     i = await press(bot, f"mf:rc:mind:{eid}", user=999)                # Mindset Reset is fine for anyone
     assert "MINDSET RESET" in i.response.calls[0][1]["content"]
-
-
-async def test_reminders_command(bot):  # noqa: F811
-    from types import SimpleNamespace
-
-    from test_flows import FakeInteraction
-    cmd = bot.tree.get_command("reminders", guild=bot.guild_obj)
-    i = FakeInteraction()
-    await cmd.callback(i, SimpleNamespace(value="21:00"))
-    assert "Saved" in i.last() and "9:00 PM" in i.last()
-    i = FakeInteraction()
-    await cmd.callback(i, None)                                          # just shows the current setting
-    assert "9:00 PM" in i.last() and "Saved" not in i.last()
-    i = FakeInteraction()
-    await cmd.callback(i, SimpleNamespace(value="off"))
-    assert "is **off**" in i.last()

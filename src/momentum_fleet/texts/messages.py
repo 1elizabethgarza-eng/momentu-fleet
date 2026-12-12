@@ -48,11 +48,9 @@ PAUSE_WINDOW_CLOSED = (
 NOT_YOUR_TRACKER = "This tracker belongs to another member — only they can update it. Cheer them on in the chat! 💬"
 NOT_ADMIN = "This command is for Momentum Crew admins."
 
-REGISTRATION_REMINDER = (
-    "⚓ **A new challenge week is starting, {member}!**\n"
-    "Registration for **{week}** is open until **{closes}** (your local time).\n"
-    "Set your goals and join whenever you're ready. Joining is your choice each week."
-)
+REGISTRATION_REMINDER = "⚓ **{week}** is open until {closes}"
+PLAN_A_PAUSE = "🏝️ Plan a Pause"
+SET_UP_MY_WEEK = "Set Up My Week"
 REMINDER_DATE_LINE = "Check-in date: **{date}**"
 # Added to the daily reminder when the member already has one missed check-in in a row (normal mode only).
 REMINDER_PUBLIC_NEXT = (
@@ -116,6 +114,27 @@ RECOVERY_MIND = "💭 Mindset Reset"
 ONE_THING_PICK = ("🎯 **One Thing.** Pick one goal that matters most today. Get that one done and you've rebuilt "
                   "momentum. Your other goals stay on your week as they are.")
 ONE_THING_SET = "🎯 Today's one thing: **{goal}**. Mark it Done when you finish; check in for the rest as usual."
+# ------------------------------------------------------------------ noon deadline (owner 2026-12-10)
+# Normal mode: a day's check-in is on time until noon the next day. Strict keeps 11:59 PM the same day.
+CLOCK_IS_TICKING_NORMAL = (
+    "⏳ **THE CLOCK IS TICKING, {member}!**\n\n"
+    "Your check-in is due by **noon tomorrow** (11:59 AM).\n\n"
+    "You made a commitment to yourself. Don't let the deadline pass without showing up.\n\n"
+    "Even if today wasn't perfect, check in. You've still got time! 💪"
+)
+# One quiet reminder, 2 hours before the deadline, in the member's own channel (owner 2026-12-12). The member's
+# @name is added in front when it's posted.
+NOON_REMINDER = "⏰ Until noon to check in for **{date}**"
+BUDDIES_COUNTING = "🤝 Your buddies are counting on you · check in before noon"
+LAST_CHANCE_LINE = ". Missing **{date}** takes you out of this week's challenge."
+STRICT_LAST_CHANCE = "⚔️ Last chance · check in for **{date}** by 11:59 PM"
+CHECK_IN = "Check In"
+OUT_COMEBACK = ("🌊 **You're out of this week's challenge, but your week isn't over.** "
+                "Keep checking in: every day you show up earns a 🌟.")
+OUT_COMEBACK_STRICT = ("🌊 **{date} didn't make it in on time, so you're out of this week's challenge, but your week "
+                       "isn't over.** Keep checking in: every day you show up earns a 🌟.")
+CHECK_BACK_IN = "🔥 Check Back In"
+SKIP = "Skip"
 NOT_YOUR_RECOVERY = "These buttons are for the member this message is about. 🙂"
 
 # ------------------------------------------------------------------ strong comebacks (owner request 2026-12-06)
@@ -146,5 +165,5 @@ RECAP_STRICT = "⚔️ **{n}** member(s) completed Strict mode"
 RECAP_COMEBACKS = "🔥 Strong Comebacks: {members}"
 RECAP_LOST = "_{n} member(s) didn't complete the challenge. Every week is a new start._"
 RECAP_MINDSET = "🧠 {square} **{name}** · *{quote}*"   # owner 2026-12-08: as short as possible
-WEEKLY_IMAGES_INTRO = "_Last week's results, straight from the bot's records: standings first, then the buddy groups._"
+WEEKLY_IMAGES_INTRO = "_Last week's results, straight from the bot's records: standings first, then the boats._"
 RECAP_FOOTER = "_Full results are in the weekly leaderboard. Keep going: small steps count._"

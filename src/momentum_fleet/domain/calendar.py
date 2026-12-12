@@ -17,6 +17,8 @@ NOON = time(12, 0)
 REMINDER_TIME = time(20, 0)               # same-day check-in reminder (deadline 11:59 PM)
 REGISTRATION_REMINDER_TIME = time(9, 0)   # Sunday 'join this week' reminder
 STRICT_REMINDER_TIME = time(9, 0)         # Monday 'you chose Strict mode' reminder
+NOON_WARNING_TIME = time(10, 0)           # normal mode: 10 AM 'until noon' reminder (owner 2026-12-10)
+STRICT_WARNING_TIME = time(22, 0)         # Strict: 10 PM 'last chance' reminder (owner 2026-12-12)
 MIDNIGHT = time(0, 0)
 
 WEEKDAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -155,17 +157,33 @@ def local_now(instant: datetime, tz: ZoneInfo) -> datetime:
 # --------------------------------------------------------------------------- deadlines
 
 
-def checkin_deadline(d: date, tz: ZoneInfo) -> datetime:
-    """Check-in for active date D is due the same day: BEFORE 00:00 on D+1, local time (exclusive).
+def checkin_deadline(d: date, tz: ZoneInfo, *, strict: bool) -> datetime:
+    """When the check-in for active date D stops being on time (exclusive), local time.
 
-    Displayed as 11:59 PM on D.
+    Normal mode (owner 2026-12-10, like the old server): noon the next day, displayed as 11:59 AM on D+1.
+    Strict mode: the same day, before 00:00 on D+1, displayed as 11:59 PM on D.
     """
-    return local_instant(d + timedelta(days=1), MIDNIGHT, tz)
+    return local_instant(d + timedelta(days=1), MIDNIGHT if strict else NOON, tz)
 
 
-def is_on_time(submitted: datetime, d: date, tz: ZoneInfo) -> bool:
-    """23:59:59 local on D is on time; 00:00:00 on D+1 is late."""
-    return submitted < checkin_deadline(d, tz)
+def is_on_time(submitted: datetime, d: date, tz: ZoneInfo, *, strict: bool) -> bool:
+    return submitted < checkin_deadline(d, tz, strict=strict)
+
+
+def open_day(now: datetime, tz: ZoneInfo, *, strict: bool) -> date:
+    """The day a member is still checking in for: yesterday until noon in normal mode, otherwise today."""
+    local = now.astimezone(tz)
+    if not strict and local.time() < NOON:
+        return local.date() - timedelta(days=1)
+    return local.date()
+
+
+def reminder_due(d: date, tz: ZoneInfo, *, strict: bool) -> datetime:
+    """The one reminder for date D, 2 hours before its deadline (owner 2026-12-12): 10 AM on D+1, or 10 PM on D
+    in Strict mode."""
+    if strict:
+        return local_instant(d, STRICT_WARNING_TIME, tz)
+    return local_instant(d + timedelta(days=1), NOON_WARNING_TIME, tz)
 
 
 def reminder_instant(d: date, tz: ZoneInfo, at: time | None = None) -> datetime:
@@ -250,8 +268,9 @@ def tracker_publish_instant(week: WeekId, tz: ZoneInfo) -> datetime:
 
 
 def week_finalize_instant(week: WeekId, tz: ZoneInfo) -> datetime:
-    """A member's week is finalized at Monday 00:00 local after the week (= Sunday's check-in deadline)."""
-    return checkin_deadline(week.sunday, tz)
+    """A member's week is finalized at Monday noon local after the week (= Sunday's normal-mode deadline,
+    the later of the two modes; owner 2026-12-10)."""
+    return checkin_deadline(week.sunday, tz, strict=False)
 
 
 def format_local(instant: datetime, tz: ZoneInfo, with_date: bool = True) -> str:
@@ -263,9 +282,9 @@ def format_local(instant: datetime, tz: ZoneInfo, with_date: bool = True) -> str
     return f"{lt.strftime('%a')}, {lt.strftime('%b')} {lt.day} · {hour}"
 
 
-def format_deadline(d: date, tz: ZoneInfo) -> str:
-    """Display the last allowed minute (11:59 PM on D) of the check-in for date D."""
-    last_minute = checkin_deadline(d, tz) - timedelta(minutes=1)
+def format_deadline(d: date, tz: ZoneInfo, *, strict: bool) -> str:
+    """Display the last allowed minute of the check-in for date D (11:59 AM on D+1, or 11:59 PM on D if Strict)."""
+    last_minute = checkin_deadline(d, tz, strict=strict) - timedelta(minutes=1)
     return format_local(last_minute, tz)
 
 

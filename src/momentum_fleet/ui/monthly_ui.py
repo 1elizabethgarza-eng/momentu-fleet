@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import io
 import logging
-from datetime import datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
 import discord
 
 from ..domain import monthly as mo
-from ..domain.calendar import WeekId, get_zone, not_before_morning
+from ..domain.calendar import WeekId, get_zone, local_instant, not_before_morning, registration_closes
 from ..domain.goals import format_amount, format_days
 from ..render.monthly_chart import MonthBar, Panel, render_chart
 from ..services.monthly_svc import MonthlyError, MonthlyForm
@@ -33,11 +33,12 @@ SAVED = "✅ Saved. It joins your goals card next week, with that week's share w
 UPDATED = "✅ Updated. Your next weeks follow the new numbers."
 REMOVED = "🗑️ Removed. Next week's card won't ask for it."
 EMPTY_LIST = "You have no monthly goals yet. Tap **➕ Add** to set one."
-REVIEW_HEAD = "📅 **{month} is done. Here's your monthly check:**"
-REVIEW_HIT = "{label}: **{done}/{target}** ({pct}%) 🎉 You hit it! Want to raise it a little?"
-REVIEW_OK = "{label}: **{done}/{target}** ({pct}%) Keep going, or adjust it."
-REVIEW_LOW = ("{label}: **{done}/{target}** ({pct}%) That was a big number. Steady wins feel better: "
-              "want to try **{lower}** next month?")
+CHECK_TIME = time(8, 0)      # the monthly check, Sunday 8 AM their time (owner 2026-12-12)
+REVIEW_HEAD = "📅 **{next} starts this week. Here's your {month} so far:**"
+REVIEW_HIT = "{label}: **{done}/{target}** so far, on pace for **{pace}** 🎉 Want to raise it for {next}?"
+REVIEW_OK = "{label}: **{done}/{target}** so far, on pace for **{pace}**. Keep it, or adjust it?"
+REVIEW_LOW = ("{label}: **{done}/{target}** so far, on pace for **{pace}**. That's a big number. Steady wins feel "
+              "better: want to try **{lower}** in {next}?")
 REVIEW_FOOT = "-# No answer keeps the same goal."
 
 
@@ -281,21 +282,25 @@ async def set_target(bot, interaction, args) -> None:
     await after_change(bot, goal.guild_id, uid, interaction)
 
 
-async def review_message(bot: MomentumBot, guild_id: int, uid: int, month: str) -> tuple[str, discord.ui.View | None]:
-    """The month-end check for ``month`` (just ended). Buttons set the next month's target."""
+async def review_message(bot: MomentumBot, guild_id: int, uid: int, month: str,
+                         today: date) -> tuple[str, discord.ui.View | None]:
+    """The monthly check for ``month``, sent a few days before it ends (owner 2026-12-12): progress so far and the
+    pace. Buttons set the next month's target; the suggestions follow the pace."""
     svc = bot.setup_svc.monthly
     nxt = mo.next_month(month)
-    lines, v, row = [REVIEW_HEAD.format(month=mo.month_name(month))], c.view(timeout=None), 0
+    lines = [REVIEW_HEAD.format(next=mo.month_name(nxt), month=mo.month_name(month))]
+    v, row = c.view(timeout=None), 0
     for g in await svc.goals(guild_id, uid):
         if WeekId.parse(g.start_week).monday >= mo.month_end(month):
             continue                                   # it hadn't started yet
         p = await svc.progress(g, month)
         if p.target <= 0:
             continue
-        s = mo.suggest(p.target, p.done)
+        pace = mo.on_pace(p.done, p.target, g.days, min(today, mo.month_end(month) - timedelta(days=1)))
+        s = mo.suggest(p.target, pace)
         label = f"{g.emoji} {g.title}".strip()
-        args = {"label": label, "done": format_amount(p.done), "target": format_amount(p.target), "pct": s.percent,
-                "lower": format_amount(s.lower_to)}
+        args = {"label": label, "done": format_amount(p.done), "target": format_amount(p.target),
+                "pace": format_amount(pace), "lower": format_amount(s.lower_to), "next": mo.month_name(nxt)}
         lines.append((REVIEW_LOW if s.nudge_lower else REVIEW_HIT if s.nudge_raise else REVIEW_OK).format(**args))
         if row < 5:
             short = g.title[:18]
@@ -313,15 +318,20 @@ async def review_message(bot: MomentumBot, guild_id: int, uid: int, month: str) 
 
 
 async def queue(bot: MomentumBot, now: datetime) -> None:
-    """Every tick: the one-time offer after a member's first week, and the month-end check on the 1st (8 AM)."""
+    """Every tick: the one-time offer after a member's first week, and the monthly check at 8 AM on the Sunday before
+    the week the new month starts in (owner 2026-12-12; it was on the 1st)."""
     gid = bot.cfg.guild.guild_id
     svc = bot.setup_svc.monthly
-    # Once after a deploy that adds intro card buttons (v1: 🎯 Monthly goals, v2: 🏁 Number goals; edits only,
+    # Once after a deploy that adds intro card buttons (v1: 🎯 Monthly goals, v2: 🏁 Number goals, v3: 😀 My Emoji;
+    # edits only,
     # no notifications) (owner 2026-12-09).
-    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:intros:{gid}:v2", kind="monthly", guild_id=gid,
+    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:intros:{gid}:v3", kind="monthly", guild_id=gid,
                                    payload={"what": "intros"}, due=now, now=now)
-    # Once: redraw the goals cards (v1 picture, v2 My intro, v3 badge + goals, button rows; edits only) (owner 2026-12-09).
-    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:trackers:{gid}:v3", kind="monthly", guild_id=gid,
+    # Once: redraw the goals cards (v1 picture, v2 My intro, v3 badge + goals, button rows, v4 ⛵ My Boat and the noon
+    # deadline; edits only) (owner 2026-12-09, 2026-12-12).
+    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:mindset:{gid}:v2", kind="monthly", guild_id=gid,
+                                   payload={"what": "mindset"}, due=now, now=now)
+    await bot.repos.outbox.enqueue(dedupe_key=f"monthly:trackers:{gid}:v4", kind="monthly", guild_id=gid,
                                    payload={"what": "trackers"}, due=now, now=now)
     for m in await bot.repos.members.list_bound(gid):
         uid = m.user_id
@@ -335,12 +345,26 @@ async def queue(bot: MomentumBot, now: datetime) -> None:
                                            payload={"what": "offer", "user_id": uid},
                                            due=not_before_morning(now, tz), now=now,
                                            not_after=now + timedelta(days=3))
-        if goals and today.day <= 3:
-            month = mo.prev_month(mo.month_key(today))
-            await bot.repos.outbox.enqueue(dedupe_key=f"monthly:review:{gid}:{uid}:{month}", kind="monthly",
-                                           guild_id=gid, payload={"what": "review", "user_id": uid, "month": month},
-                                           due=not_before_morning(now, tz), now=now,
-                                           not_after=now + timedelta(days=3))
+        month = check_month(today)
+        if goals and month:
+            nxt_week = WeekId.of(today + timedelta(days=1))
+            at = local_instant(today, CHECK_TIME, tz)
+            if at <= now < registration_closes(nxt_week, tz):
+                await bot.repos.outbox.enqueue(dedupe_key=f"monthly:review:{gid}:{uid}:{month}", kind="monthly",
+                                               guild_id=gid, payload={"what": "review", "user_id": uid, "month": month},
+                                               due=at, now=now, not_after=registration_closes(nxt_week, tz))
+
+
+def check_month(today: date) -> str | None:
+    """The monthly check goes out on the Sunday when sign-up opens for the week that contains the 1st of the new
+    month (owner 2026-12-12), so members can adjust next month's number before they set up that week. Returns the
+    month ending (the one shown so far), or None on any other day."""
+    if today.weekday() != 6:
+        return None
+    week = WeekId.of(today + timedelta(days=1))
+    if not any(d.day == 1 for d in week.days()):
+        return None
+    return mo.month_key(today)
 
 
 async def deliver(bot: MomentumBot, payload: dict) -> int:
@@ -349,6 +373,10 @@ async def deliver(bot: MomentumBot, payload: dict) -> int:
     if payload["what"] == "intros":
         for m in await bot.repos.members.list_bound(gid):
             await refresh_intro(bot, gid, m.user_id)
+        return 0
+    if payload["what"] == "mindset":     # the pinned Mindset Reset panel gets its new button (an edit: no ping)
+        from .community_ui import refresh_mindset_panel
+        await refresh_mindset_panel(bot)
         return 0
     if payload["what"] == "trackers":
         from ..services.accountability_svc import STATUS_LIVE
@@ -369,7 +397,8 @@ async def deliver(bot: MomentumBot, payload: dict) -> int:
         c.button(v, "Set a monthly goal", c.cid("mo", "offer", uid), emoji="🎯", style=discord.ButtonStyle.success)
         c.button(v, "No thanks", c.cid("mo", "nothx", uid))
     else:
-        text, v = await review_message(bot, gid, uid, payload["month"])
+        tz = get_zone(await bot.setup_svc.monthly.timezone(gid, uid, bot.clock.now()))
+        text, v = await review_message(bot, gid, uid, payload["month"], bot.clock.now().astimezone(tz).date())
         if not text:
             raise SkipDelivery("no monthly goals ran that month")
     channel = await bot.publisher.personal_channel(gid, uid)

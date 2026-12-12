@@ -1,6 +1,6 @@
 """Accountability buddies end to end: scheduler worker + router with a fake Discord transport (no network)."""
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -143,10 +143,11 @@ async def test_monday_pairing_after_registration_closes_and_messages_in_personal
     for u in (A, B, C, D):
         (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, u)
         msg = last_msg(bot, u)
-        assert msg.content.startswith(f"<@{u}>") and f"Your accountability buddy this week: <@{buddy}>" in msg.content
-        assert f"Gym {buddy}" in msg.content and "Read" in msg.content
-        assert msg.allowed_mentions.users[0].id == u          # only the member is pinged
+        assert msg.content == f"<@{u}> " + txt.PAIRED.format(buddies=f"<@{buddy}>")    # the headline only
+        assert msg.silent and msg.allowed_mentions.users[0].id == u          # only the member, no sound
         assert f"mf:bd:ch:{W1}:{u}:cheer" in ids(msg.view) and f"mf:bd:rep:{W1}:{u}" in ids(msg.view)
+        boat = await bot.buddy_svc.boat_text(W1, u)                          # goals and big why: ⛵ My Boat
+        assert f"Gym {buddy}" in boat and "Read" in boat
     await tick_at(bot, chi(2027, 1, 4, 14))
     assert len(channel_texts(bot, A)) == 1                     # never twice
 
@@ -160,7 +161,8 @@ async def test_odd_count_makes_a_trio_and_late_zone_delays_pairing(tmp_path):
         sizes = sorted(len(g.members) for g in await b.repos.buddies.groups(GUILD, W1))
         assert sizes == [2, 3]
         trio = next(g for g in await b.repos.buddies.groups(GUILD, W1) if len(g.members) == 3)
-        assert "accountability buddies" in last_msg(b, trio.members[0]).content
+        assert "You're on a boat with" in last_msg(b, trio.members[0]).content
+        assert " and " in last_msg(b, trio.members[0]).content
     finally:
         await b.db.close()
 
@@ -196,16 +198,12 @@ async def test_cheer_button_reaches_buddy_once_per_kind_per_day_and_only_owner_c
     assert i.last() == txt.NOT_YOURS
 
 
-async def test_dm_choice_and_fallback_to_channel_when_dms_are_closed(bot):
+async def test_no_dms_even_for_members_who_chose_them_before(bot):
+    """Owner 2026-12-12: everything goes to the member's own channel, quietly."""
     await bot.buddy_svc.update(A, SUN_9AM, delivery="dm")
-    await bot.buddy_svc.update(B, SUN_9AM, delivery="dm")
-    bot.fake_users[B].closed = True
     await tick_at(bot, chi(2027, 1, 4, 13))
-    assert len(bot.fake_users[A].dms) == 1 and channel_texts(bot, A) == []
-    assert "Your accountability buddy" in bot.fake_users[A].dms[0].content
-    assert len(channel_texts(bot, B)) == 1 and (await bot.repos.buddies.profile(GUILD, B)).dm_blocked
-    lines = "\n".join(await bot.buddy_svc.overview(W1))
-    assert f"<@{B}> ✉️⚠️" in lines
+    assert bot.fake_users[A].dms == [] and len(channel_texts(bot, A)) == 1
+    assert "✉️" not in "\n".join(await bot.buddy_svc.overview(W1))
 
 
 async def test_sunday_thanks_with_note(bot):
@@ -213,7 +211,7 @@ async def test_sunday_thanks_with_note(bot):
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
     await tick_at(bot, chi(2027, 1, 10, 17))
     assert txt.THANKS_PROMPT.split("{")[0] in last_msg(bot, A).content
-    assert ids(last_msg(bot, A).view) == [f"mf:bd:ty:{W1}:{A}"]
+    assert ids(last_msg(bot, A).view) == [f"mf:bd:ty:{W1}:{A}", f"mf:msg:skip:{A}"]
     i = await press(bot, f"mf:bd:ty:{W1}:{A}", A, ephemeral=False)
     assert i.response.calls[0][0] == "modal"
     i = await press(bot, f"mf:bd:tym:{W1}:{A}", A, modal=True, fields={"note": "Thanks for pushing me on gym days!"})
@@ -244,27 +242,30 @@ async def test_report_is_private_and_reaches_admins_only(bot):
 # ------------------------------------------------------------------ misses, strict, halfway check
 
 
-async def test_normal_miss_sends_one_cheer_prompt_to_the_buddy_next_morning(bot):
+async def test_hump_day_hype_on_wednesday_then_gone(bot):
+    """Owner 2026-12-10: Wednesday 9 AM, the member writes their own message to their boat; the reminder deletes
+    itself once sent (or at 1 PM)."""
     await tick_at(bot, chi(2027, 1, 4, 13))
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
-    for u in (B, C, D):
-        await report(bot, u, MON, chi(2027, 1, 4, 20))
-    await tick_at(bot, chi(2027, 1, 5, 0, 5))                   # A missed Monday
-    assert not any("could use a cheer" in t for t in channel_texts(bot, buddy))
-    await tick_at(bot, chi(2027, 1, 5, 9))
-    assert f"Your buddy <@{A}> could use a cheer today" in last_msg(bot, buddy).content
-    await tick_at(bot, chi(2027, 1, 5, 10))
-    assert sum("could use a cheer" in t for t in channel_texts(bot, buddy)) == 1
-    assert (await bot.repos.buddies.slot(GUILD, W1, A)).status == "active"   # nobody removed in normal mode
-
-
-async def test_late_report_cancels_the_nudge(bot):
-    await tick_at(bot, chi(2027, 1, 4, 13))
-    (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
-    await tick_at(bot, chi(2027, 1, 5, 0, 5))
-    await report(bot, A, MON, chi(2027, 1, 5, 7))
-    await tick_at(bot, chi(2027, 1, 5, 9))
-    assert not any("could use a cheer" in t for t in channel_texts(bot, buddy))
+    await tick_at(bot, chi(2027, 1, 6, 8, 59))
+    assert not any("Hump Day Hype" in t for t in channel_texts(bot, A))
+    await tick_at(bot, chi(2027, 1, 6, 9))
+    [hh] = [m for m in text_msgs(bot, A) if "Hump Day Hype" in m.content]
+    assert ids(hh.view) == [f"mf:bd:hh:{W1}:{A}", f"mf:msg:skip:{A}"] and hh.silent
+    i = await press(bot, f"mf:bd:hh:{W1}:{A}", buddy)
+    assert i.last() == txt.NOT_YOURS
+    i = await press(bot, f"mf:bd:hh:{W1}:{A}", A)
+    assert i.response.calls[0][0] == "modal"
+    i = await press(bot, f"mf:bd:hhm:{W1}:{A}", A, modal=True, fields={"note": "You've got this, halfway there!"})
+    assert txt.HYPE_SENT.format(buddies=f"<@{buddy}>") in i.last()
+    assert txt.HYPE_RECEIVED.format(sender=f"<@{A}>", note="You've got this, halfway there!") in last_msg(bot, buddy).content
+    assert not any("Hump Day Hype!" in t for t in channel_texts(bot, A))     # the reminder did its job
+    i = await press(bot, f"mf:bd:hhm:{W1}:{A}", A, modal=True, fields={"note": "Again"})
+    assert txt.HYPE_ALREADY in i.last()
+    # B never answered: gone at 1 PM
+    assert any("Hump Day Hype!" in t for t in channel_texts(bot, buddy))
+    await tick_at(bot, chi(2027, 1, 6, 13))
+    assert not any("Hump Day Hype!" in t for t in channel_texts(bot, buddy))
 
 
 async def strict_bot(tmp_path, dry_run):
@@ -305,17 +306,17 @@ async def test_strict_miss_in_dry_run_is_only_logged(tmp_path):
         await b.db.close()
 
 
-async def test_thursday_halfway_check_shows_own_big_why(bot):
+async def test_my_boat_shows_their_goals_and_big_why_privately(bot):
     await bot.buddy_svc.update(A, SUN_9AM, big_why="More fun, vacation time and family time")
+    i = await press(bot, f"mf:bd:boat:{W1}:{B}", B)
+    assert i.last() == txt.NO_BOAT                                           # not paired yet
     await tick_at(bot, chi(2027, 1, 4, 13))
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
-    assert "Their big why: *More fun, vacation time and family time*" in last_msg(bot, buddy).content
-    await tick_at(bot, chi(2027, 1, 7, 8, 59))
-    assert "Halfway check" not in last_msg(bot, A).content
-    await tick_at(bot, chi(2027, 1, 7, 9))
-    msg = last_msg(bot, A).content
-    assert "Halfway check" in msg and "Remember why you started: *More fun, vacation time and family time*" in msg
-    assert "You don't have to be perfect" in last_msg(bot, buddy).content    # no big why: the principle
+    i = await press(bot, f"mf:bd:boat:{W1}:{buddy}", buddy)
+    assert i.response.calls[0][1]["ephemeral"]
+    assert "More fun, vacation time and family time" in i.last() and f"Gym {A}" in i.last()
+    i = await press(bot, f"mf:bd:boat:{W1}:{buddy}", A)
+    assert i.last() == txt.NOT_YOURS
 
 
 # ------------------------------------------------------------------ admin tools
@@ -390,14 +391,10 @@ async def test_setup_review_shows_buddy_line_and_big_why_round_trip(tmp_path):
         await b.db.close()
 
 
-async def test_get_started_asks_where_buddy_messages_go(bot):
+async def test_get_started_skips_the_old_buddy_delivery_step(bot):
     await bot.repos.db.execute_rowcount("DELETE FROM member_prefs_history WHERE user_id = ?", (E,))
     i = await press(bot, "mf:gs:mode:honor:America/Chicago", E)
-    assert "Where should buddy messages go?" in i.last()
-    assert ids(i.view()) == ["mf:bd:dl:channel:gs", "mf:bd:dl:dm:gs"]
-    i = await press(bot, "mf:bd:dl:dm:gs", E)
-    assert "Buddy messages: **your DMs**" in i.last() and "mf:su:open" in ids(i.view())
-    assert (await bot.repos.buddies.profile(GUILD, E)).delivery == "dm"
+    assert "You're set up" in i.last() and "Where should buddy messages go?" not in i.last()
 
 
 async def test_privacy_export_and_deletion_cover_buddy_data(bot):
@@ -413,7 +410,6 @@ async def test_privacy_export_and_deletion_cover_buddy_data(bot):
 
 async def test_buddy_settings_command_panel(bot):
     text, view = await __import__("momentum_fleet.ui.buddy_ui", fromlist=["settings_text"]).settings_text(bot, A)
-    assert "your personal channel" in text and "mf:bd:dl:dm" in ids(view)
-    i = await press(bot, "mf:bd:dl:dm", A)
-    assert "Saved" in i.last() and "your DMs" in i.last()
-    assert MON + timedelta(days=0) == W1.monday
+    assert "Buddy settings" in text and ids(view) == ["mf:bd:why:set"]
+    i = await press(bot, "mf:bd:dl:dm", A)                                  # an old button: just the settings
+    assert "Buddy settings" in i.last()

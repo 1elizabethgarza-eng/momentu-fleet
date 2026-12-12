@@ -29,7 +29,8 @@ class NoChannelError(RuntimeError):
 
 def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = False,
                  monthly_user: int | None = None, progress_label: str = "Monthly",
-                 intro_user: int | None = None) -> discord.ui.View:
+                 intro_user: int | None = None, boat_week: str | None = None,
+                 next_week: bool = False) -> discord.ui.View:
     # Rows of two or three short buttons so phones don't leave one alone on a line (owner 2026-12-09):
     # Check in · Numbers only / Monthly · My intro · Color / Goal Details · History.
     v = c.view(timeout=None)
@@ -44,6 +45,10 @@ def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = Fals
     c.button(v, "Color", c.cid("trk", "color", eid), row=1, emoji="🎨")   # owner only (owner 2026-12-09)
     c.button(v, "Goal Details", c.cid("trk", "det", eid, 0), row=2, emoji="🔎")
     c.button(v, "History", c.cid("trk", "his", eid), row=2, emoji="🗓️")
+    if boat_week and intro_user:   # the boat-mates' goals and big why, privately (owner 2026-12-12)
+        c.button(v, "My Boat", c.cid("bd", "boat", boat_week, intro_user), row=2, emoji="⛵")
+    if next_week:   # Sunday 12 AM until Monday noon, until they join (owner 2026-12-12)
+        c.button(v, "Set Up Next Week", c.cid("su", "open"), row=4, emoji="⚓", style=discord.ButtonStyle.success)
     if page_count > 1:
         c.button(v, "◀ Prev", c.cid("trk", "pg", eid, max(0, page - 1)), row=3, disabled=page == 0)
         c.button(v, f"Page {page + 1}/{page_count}", c.cid("trk", "noop", eid), row=3, disabled=True)
@@ -101,7 +106,8 @@ class Publisher:
         monthly = wd.enrollment.user_id if wd.month_notes or wd.reach_notes else None
         label = "Monthly" if wd.month_notes else "Progress"     # 📊 also shows number goals (owner 2026-12-09)
         return embeds, tracker_view(wd.enrollment.id, r.page, r.page_count, wd.numbers_only, monthly, label,
-                                    wd.enrollment.user_id), r.page
+                                    wd.enrollment.user_id, str(wd.enrollment.week) if wd.boat else None,
+                                    wd.next_week_open), r.page
 
     async def publish_tracker(self, enrollment_id: int) -> int:
         """Post (or re-render) the one tracker for this member/week, pin it and unpin last week's."""
@@ -188,11 +194,13 @@ class Publisher:
         from . import notify
         edited = 0
         renders = self.bot.repos.renders
-        for e in await self.bot.repos.enrollments.for_week(guild_id, week, (EnrollmentStatus.ENROLLED,),
-                                                             include_personal=True):
+        live = (EnrollmentStatus.ENROLLED,)
+        es = [*await self.bot.repos.enrollments.for_week(guild_id, week.prev(), live, include_personal=True),
+              *await self.bot.repos.enrollments.for_week(guild_id, week, live, include_personal=True)]
+        for e in es:   # last week's cards too: the Set Up Next Week button goes away at Monday noon
             wd = await self.bot.tracker_svc.week_data(e.id, self.bot.clock.now())
             title = tracker_render.card_title(self.context(wd))
-            h = notify.content_hash([title, *wd.team_lines])
+            h = notify.content_hash([title, *wd.team_lines, f"boat={wd.boat}", f"next={wd.next_week_open}"])
             seen = await renders.get(guild_id, "team_lines", str(e.id))
             if seen is not None and seen[0] == h:
                 continue
