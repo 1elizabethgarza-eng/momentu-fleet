@@ -266,3 +266,60 @@ async def test_last_weeks_quote_button(bot):  # noqa: F811
     i = await press(bot, "mf:su:quoterep")
     assert "Your quote for the week: *Keep going.*" in i.last() and "mf:su:quoterep" not in ids(i.view())
     assert await bot.repos.members.quote(GUILD, USER, "2027-W01") == "Keep going."
+
+
+# ------------------------------------------------------------------ 📅 Big Picture (owner 2026-12-12)
+
+
+def test_big_picture_colors_and_months_on_target():
+    from momentum_fleet.render.monthly_chart import (
+        GREEN,
+        RED,
+        YearMonth,
+        YearRow,
+        months_on_target,
+        render_big_picture,
+        square_color,
+    )
+    from momentum_fleet.render.weekly_images import ORANGE, SOFT, TRACK
+    assert square_color(YearMonth(D(20), D(20)), False) == GREEN
+    assert square_color(YearMonth(D(16), D(20)), False) == ORANGE       # 80%+ is close
+    assert square_color(YearMonth(D(10), D(20)), False) == RED
+    assert square_color(YearMonth(D(5), D(20)), True) == SOFT           # this month is still going
+    assert square_color(None, False) == TRACK
+    months = [None, YearMonth(D(20), D(20)), YearMonth(D(10), D(20)), YearMonth(D(3), D(15))] + [None] * 8
+    row = YearRow("Workouts", "workouts", months, started=D(20), now=D(15))
+    assert months_on_target([row], current=3) == (1, 2)                  # March counted, April (current) not yet
+    assert (row.done, row.planned) == (D(33), D(55))
+    png = render_big_picture(2026, 3, [row] * 10)                         # up to 10 goals fit
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+async def test_big_picture_button_and_the_first_target_of_the_year(bot):  # noqa: F811
+    await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
+    svc = bot.setup_svc.monthly
+    bot.clock.set(datetime(2027, 4, 14, 17, 0, tzinfo=UTC))             # mid-April
+    today = await svc.today(GUILD, USER, bot.clock.now())
+    (g,) = await svc.goals(GUILD, USER)
+    await bot.repos.monthly.set_target(g.id, f"{today.year}-01", D(300))     # set in January...
+    await bot.repos.monthly.set_target(g.id, mo.month_key(today), D(150))    # ...lowered this month
+    (row,) = await svc.year_rows(GUILD, USER, today)
+    assert (row.started, row.now) == (D(300), D(150))
+    assert row.months[0].target == D(300) and all(m is None for m in row.months[today.month:])   # ahead: empty
+    i = await press(bot, f"mf:mo:big:{USER}")
+    kind, kw = i.response.calls[0]
+    assert kind == "send" and kw["ephemeral"] and kw["file"].filename == "big-picture.png"
+    i = await press(bot, f"mf:mo:big:{USER}", user=OTHER)
+    assert "another member's monthly goals" in i.last()                  # owner only
+
+
+async def test_card_footer_uses_the_servers_icon(bot, monkeypatch):  # noqa: F811
+    from types import SimpleNamespace
+    eid = await enroll_via_ui(bot)
+    wd = await bot.tracker_svc.week_data(eid, bot.clock.now())
+    (embed,), _, _ = bot.publisher.render(wd)
+    assert embed.footer.text == "⚓ Momentum Crew" and embed.footer.icon_url is None     # no icon: the anchor stays
+    icon = SimpleNamespace(icon=SimpleNamespace(url="https://cdn.discordapp.com/icons/1/a.png"))
+    monkeypatch.setattr(bot, "get_guild", lambda gid: icon)
+    (embed,), _, _ = bot.publisher.render(wd)
+    assert embed.footer.text == "Momentum Crew" and embed.footer.icon_url.endswith("a.png")   # owner 2026-12-12

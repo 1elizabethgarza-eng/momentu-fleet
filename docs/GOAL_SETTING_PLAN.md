@@ -1,6 +1,8 @@
 # 🧭 Goal Setting: plan (draft for the owner)
 
-Status: **Step 1 built 2026-12-12 (not deployed).** The rest is a draft.
+Status: **Step 1 built and deployed 2026-12-12 (1de295d).** Steps 2 and 3 (and the full channel below) are
+**skipped** (owner 2026-12-12): the intro card's 🎯 Monthly goals, 🏁 Number goals and 📊 Bars already cover the big
+picture; a year goal is broken down on paper or with an AI. Kept below for reference only.
 
 ## Step 1 (build first): tips inside the weekly setup
 
@@ -61,7 +63,7 @@ Decided: the last 3 weeks (owner 2026-12-12).
 - **Counting:** each tap writes one line in the bot's log ("goal tips used", with how many goals changed). Ask
   Claude to count them.
 
-## Later, only if Step 1 gets used
+## Skipped (owner 2026-12-12), kept for reference
 
 Step 2: 📋 Paste my goals in weekly setup; simpler 😮‍💨 Overwhelmed and 🔄 Restart screens.
 Step 3: the full Goal Setting channel below (Quarter, Year, Plan with AI).

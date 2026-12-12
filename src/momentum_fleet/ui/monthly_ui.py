@@ -14,7 +14,7 @@ import discord
 from ..domain import monthly as mo
 from ..domain.calendar import WeekId, get_zone, local_instant, not_before_morning, registration_closes
 from ..domain.goals import format_amount, format_days
-from ..render.monthly_chart import MonthBar, Panel, render_chart
+from ..render.monthly_chart import MonthBar, Panel, render_big_picture, render_chart
 from ..services.monthly_svc import MonthlyError, MonthlyForm
 from . import components as c
 from .publisher import NO_MENTIONS
@@ -434,9 +434,25 @@ async def view_month(bot, interaction, args) -> None:
     if goals:
         for n in (1, 3, 6):
             c.button(v, f"{n} month" + ("s" if n > 1 else ""), c.cid("mo", "chart", uid, n), emoji="📈")
+        c.button(v, "Big Picture", c.cid("mo", "big", uid), emoji="📅")      # the whole year (owner 2026-12-12)
     if reach:
         c.button(v, "Number trend", c.cid("rg", "trend", uid), emoji="📉", row=1)
     await interaction.response.send_message("\n".join(lines), view=v, ephemeral=True)
+
+
+@route("mo", "big")
+async def big_picture(bot, interaction, args) -> None:
+    """📅 Big Picture (owner 2026-12-12): every monthly goal's year in one image."""
+    uid = _mine(interaction, args[0])
+    gid = _gid(bot, interaction)
+    svc = bot.setup_svc.monthly
+    today = await svc.today(gid, uid, bot.clock.now())
+    rows = await svc.year_rows(gid, uid, today)
+    if not rows:
+        raise UserFacingError(EMPTY_LIST)
+    png = render_big_picture(today.year, today.month - 1, rows)
+    await interaction.response.send_message(file=discord.File(io.BytesIO(png), filename="big-picture.png"),
+                                            ephemeral=True, allowed_mentions=NO_MENTIONS)
 
 
 @route("mo", "chart")

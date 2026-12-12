@@ -22,7 +22,7 @@ from ..domain.themes import Theme, progress_bar
 from ..render import tracker as tracker_render
 from ..render.layout import mention
 from ..render.receipt import ProofLink, render_receipt
-from ..texts.messages import CREW_COMING
+from ..texts.messages import AVERAGES_NOTE, CREW_COMING
 from .enrollment_svc import EnrollmentService
 
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
@@ -180,10 +180,12 @@ class TrackerService:
             names = []
             for u in sorted(u for u in [e.user_id, *crew] if u in shown):
                 m = await self.r.members.get(e.guild_id, u)
+                pct = f" {format_percent(pcts[u], 0)}" if u != e.user_id and u in pcts else ""   # owner 2026-12-12
                 names.append(f"{icons[shown[u]]} " + (f"<#{m.personal_channel_id}>" if m and m.personal_channel_id
-                                                       else mention(u)))
+                                                       else mention(u)) + pct)
             if names:
                 lines.append(" · ".join(names))
+                lines.append(AVERAGES_NOTE)
         elif await self.crew_coming(e, now):
             lines.append(CREW_COMING)
         return tuple(lines)

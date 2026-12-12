@@ -26,6 +26,7 @@ from ..domain.goals import (
     parse_amount,
     parse_days,
 )
+from ..render.monthly_chart import YearMonth, YearRow
 
 DEFAULT_TZ = "America/Chicago"
 DEFAULT_UNIT = "times"
@@ -167,6 +168,22 @@ class MonthlyService:
     async def progress(self, goal: MonthlyGoal, month: str) -> Progress:
         return Progress(goal, month, await self.target(goal, month),
                         await self.done(goal, mo.month_start(month), mo.month_end(month)))
+
+    async def year_rows(self, guild_id: int, user_id: int, today: date) -> list[YearRow]:
+        """📅 Big Picture (owner 2026-12-12): each monthly goal's Jan..Dec up to this month, with the year's first
+        target next to today's so a lowered goal stays visible."""
+        rows = []
+        for g in await self.goals(guild_id, user_id):
+            months: list[YearMonth | None] = []
+            for i in range(12):
+                key = f"{today.year}-{i + 1:02d}"
+                t = await self.r.monthly.target(g.id, key) if i <= today.month - 1 else None
+                months.append(YearMonth(await self.done(g, mo.month_start(key), mo.month_end(key)), t)
+                              if t else None)
+            first = next((m.target for m in months if m), None)
+            rows.append(YearRow(g.title, g.unit, months, started=first,
+                                now=months[today.month - 1].target if months[today.month - 1] else None))
+        return rows
 
     # ------------------------------------------------------------------ weekly cards
 

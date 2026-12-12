@@ -93,6 +93,9 @@ class Publisher:
         ctx = self.context(wd)
         r = tracker_render.render(ctx, page)
         embed = tracker_embed(r)
+        guild = self.bot.get_guild(wd.enrollment.guild_id)
+        if r.footer and guild is not None and guild.icon is not None:   # the server's icon instead of ⚓ (owner 12-12)
+            embed.set_footer(text=r.footer.removeprefix("⚓").strip(), icon_url=guild.icon.url)
         embeds = [embed]
         quote = f"*{discord.utils.escape_markdown(wd.quote)}*" if wd.quote else ""   # quote for the week
         avatar = AVATARS.get(wd.enrollment.user_id)
