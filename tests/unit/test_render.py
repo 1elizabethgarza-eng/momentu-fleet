@@ -246,3 +246,9 @@ def test_only_check_in_days_get_letters_and_squares_and_once_a_week_gets_one_box
     assert f"{THEME.square}  1/1 · 📞 Call mom" in lines and "⬛  0/1 · 🦷 Book dentist" in lines
     every_day = tracker.render(ctx(goals, entries)).description.split("\n")
     assert every_day[0] == tracker.weekday_header() and "🟧❌🟧⬛⬛➖➖  2/5 · 📚 Reading" in every_day
+
+
+def test_proof_card_says_photos_first_from_week_51():
+    """Owner 2026-12-13: Proof members see "post your photos first, then check in" on their goals card."""
+    from momentum_fleet.render import tracker as tr
+    assert tr.PHOTOS_FIRST.startswith("-# 📷 Post today's photos first") and str(tr.PHOTO_LINKING_FROM) == "2026-W51"

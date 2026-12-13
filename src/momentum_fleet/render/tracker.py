@@ -140,6 +140,10 @@ def goal_lines(goals: Sequence[GoalDef], ctx: TrackerContext) -> list[str]:
     return lines
 
 
+PHOTO_LINKING_FROM = WeekId(2026, 51)     # same as checkin_svc: photo linking back on from week 51
+PHOTOS_FIRST = "-# 📷 Post today's photos first, all in **one post**, then tap **✅ Check in**."   # owner 2026-12-13
+
+
 def card_title(ctx: TrackerContext) -> str:
     """⚓ Week 50 · Monday: the member's own today while the card's week is on, just the week otherwise."""
     today = ctx.now.astimezone(ctx.tz).date()
@@ -161,6 +165,8 @@ def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZ
     lines += goal_lines(goal_pages[page], ctx)
     if len(goal_pages) > 1:
         lines.append(f"*Goals page {page + 1}/{len(goal_pages)}*")
+    if ctx.proof and ctx.week >= PHOTO_LINKING_FROM and any(g.photo for g in ctx.goals):
+        lines.append(PHOTOS_FIRST)
     lines += [
         "",
         # Bars first so the three start in the same place (owner 2026-12-07); Progress is % only (which goals

@@ -30,9 +30,9 @@ from ..domain.checkin import (
 )
 from ..domain.enrollment import EnrollmentStatus, Mode
 from ..domain.goals import GoalDef, GoalType
+from ..render.tracker import PHOTO_LINKING_FROM  # photo linking back on from week 51 (owner 2026-12-13)
 
 DRAFT_KIND = "checkin"
-PHOTO_LINKING_FROM = WeekId(2026, 51)    # back on from the week after the 2026-12-13 deploy
 
 
 class CheckinError(ValueError):
