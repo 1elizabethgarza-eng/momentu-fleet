@@ -1,4 +1,4 @@
-"""Goals channels quiet for 30 days move to the Inactive category, and come back when the member joins a week."""
+"""Goals channels quiet for 14 days (owner 2026-12-12; was 30) move to Inactive, and come back on joining a week."""
 
 from datetime import timedelta
 from types import SimpleNamespace
@@ -43,11 +43,11 @@ async def bot(tmp_path):
     await b.db.close()
 
 
-async def test_quiet_for_30_days_moves_then_joining_brings_it_back(bot):
-    bot.clock.set(SUN_9AM + timedelta(days=29))
-    assert await inactive.sweep(bot) == 0 and bot.personal.category_id == GOALS     # 29 days: stays
+async def test_quiet_for_two_weeks_moves_then_joining_brings_it_back(bot):
+    bot.clock.set(SUN_9AM + timedelta(days=13))
+    assert await inactive.sweep(bot) == 0 and bot.personal.category_id == GOALS     # 13 days: stays
 
-    bot.clock.set(SUN_9AM + timedelta(days=31))
+    bot.clock.set(SUN_9AM + timedelta(days=15))
     assert await inactive.sweep(bot) == 1 and bot.personal.category_id == QUIET     # moved, not deleted
     assert await inactive.sweep(bot) == 0                                            # only once
 
@@ -62,13 +62,24 @@ async def test_quiet_for_30_days_moves_then_joining_brings_it_back(bot):
 async def test_recent_activity_and_pauses_keep_the_channel(bot):
     bot.clock.set(SUN_9AM)
     await enroll_via_ui(bot)                       # joined a week: active from then on
-    bot.clock.set(SUN_9AM + timedelta(days=20))
+    bot.clock.set(SUN_9AM + timedelta(days=10))
     assert await inactive.sweep(bot) == 0
     await bot.db.execute("INSERT INTO pause (guild_id, user_id, start_date, return_date, status, created_at, updated_at)"
                          " VALUES (?, ?, '2027-01-04', '2027-03-01', 'scheduled', ?, ?)",
                          (GUILD, USER, "2027-01-03T15:00:00+00:00", "2027-01-03T15:00:00+00:00"))
     bot.clock.set(SUN_9AM + timedelta(days=60))
     assert await inactive.sweep(bot) == 0 and bot.personal.category_id == GOALS     # paused: left alone
+
+
+async def test_back_from_a_long_pause_gets_two_full_weeks(bot):
+    """Owner 2026-12-12: a pause ending counts as activity, so nobody moves to Inactive the day they come back."""
+    await bot.db.execute("INSERT INTO pause (guild_id, user_id, start_date, return_date, status, created_at, updated_at)"
+                         " VALUES (?, ?, '2027-01-04', '2027-03-01', 'ended', ?, ?)",
+                         (GUILD, USER, "2027-01-03T15:00:00+00:00", "2027-03-01T12:00:00+00:00"))
+    bot.clock.set(chi(2027, 3, 2, 12))
+    assert await inactive.sweep(bot) == 0 and bot.personal.category_id == GOALS     # just back: stays
+    bot.clock.set(chi(2027, 3, 16, 12))
+    assert await inactive.sweep(bot) == 1 and bot.personal.category_id == QUIET     # two weeks quiet after
 
 
 async def test_off_until_the_category_is_configured(tmp_path):

@@ -1,6 +1,6 @@
 """Quiet goals channels move to an "Inactive goals" category (owner request 2026-12-06).
 
-Once a day: a member whose goals channel is in My Goals and who hasn't joined a week or checked in for 30 days
+Once a day: a member whose goals channel is in My Goals and who hasn't joined a week or checked in for 14 days
 (counting from when they arrived) gets their channel moved to the Inactive category, so active members stay
 together in My Goals, in the same order. Nothing is deleted. When they join a week again, the channel moves back.
 Members with a pause are left alone. Off until an inactive_category is configured with /admin configure.
@@ -30,18 +30,20 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-INACTIVE_DAYS = 30
+INACTIVE_DAYS = 14     # owner 2026-12-12: two weeks (was 30), so people learn to use the pause button
 
 
 async def last_active(bot: MomentumBot, guild_id: int, user_id: int) -> datetime | None:
-    """Latest of: arriving, joining a week, checking in."""
+    """Latest of: arriving, joining a week, checking in, a pause ending (owner 2026-12-12: back from a pause, they get
+    the full two weeks again instead of moving to Inactive the same day)."""
     row = await bot.repos.db.fetchone(
         "SELECT MAX(t) AS last FROM ("
         " SELECT created_at AS t FROM members WHERE guild_id = ? AND user_id = ?"
         " UNION ALL SELECT confirmed_at FROM enrollment WHERE guild_id = ? AND user_id = ?"
         " UNION ALL SELECT r.first_valid_submitted_at FROM daily_report r JOIN enrollment e ON e.id = r.enrollment_id"
-        "  WHERE e.guild_id = ? AND e.user_id = ?)",
-        (guild_id, user_id, guild_id, user_id, guild_id, user_id))
+        "  WHERE e.guild_id = ? AND e.user_id = ?"
+        " UNION ALL SELECT updated_at FROM pause WHERE guild_id = ? AND user_id = ? AND status IN ('ended', 'cancelled'))",
+        (guild_id, user_id, guild_id, user_id, guild_id, user_id, guild_id, user_id))
     return parse_ts(row["last"]) if row and row["last"] else None
 
 

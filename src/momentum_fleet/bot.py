@@ -30,11 +30,14 @@ log = logging.getLogger(__name__)
 OUTAGE_THRESHOLD = timedelta(minutes=10)
 
 
-def make_intents(proof_latest_post: bool = False, voice_thread: bool = False) -> discord.Intents:
+def make_intents(proof_latest_post: bool = False, voice_thread: bool = False,
+                 server_members: bool = False) -> discord.Intents:
     """Minimal intents. No privileged intents unless the owner turned on proof option A or the podcast thread
-    (both need Message Content, switched on in the Discord Developer Portal first)."""
+    (both need Message Content), or the Watching from the Dock list (Server Members). Each must be switched on in
+    the Discord Developer Portal first, or Discord refuses the connection."""
     intents = discord.Intents.none()
     intents.guilds = True
+    intents.members = server_members
     if proof_latest_post or voice_thread:
         intents.guild_messages = True
         intents.message_content = True
@@ -45,7 +48,7 @@ class MomentumBot(commands.Bot):
     def __init__(self, cfg: AppConfig, clock: Clock | None = None) -> None:
         super().__init__(
             command_prefix=commands.when_mentioned,
-            intents=make_intents(cfg.proof_latest_post, cfg.voice_thread),
+            intents=make_intents(cfg.proof_latest_post, cfg.voice_thread, cfg.server_members),
             allowed_mentions=discord.AllowedMentions.none(),
             help_command=None,
         )

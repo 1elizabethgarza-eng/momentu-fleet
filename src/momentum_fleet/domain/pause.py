@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 from .calendar import WeekId, enrollable_week, local_date, local_instant, next_registration_opening
 
 RETURN_REMINDER_TIME = time(9, 0)
-MAX_PAUSE_DAYS = 120
+MAX_PAUSE_DAYS = 60    # owner 2026-12-12: two months (was 120); "Not sure yet" ends after 60 days too
 
 
 class PauseStatus(StrEnum):

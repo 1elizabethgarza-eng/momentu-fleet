@@ -13,7 +13,7 @@ CHANNEL_KEYS = (
     "weekly_leaderboard", "my_goals_category", "introductions",       # mindset-reset removed (owner 2026-12-12)
 )
 # Features that stay off until their channel is configured.
-OPTIONAL_CHANNEL_KEYS = ("podcast", "inactive_category", "quick_goals", "pause_category")
+OPTIONAL_CHANNEL_KEYS = ("podcast", "inactive_category", "quick_goals", "pause_category", "watchers")
 ALL_CHANNEL_KEYS = CHANNEL_KEYS + OPTIONAL_CHANNEL_KEYS
 # Channels the bot no longer uses: ignored if an old config file still lists them.
 RETIRED_CHANNEL_KEYS = ("mindset_reset",)   # owner 2026-12-12

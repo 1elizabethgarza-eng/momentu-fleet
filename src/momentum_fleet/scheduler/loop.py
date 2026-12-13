@@ -135,6 +135,8 @@ class Worker:
             await review_sweep(bot)    # Sunday 6 PM backup "Write my review" offers
             from ..ui.quick_ui import sweep as quick_sweep
             await quick_sweep(bot)     # unfinished quick-goals cards go after 3 days
+            from ..ui.watchers import refresh as refresh_watchers
+            await refresh_watchers(bot)   # 👀 Watching from the Dock (only when turned on)
         last = self._last_team_lines
         if s is not None and (last is None or not last <= now < last + TEAM_LINES_EVERY):
             self._last_team_lines = now
@@ -271,7 +273,7 @@ class Worker:
         except Exception:
             log.exception("Daily backup failed")
         from ..ui.inactive import sweep
-        await sweep(self.bot)          # goals channels quiet for 30 days move to the Inactive category
+        await sweep(self.bot)          # goals channels quiet for 14 days move to the Inactive category
 
     # ------------------------------------------------------------------ delivery
 
