@@ -185,7 +185,7 @@ def test_board_lists_late_joiners_with_everyone():
     rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.PENDING),
             BoardRow(7, BoardStatus.CHECKED_IN, personal=True), BoardRow(9, BoardStatus.REST, personal=True)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
-    assert lines == ["📋 **Crew status · Tue, Jan 5** · 2/3", "✅ <@1>", "✅ <@7>", "⏳ <@2>", "➖ <@9>"]
+    assert lines == ["📋 **Daily Check-ins · Whole Crew · Tue, Jan 5** · 2/3", "✅ <@1>", "✅ <@7>", "⏳ <@2>", "➖ <@9>"]
 
 
 def test_board_marks_one_per_missed_check_in():
@@ -199,8 +199,8 @@ def test_board_marks_one_per_missed_check_in():
             BoardRow(5, BoardStatus.PENDING, misses=1), BoardRow(6, BoardStatus.CHECKED_IN, misses=1),
             BoardRow(8, BoardStatus.OVERDUE, misses=1)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
-    assert lines == ["📋 **Crew status · Tue, Jan 5** · 2/5", "✅👀 <@6>", "✅ <@1>", "⏳👀 <@5>", "👀👀 <@4>",
-                     "👀 <@8>", "💀💀💀💀 <@3>", "⭐ <@2>"]
+    assert lines == ["📋 **Daily Check-ins · Whole Crew · Tue, Jan 5** · 2/5", "✅👀 <@6>", "✅ <@1>", "⏳👀 <@5>",
+                     "👀👀 <@4>", "👀 <@8>", "💀💀💀💀 <@3>", "⭐ <@2>"]
 
 
 def test_known_names_show_as_plain_text():

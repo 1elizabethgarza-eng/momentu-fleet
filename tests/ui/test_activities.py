@@ -62,7 +62,7 @@ async def test_skulls_once_out_then_a_star_but_still_out(live):
 
 
 def challenge_posts(bot):
-    return [m.content for m in posts(bot, STATUS_CH) if (m.content or "").startswith("⛵ **Week")]
+    return [m.content for m in posts(bot, STATUS_CH) if (m.content or "").startswith("⛵ **Same Boat Challenge")]
 
 
 async def test_saturday_and_monday_challenge_posts(live):
@@ -72,11 +72,12 @@ async def test_saturday_and_monday_challenge_posts(live):
     await tick_at(live, chi(2027, 1, 9, 11, 59))
     assert challenge_posts(live) == []                 # Friday's check-ins are due until Saturday noon
     await tick_at(live, chi(2027, 1, 9, 12))
-    assert challenge_posts(live) == [f"⛵ **Week 1 Challenge · Mon–Fri check-ins are in**\n⛵ <#{PERSONAL}>"]
+    assert challenge_posts(live) == [
+        f"⛵ **Same Boat Challenge · Week 1 · So far**\n-# Done with their week:\n⛵ <#{PERSONAL}>"]
     await tick_at(live, chi(2027, 1, 9, 18))
     assert len(challenge_posts(live)) == 1             # once
     await tick_at(live, chi(2027, 1, 11, 12))
-    assert challenge_posts(live)[-1] == f"⛵ **Week 1 Challenge · Final**\n⛵ <#{PERSONAL}>"
+    assert challenge_posts(live)[-1] == f"⛵ **Same Boat Challenge · Week 1 · Final**\n-# Made it:\n⛵ <#{PERSONAL}>"
 
 
 def test_medals_by_level_and_out_members_drawn():

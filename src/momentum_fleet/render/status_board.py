@@ -1,4 +1,5 @@
-"""Daily Check-in Status board (master spec §8.3): one editable message per shared reporting date."""
+"""Daily Check-ins · Whole Crew board in #activities (master spec §8.3; title owner 2026-12-12): one editable
+message per shared reporting date, for everyone checking in, in the challenge or not."""
 
 from __future__ import annotations
 
@@ -73,7 +74,7 @@ def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limi
     """Return one or more message bodies. Mentions are rendered but callers must send with no pings."""
     done = sum(1 for r in rows if r.status == BoardStatus.CHECKED_IN)
     due = sum(1 for r in rows if r.status in DUE)
-    lines = [f"📋 **Crew status · {format_date(d)}**" + (f" · {done}/{due}" if due else "")]
+    lines = [f"📋 **Daily Check-ins · Whole Crew · {format_date(d)}**" + (f" · {done}/{due}" if due else "")]
     for statuses in SECTIONS:
         members = sorted((r for r in rows if r.status in statuses), key=lambda r: (-r.misses, r.user_id))
         lines += [f"{marks(r.status, r.misses)} {_name(r)}" for r in members]   # one person per line (2026-12-09)
@@ -99,9 +100,10 @@ class ChallengeView:
 
 
 def render_challenge(v: ChallengeView, limit: int = CONTENT_MAX) -> list[str]:
-    title = "Final" if v.final else "Mon–Fri check-ins are in"
-    lines = [f"⛵ **Week {v.week} Challenge · {title}**"]
-    lines += [f"⛵ {n}" for n in v.made]
+    title = "Final" if v.final else "So far"
+    lines = [f"⛵ **Same Boat Challenge · Week {v.week} · {title}**"]   # name: owner 2026-12-12
+    if v.made:
+        lines += ["-# Made it:" if v.final else "-# Done with their week:"] + [f"⛵ {n}" for n in v.made]
     if v.going:
         lines += ["-# Still going (weekend check-ins):"] + [f"⏳ {n}" for n in v.going]
     lines += [f"{m} {n}" for m, n in v.out]
