@@ -22,7 +22,7 @@ from ..domain.themes import Theme, progress_bar
 from ..render import tracker as tracker_render
 from ..render.layout import mention
 from ..render.receipt import ProofLink, render_receipt
-from ..texts.messages import AVERAGES_NOTE, CREW_COMING
+from ..texts.messages import AVERAGES_NOTE, CREW_COMING, CREW_COMING_SOON
 from .enrollment_svc import EnrollmentService
 
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
@@ -209,8 +209,11 @@ class TrackerService:
             if names:
                 lines.append(" · ".join(names))
                 lines.append(AVERAGES_NOTE)
-        elif await self.crew_coming(e, now):
-            lines.append(CREW_COMING)
+        elif await self.crew_coming(e, now):      # owner 2026-12-13: boat wording, each member's own time
+            from ..domain.buddies import pairing_instant
+            es = await self.r.enrollments.for_week(e.guild_id, e.week, (EnrollmentStatus.ENROLLED,))
+            due = pairing_instant(e.week, {get_zone(x.timezone) for x in es} | {get_zone(e.timezone)})
+            lines.append(CREW_COMING.format(time=f"<t:{int(due.timestamp())}:t>") if due else CREW_COMING_SOON)
         return tuple(lines)
 
     async def crew_coming(self, e: Enrollment, now: datetime) -> bool:

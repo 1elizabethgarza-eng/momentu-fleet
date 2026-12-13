@@ -60,6 +60,7 @@ def _goal(row) -> GoalDef:
         allow_multi=bool(row["allow_multi"]),
         sort=row["sort"],
         goal_id=row["id"],
+        photo=bool(row["photo"]),
     )
 
 
@@ -105,10 +106,11 @@ class EnrollmentRepo:
                 gid = group_ids[gname]
             await self.db.execute(
                 "INSERT INTO goal_snapshot (enrollment_id, group_id, lineage_key, title, description, emoji, type, target, "
-                "unit, eligible_days, due_day, strict_due, allow_multi, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, "
-                "?, ?, ?, ?, ?, ?)",
+                "unit, eligible_days, due_day, strict_due, allow_multi, sort, photo) VALUES (?, ?, ?, ?, ?, ?, ?, ?, "
+                "?, ?, ?, ?, ?, ?, ?)",
                 (enrollment_id, gid, g.lineage_key, g.title, g.description, g.emoji, str(g.type), dec(g.target), g.unit,
-                 days_to_text(g.eligible_days), g.due_day, int(g.strict_due), int(g.allow_multi), g.sort),
+                 days_to_text(g.eligible_days), g.due_day, int(g.strict_due), int(g.allow_multi), g.sort,
+                 int(g.photo)),
             )
 
     async def replace_goals(self, enrollment_id: int, goals: list[GoalDef], expected_version: int, now: datetime,

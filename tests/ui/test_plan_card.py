@@ -16,7 +16,7 @@ def cards(bot):  # noqa: F811
 async def strict_enroll(bot):  # noqa: F811
     eid = await enroll_via_ui(bot)
     async with bot.db.transaction():
-        await bot.db.execute("UPDATE enrollment SET strict = 1 WHERE id = ?", (eid,))
+        await bot.db.execute("UPDATE enrollment SET strict = 1, mode = 'honor' WHERE id = ?", (eid,))   # no photos here
     return eid
 
 

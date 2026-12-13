@@ -10,8 +10,8 @@
 2. **Check in every required day** by **noon the next day** (11:59 AM), your local time (⚔️ Strict: by 11:59 PM
    the same day). A zero-progress check-in
    counts as showing up.
-3. **Proof or Honor.** Proof members attach one photo for each goal with progress that day; Honor members don't
-   need photos.
+3. **Proof or Honor.** Proof members share a photo for each 📷 goal they check off, in their channel; Honor members
+   don't. All goals are 📷 unless you untick some under **📷 Photo goals** when you set your week.
 4. **Three missed required check-ins in a row** end your challenge for that week. A late check-in still breaks
    the run. Rest days never count against you.
    **⚔️ Strict mode** is optional and chosen each week at the end of your weekly setup: if a required check-in

@@ -107,7 +107,7 @@ def row(goal: GoalDef, ctx: TrackerContext) -> str:
     count = f"{format_amount(actual)}/{format_amount(goal.target)}"
     label = f"{goal.emoji} {goal.display_title()}" if goal.emoji else goal.display_title()
     due = goal.due_text()
-    text = f"{count} · {label}" + (f" · {due}" if due else "")
+    text = f"{count} · {label}" + (" 📷" if ctx.proof and goal.photo else "") + (f" · {due}" if due else "")
     month = dict(ctx.month_notes).get(goal.lineage_key)
     if month:
         text += f" · {month}"

@@ -2,8 +2,8 @@
 
 Like the old server's "weekly totals and review" channel:
 * When a member publishes the check-in for the LAST required day of their week, a silent message with their totals
-  and two buttons, **📝 Write my review** and **Skip**, appears in their goals channel. Backup: Sunday 6 PM their
-  time, for anyone who hasn't had it yet. The message deletes itself once they post or skip.
+  and a **📝 Write my review** button (no Skip since 2026-12-13), appears in their goals channel. Backup: Sunday 6 PM their
+  time, for anyone who hasn't had it yet. The message deletes itself once they post.
 * The review is posted in weekly-totals-and-review (the former podcast channel, key ``podcast``; weekly-leaderboard
   if it isn't set up) as a card: their profile picture and name, Week N, each goal with its total, the overall %,
   then their answers. Writing again edits that same card. Members reply below it, in writing or with a voice
@@ -47,8 +47,9 @@ BUTTON = "Write my review"
 SKIP = "Skip"
 MODAL_TITLE = "Your week in review"
 # Three short, optional questions (owner 2026-12-12).
-QUESTIONS = (("went_well", "What went well?"), ("didnt", "What didn't?"),
-             ("change", "What will you change next week?"))
+HINT = "Optional. Answer one, two or all three (at least one)."    # owner 2026-12-13
+QUESTIONS = (("went_well", "What went well?"), ("didnt", "What was hardest this week?"),     # neutral, works at 100%
+             ("change", "What's your focus for next week?"))                                # (owner 2026-12-13)
 SAVED = "✅ Your review is posted: {link}"
 EMPTY = "Answer at least one question first. 🙂"
 # The member's own card color for the side stripe (🎨 Color on the goals card); the week's color otherwise.
@@ -69,12 +70,12 @@ def is_last_day(e: Enrollment, day) -> bool:
 
 
 async def offer(bot: MomentumBot, e: Enrollment) -> bool:
-    """Post the silent "Week N done" message with Write my review / Skip in the member's goals channel (once a week)."""
+    """Post the silent "Week N done" message with Write my review in the member's goals channel (once a week)."""
     if await bot.repos.messages.get(e.guild_id, OFFER, str(e.id)):
         return False
     v = c.view(timeout=None)
     c.button(v, BUTTON, c.cid("rv", "open", e.id), style=discord.ButtonStyle.success, emoji="📝")
-    c.button(v, SKIP, c.cid("rv", "skip", e.id), style=discord.ButtonStyle.secondary)
+    # no Skip button (owner 2026-12-13: people skipped it); rv:skip stays for offers already posted
     try:
         channel = await bot.publisher.personal_channel(e.guild_id, e.user_id)
         msg = await channel.send(OFFER_TEXT.format(week=e.week.iso_week, totals=await totals(bot, e)), view=v,
@@ -130,7 +131,8 @@ async def _own(bot: MomentumBot, interaction: discord.Interaction, args) -> Enro
 async def open_box(bot, interaction, args) -> None:
     e = await _own(bot, interaction, args)
     await interaction.response.send_modal(c.modal(MODAL_TITLE, c.cid("rv", "save", e.id), [
-        c.text_input(label, key, required=False, max_length=ANSWER_MAX, long=True) for key, label in QUESTIONS]))
+        c.text_input(label, key, required=False, max_length=ANSWER_MAX, long=True, placeholder=HINT)
+        for key, label in QUESTIONS]))
 
 
 @route("rv", "skip")

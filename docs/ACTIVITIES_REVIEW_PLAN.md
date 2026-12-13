@@ -8,7 +8,7 @@ Nothing here changes deadlines, scoring, strike rules or history.
 - Review posts move from weekly-leaderboard to that channel (channel key `podcast`, unchanged internally).
 - Card (embed): member's profile photo (same thumbnail as the goals card), name, member's color stripe,
   Week N, one line per goal with its total (max 8 lines), overall %, then the review.
-- Review form: 3 optional questions: What went well? · What didn't? · What will you change next week?
+- Review form: 3 optional questions: What went well? · What was hardest this week? · What's your focus for next week? (neutral wording, 2026-12-13; no Skip)
 - Voice: members reply under their card with Discord's own mic button. Public right away, no bot code.
 - Invite: same timing as now (after the last check-in of the week, backup Sunday 6 PM), in their own channel,
   buttons **📝 Write my review** and **Skip**. The invite is deleted once they post or skip.

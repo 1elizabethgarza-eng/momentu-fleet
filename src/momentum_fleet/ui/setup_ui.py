@@ -469,6 +469,13 @@ async def review(bot, interaction, args) -> None:
         else:
             lines += ["", f"Registration opens {format_local(registration_opens(ctx.week, tz), tz)}. "
                           "Your draft is saved; come back then to confirm."]
+    if ctx.mode == "proof" and draft.goals:      # owner 2026-12-13: Proof members pick which goals need a photo
+        photo = [g for g in draft.goals if g.photo]
+        lines += ["", PHOTO_LINE.format(n=len(photo), total=len(draft.goals),
+                                        names=", ".join(g.title for g in photo) or "none")]
+        c.select(v, c.cid("su", "photo"), [(g.title, g.lineage_key, "") for g in draft.goals[:25]],
+                 placeholder="📷 Photo goals: untick the ones that don't need a photo", multi=True,
+                 defaults=[g.lineage_key for g in photo])
     if draft.strict:   # late joiners too (owner 2026-12-09): plan cards, no challenge to lose
         c.button(v, "Turn off Strict mode", c.cid("su", "strict", "0"), emoji="⚔️")
     else:
@@ -482,7 +489,15 @@ async def review(bot, interaction, args) -> None:
     await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
 
 
+PHOTO_LINE = "📷 **Photo goals ({n} of {total}):** {names}. A photo for each one when you check it off."
 QUOTE_LINE = "✍️ Your quote for the week: *{quote}*"
+
+
+@route("su", "photo")
+async def photo_goals(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    await bot.setup_svc.set_photo_goals(ctx, await _draft(bot, ctx), set(c.select_values(interaction)), bot.clock.now())
+    await review(bot, interaction, args)
 QUOTE_NONE = "✍️ Want a quote for the week? It shows next to your picture on your goals card (optional)."
 
 

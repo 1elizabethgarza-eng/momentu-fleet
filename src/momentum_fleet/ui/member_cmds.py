@@ -23,7 +23,7 @@ if TYPE_CHECKING:
     from ..bot import MomentumBot
 
 MODE_LABELS = {
-    Mode.PROOF: "Proof (I share photos in my channel)",
+    Mode.PROOF: "Proof (a photo for each 📷 goal)",
     Mode.HONOR: "Honor (no photos; your word counts)",
 }
 
@@ -93,6 +93,8 @@ def register(bot: MomentumBot) -> None:
             "• `/setup`: set your time zone and Proof/Honor mode.\n"
             "• `/timezone`: change your time zone for future weeks.\n"
             "• `/weekly-setup`: set your goals for the week. `/checkin`: report a day. `/tracker`, `/history`.\n"
+            "• Proof photos: post all of the day's photos in ONE post in your channel, then long-press the post → "
+            "Apps → **Use as Proof**.\n"
             "• Join each week from Sunday 12:00 AM until Monday 11:59 AM, your local time.\n"
             "• Check in for each active day by noon the next day (11:59 AM).\n"
             "• Optional ⚔️ Strict mode (in weekly setup): check in by 11:59 PM the same day; one missed check-in "
@@ -174,5 +176,16 @@ def register(bot: MomentumBot) -> None:
         from .tracker_ui import show_history
         await show_history(bot, interaction, interaction.guild_id, interaction.user.id)
 
-    for cmd in (setup_cmd, timezone_cmd, help_cmd, weekly_setup_cmd, checkin_cmd, tracker_cmd, history_cmd):
+    @app_commands.context_menu(name="Use as Proof")      # back on (owner 2026-12-13), only for 📷 goals
+    @app_commands.guild_only()
+    async def use_as_proof(interaction: discord.Interaction, message: discord.Message) -> None:
+        from .checkin_ui import offer
+        from .router import UserFacingError
+        try:
+            await offer(bot, interaction, message)
+        except (UserFacingError, ValueError) as exc:
+            await interaction.response.send_message(str(exc), ephemeral=True)
+
+    for cmd in (setup_cmd, timezone_cmd, help_cmd, weekly_setup_cmd, checkin_cmd, tracker_cmd, history_cmd,
+                use_as_proof):
         bot.tree.add_command(cmd, guild=guild)

@@ -28,7 +28,7 @@ from ..domain.checkin import (
     validate_entry,
     zero_progress_entries,
 )
-from ..domain.enrollment import EnrollmentStatus
+from ..domain.enrollment import EnrollmentStatus, Mode
 from ..domain.goals import GoalDef, GoalType
 
 DRAFT_KIND = "checkin"
@@ -118,9 +118,9 @@ class Editor:
 
     @property
     def proof_mode(self) -> bool:
-        """Owner 2026-12-08: photos are for the fleet to see, never checked by the bot. Proof members just post them
-        in their channel (their card shows 📷); check-ins never ask for, map or wait on a photo."""
-        return False
+        """Owner 2026-12-13: photo linking is back on for Proof members, but only 📷 goals need a photo
+        (members pick them on the Review step). Was off from 2026-12-08."""
+        return self.enrollment.mode == Mode.PROOF
 
     def others(self) -> list[Entry]:
         """Stored entries for other dates, plus this draft — the context for Skip and target checks."""
@@ -139,7 +139,8 @@ class Editor:
         if not self.proof_mode:
             return []
         mapped = {p.goal_key for p in self.draft.proof}
-        return [g for g in self.goals if g.lineage_key in self.positive_keys() and g.lineage_key not in mapped]
+        return [g for g in self.goals
+                if g.photo and g.lineage_key in self.positive_keys() and g.lineage_key not in mapped]
 
 
 @dataclass(frozen=True)

@@ -256,7 +256,7 @@ class EnrollmentService:
 
     async def update_goal(self, ctx: SetupContext, draft: SetupDraft, goal: GoalDef, now: datetime) -> SetupDraft:
         i = draft.find(goal.lineage_key)
-        goal = replace(goal, sort=draft.goals[i].sort)
+        goal = replace(goal, sort=draft.goals[i].sort, photo=draft.goals[i].photo)
         self._check(goal, draft, ignore_key=goal.lineage_key)
         draft.goals[i] = goal
         return await self.save(ctx, draft, now)
@@ -293,6 +293,11 @@ class EnrollmentService:
             raise SetupError("Choose at least one active check-in day, or use Pause instead.")
         draft.active_days = days
         draft.keep_rest_conflicts = False
+        return await self.save(ctx, draft, now)
+
+    async def set_photo_goals(self, ctx: SetupContext, draft: SetupDraft, keys: set[str], now: datetime) -> SetupDraft:
+        """Proof mode: only the goals in ``keys`` need a photo (owner 2026-12-13)."""
+        draft.goals = [replace(g, photo=g.lineage_key in keys) for g in draft.goals]
         return await self.save(ctx, draft, now)
 
     async def set_strict(self, ctx: SetupContext, draft: SetupDraft, strict: bool, now: datetime) -> SetupDraft:

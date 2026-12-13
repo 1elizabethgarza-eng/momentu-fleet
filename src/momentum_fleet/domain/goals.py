@@ -63,6 +63,7 @@ class GoalDef:
     allow_multi: bool = False           # FLEXIBLE only: more than one instance per date
     sort: int = 0
     goal_id: int | None = None          # database id once stored
+    photo: bool = True                  # Proof mode: this goal needs a photo (owner 2026-12-13: members pick)
 
     # ---- helpers
 
@@ -357,6 +358,7 @@ def goal_to_dict(g: GoalDef) -> dict:
         "lineage_key": g.lineage_key, "title": g.title, "type": str(g.type), "target": format(g.target, "f"),
         "eligible_days": sorted(g.eligible_days), "emoji": g.emoji, "description": g.description, "group": g.group,
         "unit": g.unit, "due_day": g.due_day, "strict_due": g.strict_due, "allow_multi": g.allow_multi, "sort": g.sort,
+        "photo": g.photo,
     }
 
 
@@ -366,6 +368,7 @@ def goal_from_dict(d: dict) -> GoalDef:
         eligible_days=frozenset(d["eligible_days"]), emoji=d.get("emoji", ""), description=d.get("description", ""),
         group=d.get("group", ""), unit=d.get("unit", ""), due_day=d.get("due_day"),
         strict_due=bool(d.get("strict_due", False)), allow_multi=bool(d.get("allow_multi", False)), sort=d.get("sort", 0),
+        photo=bool(d.get("photo", True)),
     )
 
 

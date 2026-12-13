@@ -85,7 +85,8 @@ async def test_crew_goals_then_boat_rank_after_pairing_and_hourly_refresh(bot):
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
     assert "⬛⬛⬛⬛⬛  0% · **Crew Goals**" in lines
-    assert lines[-1] == "🤝 Buddies are set Monday at 1 PM" and msg.embed.title.startswith("⚓ goals-41 · Week 1")
+    boats = f"⛵ Your boat sets sail Monday at <t:{int(chi(2027, 1, 4, 13).timestamp())}:t>"     # each reader's own time
+    assert lines[-1] == boats and msg.embed.title.startswith("⚓ goals-41 · Week 1")
     assert not any(getattr(x, "label", None) == "My Boat" for x in msg.view.children)
     await tick_at(bot, chi(2027, 1, 4, 13))               # Monday 1 PM pairing
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)

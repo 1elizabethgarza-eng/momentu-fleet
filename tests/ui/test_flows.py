@@ -14,9 +14,11 @@ from momentum_fleet.db.connection import Database
 from momentum_fleet.db.repos import Repos
 from momentum_fleet.db.repos.guilds import GuildSettings
 from momentum_fleet.domain.calendar import WeekId
+from momentum_fleet.domain.checkin import EntryStatus
 from momentum_fleet.domain.enrollment import Mode
 from momentum_fleet.services.admin_svc import AdminService
 from momentum_fleet.services.member_svc import MemberService
+from momentum_fleet.ui.checkin_ui import offer
 from momentum_fleet.ui.router import dispatch
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -268,13 +270,28 @@ async def test_full_week_flow(bot):
     i = await press(bot, f"mf:ci:st:{eid}:{d}:done")
     assert i.response.calls[0][0] == "modal"  # numeric goal asks for its amount; Gym already marked
     i = await press(bot, f"mf:ci:amtm:{eid}:{d}", modal=True, fields={keys["Book pages"]: "45"})
-    assert "✅ 45 pages" in i.last() and "📷" not in i.last()        # Proof never asks for photos (2026-12-08)
-    assert not {"Proof", "Use My Photo Post"} & {getattr(x, "label", None) for x in i.response.calls[-1][1]["view"].children}
+    assert "✅ 45 pages" in i.last() and "📷 needed" in i.last()       # photo linking back on (owner 2026-12-13)
+
+    i = await press(bot, f"mf:ci:pub:{eid}:{d}")
+    assert "Photo needed for: Gym, Book pages" in i.last()
+
+    photo_post = FakeMessage(personal, attachments=[
+        SimpleNamespace(id=7001, filename="gym.jpg", content_type="image/jpeg"),
+        SimpleNamespace(id=7002, filename="book.png", content_type="image/png"),
+    ], author_id=USER)
+    ctx_menu = FakeInteraction()
+    await offer(bot, ctx_menu, photo_post)                            # one post, all the day's photos
+    assert "all photos mapped" in ctx_menu.last()
+
+    stranger_post = FakeMessage(personal, attachments=photo_post.attachments, author_id=OTHER)
+    with pytest.raises(Exception, match="your own photo posts"):
+        await offer(bot, FakeInteraction(), stranger_post)
 
     i = await press(bot, f"mf:ci:pub:{eid}:{d}")
     assert "Check-in published" in i.last() and "on time" in i.last()
     receipt = [m for m in personal.messages.values() if m.content and m.content.startswith(f"✅ <@{USER}> · ")][0]
-    assert receipt.content.startswith(f"✅ <@{USER}> · On time · ") and "\n" not in receipt.content
+    first, photo = receipt.content.split("\n")
+    assert first.startswith(f"✅ <@{USER}> · On time · ") and photo.startswith("📷 [Photo post]")
     # the tracker moved to the bottom: a new pinned post below the summary; the old one is deleted
     assert tracker.id not in personal.messages
     bottom = list(personal.messages.values())[-1]
@@ -347,3 +364,26 @@ async def test_review_toggle_then_confirm_enrolls_in_strict_mode(bot):
     assert e.strict
     i = await press(bot, "mf:su:open", ephemeral=False)
     assert "Strict mode: ON" in i.last()
+
+
+async def test_proof_members_pick_which_goals_need_a_photo(bot):
+    """Owner 2026-12-13: every goal needs a photo unless the Proof member unticks it in "📷 Photo goals"."""
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    for title in ("Gym", "Read"):
+        await press(bot, "mf:su:addm:habit", modal=True,
+                    fields={"title": title, "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
+    i = await press(bot, "mf:su:review")
+    assert "Photo goals (2 of 2):** Gym, Read" in i.last()
+    (sel,) = [x for x in i.view().children if getattr(x, "custom_id", "") == "mf:su:photo"]
+    keys = {o.label: o.value for o in sel.options}
+    assert all(o.default for o in sel.options)                      # all ticked to start
+    i = await press(bot, "mf:su:photo", values=[keys["Gym"]])
+    assert "Photo goals (1 of 2):** Gym." in i.last()
+    await press(bot, "mf:su:confirm")
+    e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
+    assert {g.title: g.photo for g in await bot.repos.enrollments.goals(e.id)} == {"Gym": True, "Read": False}
+    ed = await bot.checkin_svc.open(e.id, USER, MON_9PM)
+    keys = {g.title: g.lineage_key for g in ed.goals}
+    await bot.checkin_svc.mark(ed, [keys["Gym"], keys["Read"]], EntryStatus.DONE)
+    assert [g.title for g in ed.missing_proof()] == ["Gym"]        # Read was unticked: no photo asked

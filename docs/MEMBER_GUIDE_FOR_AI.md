@@ -18,7 +18,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
    tap it to set your goals (it disappears once they're set).
 3. Pick your **time zone** (all deadlines use your local time).
 4. Pick your mode:
-   - **Proof**: share photos of your wins in your channel so the crew can see them. The bot doesn't check them.
+   - **Proof**: share a photo for each 📷 goal you check off, in your channel, so the crew can see them. The bot doesn't check them.
+     Every goal is 📷 unless you untick some in the **📷 Photo goals** dropdown on the Review step (Repeat Last Week keeps it).
    - **Honor**: your word is enough, no photos.
    You can change these later with **/setup** (mode changes apply from your next week).
 
@@ -45,7 +46,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   Late check-ins still count as showing up.
 - Before noon, **Check in** opens yesterday if you haven't checked in for it yet.
 - You can tap **Check in** again the same day to update it.
-- Proof members: just post your photos in your channel. Check-ins never ask for a photo.
+- Proof members: just post your photos in your channel. Check-ins never ask for a photo; 📷 marks the goals that get one.
 - After you check in, the bot posts a one-line summary (for example "✅ @Name · On time · 2/3 goals") and moves
   your goals card to the bottom of your channel.
 - Rest days never count against you.

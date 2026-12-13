@@ -231,12 +231,16 @@ async def test_full_publish_flow_with_proof(week, repos):
     with pytest.raises(CheckinError, match="Not marked yet: Call mom"):
         await svc.publish(ed)
     await svc.mark_remaining(ed, EntryStatus.SKIP)
-    # restart: the draft survives. Proof mode never asks for photos (owner 2026-12-08: they're for the fleet)
+    with pytest.raises(CheckinError, match="Photo needed for: Gym, Read, Pages"):
+        await svc.publish(ed)
+    # restart: the draft survives
     ed = await svc.open(e.id, USER, now)
-    assert ed.missing_proof() == [] and svc.blockers(ed) == []
+    assert await svc.offer_photos(ed, [photo(1), photo(2)]) == []
+    assert [g.title for g in ed.missing_proof()] == ["Pages"]
+    await svc.offer_photos(ed, [photo(3, msg=901)])
     result = await svc.publish(ed)
     assert result.created and result.report.on_time and result.report.required
-    assert result.evidence == []
+    assert len(result.evidence) == 3 and {x.attachment_id for x in result.evidence} == {1001, 1002, 1003}
     assert await repos.drafts.load(GUILD, USER, "checkin", f"{e.id}:2027-01-04") is None
 
 
@@ -246,11 +250,12 @@ async def test_correction_keeps_punctuality_and_replaces_amount(week, repos):
     keys = {g.title: g.lineage_key for g in ed.goals}
     await svc.zero_progress(ed)
     await svc.set_amounts(ed, {keys["Pages"]: Decimal(50)})
+    await svc.offer_photos(ed, [photo(1)])
     first = await svc.publish(ed)
     assert first.report.on_time
     late = chi(2027, 1, 6, 15)
     ed = await svc.open(e.id, USER, late, date(2027, 1, 4))
-    assert ed.draft.entries[keys["Pages"]].amount == 50  # prefilled from the published check-in
+    assert ed.draft.proof and ed.draft.entries[keys["Pages"]].amount == 50  # prefilled from the published check-in
     await svc.set_amounts(ed, {keys["Pages"]: Decimal(70)})
     second = await svc.publish(ed)
     assert not second.created and second.report.on_time and second.report.version == 2
@@ -267,6 +272,21 @@ async def test_late_first_report_is_late(week):
     ed = await svc.open(e.id, USER, chi(2027, 1, 6, 11, 59, 59), date(2027, 1, 5))  # Wed 11:59:59 = on time
     await svc.zero_progress(ed)
     assert (await svc.publish(ed)).report.on_time
+
+
+async def test_photo_reuse_blocked_across_dates(week):
+    e, svc = week
+    ed = await svc.open(e.id, USER, chi(2027, 1, 4, 21))
+    keys = {g.title: g.lineage_key for g in ed.goals}
+    await svc.zero_progress(ed)
+    await svc.mark(ed, [keys["Gym"]], EntryStatus.DONE)
+    await svc.offer_photos(ed, [photo(1)])
+    await svc.publish(ed)
+    ed = await svc.open(e.id, USER, chi(2027, 1, 5, 21))
+    await svc.zero_progress(ed)
+    await svc.mark(ed, [keys["Gym"]], EntryStatus.DONE)
+    notes = await svc.offer_photos(ed, [photo(1)])
+    assert "already proof" in notes[0] and ed.missing_proof()
 
 
 async def test_adjust_mapping_swaps(week):
@@ -305,6 +325,7 @@ async def test_one_time_goal_done_is_not_asked_again(week):
     keys = {g.title: g.lineage_key for g in mon.goals}
     await svc.mark(mon, [keys["Gym"], keys["Read"], keys["Call mom"]], EntryStatus.DONE)
     await svc.set_amounts(mon, {keys["Pages"]: Decimal("10")})
+    await svc.offer_photos(mon, [photo(1), photo(2), photo(3), photo(4)])         # Proof: one photo per 📷 goal
     await svc.publish(mon)
     tue = await svc.open(e.id, USER, chi(2027, 1, 5, 21))
     assert "Call mom" not in [g.title for g in tue.eligible]

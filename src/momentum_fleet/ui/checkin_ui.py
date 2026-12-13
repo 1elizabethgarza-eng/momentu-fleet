@@ -63,8 +63,9 @@ def editor_text(ed: Editor, page: int) -> str:
     positive = set(ed.positive_keys())
     for g in chunk:
         proof = ""
-        if ed.proof_mode and g.lineage_key in positive:
-            proof = " · 📷" if g.lineage_key in proofed else " · 📷 needed"
+        if ed.proof_mode and g.photo:      # 📷 stays on photo goals every day (owner 2026-12-13)
+            proof = (" · 📷 ✅" if g.lineage_key in proofed else " · 📷 needed" if g.lineage_key in positive
+                     else " · 📷")
         mark = "☑️ " if g.lineage_key in ed.draft.selected else ""
         label = f"{g.emoji} {g.title}" if g.emoji else g.title
         lines.append(f"{_status(ed, g)}  {mark}{label}{proof}")
@@ -77,8 +78,8 @@ def editor_text(ed: Editor, page: int) -> str:
     else:
         lines += ["", "Pick goals in the menu, then choose Done / Missed / Skip / Enter Amount."]
     if ed.proof_mode and positive - proofed:
-        lines.append("📷 Post your photos in your channel, then right-click (desktop) or long-press (phone) the post → "
-                     "**Apps → Use as Proof**.")
+        lines.append("📷 **Tip:** put all of today's photos in **one post** in your channel, then long-press (phone) or "
+                     "right-click (desktop) that post → **Apps → Use as Proof**. One tap links them all.")
     return truncate("\n".join(lines), EMBED_DESCRIPTION_MAX)
 
 

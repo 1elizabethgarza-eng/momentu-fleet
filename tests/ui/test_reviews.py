@@ -28,7 +28,7 @@ async def test_offer_then_review_card_posted_silently_and_edited_on_rewrite(live
     assert await review_ui.offer(live, e) and not await review_ui.offer(live, e)     # once a week
     (msg,) = [m for m in posts(live, PERSONAL) if m.content and "Week 1 done" in m.content]
     assert msg.silent and "goals ·" in msg.content and "%" in msg.content
-    assert ids(msg.view) == [f"mf:rv:open:{eid}", f"mf:rv:skip:{eid}"]
+    assert ids(msg.view) == [f"mf:rv:open:{eid}"]                  # no Skip (owner 2026-12-13)
 
     i = await press(live, f"mf:rv:open:{eid}", user=OTHER, ephemeral=False)
     assert "another member" in i.last()
@@ -42,14 +42,14 @@ async def test_offer_then_review_card_posted_silently_and_edited_on_rewrite(live
     assert post.silent and post.content == f"🏁 <@{USER}>"
     assert "Week 1" in post.embed.title and "goals ·" in post.embed.description and "/" in post.embed.description
     assert [(f.name, f.value) for f in post.embed.fields] == [("What went well?", "Good week."),
-                                                             ("What will you change next week?", "More sleep.")]
+                                                             ("What's your focus for next week?", "More sleep.")]
     assert not [m for m in posts(live, PERSONAL) if m.content and "Week 1 done" in m.content]   # offer gone
     await press(live, f"mf:rv:save:{eid}", modal=True, fields={"didnt": "Changed my mind."})
     assert len([m for m in posts(live, BOARD_CH) if (m.content or "").startswith("🏁")]) == 1
     assert [f.value for f in post.embed.fields] == ["Changed my mind."]       # edited in place
 
 
-async def test_skip_removes_the_offer(live):
+async def test_skip_on_an_old_offer_still_removes_it(live):
     eid = await enroll_via_ui(live)
     e = await live.repos.enrollments.get(eid)
     assert await review_ui.offer(live, e)
