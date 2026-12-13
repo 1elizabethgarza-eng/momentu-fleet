@@ -111,7 +111,7 @@ async def sweep(bot: MomentumBot) -> int:
             last = await last_active(bot, gid, m.user_id)
             if last is None or now - last < timedelta(days=INACTIVE_DAYS) or await _paused(bot, gid, m.user_id):
                 continue
-            moved += await _leave_home(bot, channel, inactive, m.user_id, "inactive.moved")
+            moved += await _move(bot, channel, inactive, m.user_id, "inactive.moved")   # gives up its spot
         if moved:
             log.info("Moved %d quiet goals channel(s) to the Inactive category", moved)
         return moved
@@ -121,7 +121,9 @@ async def sweep(bot: MomentumBot) -> int:
 
 
 async def restore(bot: MomentumBot, user_id: int) -> bool:
-    """The member joined a week: bring their channel back to My Goals if it was moved. Never raises."""
+    """The member joined a week: bring their channel back to My Goals if it was moved. Never raises.
+
+    Owner 2026-12-13: quiet members lose their spot and come back at the bottom; only a pause keeps the spot."""
     try:
         cats = await _categories(bot)
         member = await bot.repos.members.get(bot.cfg.guild.guild_id, user_id)
@@ -131,7 +133,7 @@ async def restore(bot: MomentumBot, user_id: int) -> bool:
         channel = guild.get_channel(member.personal_channel_id)
         if channel is None or getattr(channel, "category_id", None) != inactive.id:
             return False
-        return await _go_home(bot, channel, goals, user_id, "inactive.restored")
+        return await _move(bot, channel, goals, user_id, "inactive.restored")      # at the bottom
     except Exception:  # noqa: BLE001
         log.exception("Restoring a goals channel failed")
         return False

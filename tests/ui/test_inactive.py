@@ -54,7 +54,7 @@ async def test_quiet_for_two_weeks_moves_then_joining_brings_it_back(bot):
     bot.clock.set(SUN_9AM)                         # sign-up is open again: joining a week brings it back
     await enroll_via_ui(bot)
     assert bot.personal.category_id == GOALS and bot.personal.moves == [QUIET, GOALS]
-    assert bot.personal.position == 4                                                # back in its own spot
+    assert bot.personal.position == 99                                               # lost its spot: at the bottom
     actions = [r["action"] for r in await bot.repos.audit.recent(GUILD)]
     assert "inactive.moved" in actions and "inactive.restored" in actions
 

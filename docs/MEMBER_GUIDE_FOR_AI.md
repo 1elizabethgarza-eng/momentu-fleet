@@ -154,7 +154,7 @@ join it (up to 20). Times show a live countdown.
 ## Pause / vacation
 
 Use the **pause-vacation-button** channel or **/pause** to plan a break, and **/resume** to end it early. While
-you're paused, your goals channel moves to the On Pause / Vacation section and returns to its spot when you're back.
+you're paused, your goals channel moves to the On Pause / Vacation section and returns to its spot when you're back. Quiet for 14 days without a pause? It moves to Inactive and comes back at the bottom when you join a week.
 
 ## Mondays: weekly results
 
