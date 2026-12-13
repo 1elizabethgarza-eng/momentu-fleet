@@ -32,6 +32,7 @@ from ..domain.enrollment import EnrollmentStatus, Mode
 from ..domain.goals import GoalDef, GoalType
 
 DRAFT_KIND = "checkin"
+PHOTO_LINKING_FROM = WeekId(2026, 51)    # back on from the week after the 2026-12-13 deploy
 
 
 class CheckinError(ValueError):
@@ -120,7 +121,7 @@ class Editor:
     def proof_mode(self) -> bool:
         """Owner 2026-12-13: photo linking is back on for Proof members, but only 📷 goals need a photo
         (members pick them on the Review step). Was off from 2026-12-08."""
-        return self.enrollment.mode == Mode.PROOF
+        return self.enrollment.mode == Mode.PROOF and self.week >= PHOTO_LINKING_FROM   # not mid-week 50
 
     def others(self) -> list[Entry]:
         """Stored entries for other dates, plus this draft — the context for Skip and target checks."""
