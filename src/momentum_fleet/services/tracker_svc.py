@@ -63,6 +63,7 @@ class WeekData:
     emoji: str = "⚓"                                # their personal emoji, top left (owner 2026-12-12)
     boat: bool = False                               # ⛵ My Boat button: they're on a boat this week
     next_week_open: bool = False                     # ⚓ Set Up Next Week button (Sunday until Monday noon)
+    status_mark: str = ""                            # ✅ / ⏳ / 👀 / 💀 / ⭐ in the title, like #activities (12-12)
 
     @property
     def score(self) -> WeeklyScore:
@@ -94,7 +95,31 @@ class TrackerService:
                         await self.r.members.quote(e.guild_id, e.user_id, str(e.week)),
                         await self.r.members.personal_emoji(e.guild_id, e.user_id) or "⚓",
                         not e.personal and bool(await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)),
-                        await self.next_week_open(e, now))
+                        await self.next_week_open(e, now),
+                        await self.status_mark(e, now) if with_badges else "")
+
+    async def status_mark(self, e: Enrollment, now: datetime) -> str:
+        """The member's own status, the same marks as the daily post in #activities (owner 2026-12-12), for the
+        day they're checking in for. Only while their challenge week is on; never for "just for me" weeks."""
+        from ..render.status_board import BoardStatus, marks
+        from .accountability_svc import AccountabilityService
+        if e.personal or e.status not in (EnrollmentStatus.ENROLLED, EnrollmentStatus.LOST):
+            return ""
+        tz = get_zone(e.timezone)
+        day = open_day(now, tz, strict=e.strict)
+        if not e.week.monday <= day <= e.week.sunday:
+            return ""
+        mw = await AccountabilityService(self.r, self.setup, e.guild_id, False).member_week(e)
+        misses = mw.misses(now)
+        if e.status == EnrollmentStatus.LOST:
+            status = BoardStatus.LOST if misses else BoardStatus.COMEBACK
+        elif day in mw.reports:
+            status = BoardStatus.CHECKED_IN
+        elif day not in mw.required:
+            status = BoardStatus.REST
+        else:
+            status = BoardStatus.PENDING if now < mw.deadline(day) else BoardStatus.OVERDUE
+        return marks(status, misses)
 
     async def next_week_open(self, e: Enrollment, now: datetime) -> bool:
         """Sign-up for the next week is open (Sunday 12 AM until Monday noon, their time) and they haven't joined it:
@@ -146,8 +171,8 @@ class TrackerService:
     async def team_lines(self, e: Enrollment, theme: Theme, now: datetime) -> tuple[str, ...]:
         """Under My Progress on the goals card (owner 2026-12-10/12), all weekly %:
         Crew Goals = average of everyone still in; ⛵ Your Boat = the boat's average, ranked against the other boats
-        (🥇🥈🥉 for the top three, ties share the rank); then the boat-mates' channels with ⛵ checked in / 👀 not
-        yet / ➖ rest day / 💀 out / 🌟 out but checked in. People who are out don't count in averages or ranks.
+        (🥇🥈🥉 for the top three, ties share the rank); then the boat-mates' channels with ⛵ checked in / ⏳ not
+        yet / ➖ rest day / 💀 out / ⭐ out, every missed day made up. People who are out don't count in averages or ranks.
         Not for "just for me" weeks."""
         if e.personal:
             return ()
@@ -167,16 +192,14 @@ class TrackerService:
                 lines.append(f"{progress_bar(float(avg), theme)}  {format_percent(avg, 0)} · "
                              f"**⛵ Your Boat {rank_label(rank)}**")
             status = await self.open_status(e.guild_id, e.week, now)
-            icons = {"done": "⛵", "due": "👀", "rest": "➖", "out": "💀", "back": "🌟"}  # owner 2026-12-09
+            icons = {"done": "⛵", "due": "⏳", "rest": "➖", "out": "💀", "back": "⭐"}  # owner 2026-12-09/12
             shown = dict(status)
             for u in [e.user_id, *crew]:
                 if u not in shown:
                     x = await self.r.enrollments.for_member_week(e.guild_id, u, e.week)
                     if x is not None and x.status in (EnrollmentStatus.LOST, EnrollmentStatus.WITHDRAWN):
-                        today = now.astimezone(get_zone(x.timezone)).date()
-                        back = x.status == EnrollmentStatus.LOST and today in {
-                            r.local_date for r in await self.r.checkins.reports(x.id)}
-                        shown[u] = "back" if back else "out"     # 🌟 out but checked in anyway (owner 2026-12-09)
+                        back = x.status == EnrollmentStatus.LOST and await self.status_mark(x, now) == "⭐"
+                        shown[u] = "back" if back else "out"     # ⭐ out, every missed day made up (owner 12-12)
             names = []
             for u in sorted(u for u in [e.user_id, *crew] if u in shown):
                 m = await self.r.members.get(e.guild_id, u)
@@ -222,7 +245,7 @@ class TrackerService:
             frozenset(r.local_date for r in wd.reports), personal=e.personal, badges=wd.badges,
             numbers_only=wd.numbers_only, team_lines=wd.team_lines, owner_name=wd.owner_name,
             proof=e.mode == enr.Mode.PROOF, month_notes=wd.month_notes + wd.reach_notes, strict=e.strict,
-            emoji=wd.emoji, active_days=e.active_days,
+            emoji=wd.emoji, active_days=e.active_days, status_mark=wd.status_mark,
         )
 
     def receipt_text(self, wd: WeekData, day: date, member_mention: str, corrected: bool) -> str:

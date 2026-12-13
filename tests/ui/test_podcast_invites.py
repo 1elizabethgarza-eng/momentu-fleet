@@ -20,7 +20,8 @@ async def bot_with_members(tmp_path):
     return b
 
 
-async def test_thursday_open_call_and_half_invited(tmp_path):
+async def test_thursday_open_call_and_half_invited(tmp_path, monkeypatch):
+    monkeypatch.setattr("momentum_fleet.scheduler.loop.PODCAST_ON", True)   # switched off 2026-12-12
     b = await bot_with_members(tmp_path)
     try:
         await tick_at(b, chi(2027, 1, 7, 9, 1))

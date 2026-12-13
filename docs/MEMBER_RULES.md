@@ -22,7 +22,7 @@
 8. **Fell behind?** Missed days show ❌ in the check-in date list, with a **Next missing day** button. Out of the week? A quiet message offers 🔥 **Check Back In**, 💭 **Mindset Reset** or **Skip**. Finish strong after a miss (on time for 3+ remaining days) and you're listed under 🔥 **Strong Comebacks** (recognition only, no points).
 9. **Reminders:** one reminder, 2 hours before the deadline (10 AM; Strict 10 PM), silently in your goals channel. It disappears once you check in. The bot never DMs you, except to confirm a data deletion.
 10. **Badges** on your own tracker: 🔥 check-in streak (2+ full weeks in a row), 🏆 personal best, ✨ perfect week. Every Monday after noon **Momentum Weekly** sums up last week in the leaderboard channel.
-11. **Podcast Lounge 🎙️** Every Thursday the week's question is posted in #podcast-lounge, and some members get a personal invite. Anyone can drop a voice note or a short text there anytime that week and react to each other's. What you post there stays in the lounge for everyone to listen back to; delete it anytime.
+11. **Weekly totals and review 🏁** When your week is done, write a short review (or tap Skip). It's posted in #weekly-totals-and-review with your goals and totals. Reply to anyone's card in writing or with a voice message.
 12. **Your data:** `/mydata` lets you download it (including any voice notes) or ask for it to be removed.
 
 **New here?** Tap **Get Started** in read-rules: write a short intro and name your channel. The bot creates your goals channel, pins your intro there and in introductions, and welcomes you on main-board. Edit your intro any time with **Edit intro** or `/intro`.

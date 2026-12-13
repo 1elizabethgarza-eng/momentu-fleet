@@ -185,17 +185,22 @@ def test_board_lists_late_joiners_with_everyone():
     rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.PENDING),
             BoardRow(7, BoardStatus.CHECKED_IN, personal=True), BoardRow(9, BoardStatus.REST, personal=True)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
-    assert lines == ["📋 **Crew status · Tue, Jan 5** · 2/3", "✅ <@1>", "✅ <@7>", "👀 <@2>", "➖ <@9>"]
+    assert lines == ["📋 **Crew status · Tue, Jan 5** · 2/3", "✅ <@1>", "✅ <@7>", "⏳ <@2>", "➖ <@9>"]
 
 
-def test_board_star_for_a_comeback():
-    """Owner 2026-12-09: out of the challenge but checked in anyway -> 🌟 instead of 💀."""
+def test_board_marks_one_per_missed_check_in():
+    """Owner 2026-12-12: ⏳ still has time, 👀 per missed check-in, 💀 per miss once out, ⭐ out with every missed day
+    made up. Late check-ins take marks off (the caller counts misses)."""
     from datetime import date
 
     from momentum_fleet.render.status_board import BoardRow, BoardStatus, render_board
-    rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.COMEBACK), BoardRow(3, BoardStatus.LOST)]
+    rows = [BoardRow(1, BoardStatus.CHECKED_IN), BoardRow(2, BoardStatus.COMEBACK),
+            BoardRow(3, BoardStatus.LOST, misses=4), BoardRow(4, BoardStatus.OVERDUE, misses=2),
+            BoardRow(5, BoardStatus.PENDING, misses=1), BoardRow(6, BoardStatus.CHECKED_IN, misses=1),
+            BoardRow(8, BoardStatus.OVERDUE, misses=1)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
-    assert lines == ["📋 **Crew status · Tue, Jan 5** · 1/1", "✅ <@1>", "🌟 <@2>", "💀 <@3>"]
+    assert lines == ["📋 **Crew status · Tue, Jan 5** · 2/5", "✅👀 <@6>", "✅ <@1>", "⏳👀 <@5>", "👀👀 <@4>",
+                     "👀 <@8>", "💀💀💀💀 <@3>", "⭐ <@2>"]
 
 
 def test_known_names_show_as_plain_text():

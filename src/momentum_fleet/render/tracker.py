@@ -73,6 +73,7 @@ class TrackerContext:
     strict: bool = False                # Strict mode: same-day deadline (normal mode: noon next day)
     emoji: str = "⚓"                   # the member's personal emoji, top left (owner 2026-12-12)
     active_days: frozenset[int] = ALL_WEEKDAYS   # check-in days: squares and letters only for these (owner 12-12)
+    status_mark: str = ""               # ✅ / ⏳ / 👀 / 💀 / ⭐ at the end of the title (owner 2026-12-12)
 
 
 @dataclass(frozen=True)
@@ -145,7 +146,8 @@ def card_title(ctx: TrackerContext) -> str:
     day = f" · {today:%A}" if ctx.week.monday <= today <= ctx.week.monday + timedelta(days=6) else ""
     who = f"{ctx.owner_name} · " if ctx.owner_name else ""
     tag = f" · {PERSONAL_TRACKER_TAG}" if ctx.personal else ""
-    return f"{ctx.emoji or '⚓'} {who}Week {ctx.week.iso_week}{day}{tag}" + (" 📷" if ctx.proof else "")
+    mark = f" · {ctx.status_mark}" if ctx.status_mark else ""
+    return f"{ctx.emoji or '⚓'} {who}Week {ctx.week.iso_week}{day}{tag}" + (" 📷" if ctx.proof else "") + mark
 
 
 def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZE) -> TrackerRender:

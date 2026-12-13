@@ -36,7 +36,7 @@ from ..domain.enrollment import EnrollmentStatus
 from ..domain.scoring import attendance, score_week
 from ..render.layout import mention
 from ..render.leaderboard import LeaderRow
-from ..render.status_board import BoardRow, BoardStatus
+from ..render.status_board import BoardRow, BoardStatus, ChallengeView
 from ..texts import messages
 from .enrollment_svc import EnrollmentService
 
@@ -63,6 +63,11 @@ class MemberWeek:
 
     def deadline(self, d: date) -> datetime:
         return checkin_deadline(d, self.tz, strict=self.enrollment.strict)
+
+    def misses(self, now: datetime) -> int:
+        """Required days past their deadline and still unreported (owner 2026-12-12: one 👀/💀 each; every late
+        check-in takes one off). Days held by an outage don't count."""
+        return sum(1 for d in self.required if d not in self.reports and d not in self.held and now >= self.deadline(d))
 
 
 def reminder_key(guild_id: int, user_id: int, week, day) -> str:
@@ -341,6 +346,16 @@ class AccountabilityService:
         checkins = sum(len(mw.reports) for mw in (await self.member_weeks(live)).values())
         return eligible, len(lost), checkins, await self.strong_comebacks(week)
 
+    async def out_rows(self, week: WeekId, preview: bool = False) -> list[LeaderRow]:
+        """Members who were out of the challenge that week, with their progress: Monday's image lists them too,
+        below the ⛵ crew and without a medal (owner 2026-12-12). Not "just for me" weeks."""
+        _, lost, _, _ = await self.leaderboard_data(week, preview)
+        rows = []
+        for e in await self.r.enrollments.for_week(self.guild_id, week):
+            if e.user_id in lost and not e.personal:
+                rows.append(await self.leader_row(e))
+        return rows
+
     async def finish_streaks(self, week: WeekId, user_ids: list[int], preview: bool = False) -> dict[int, int]:
         """Weeks in a row (ending with ``week``) each member finished the challenge: enrolled, not "just for me",
         not lost or withdrawn. For the ⚡ On streak box on Monday's image."""
@@ -385,18 +400,15 @@ class AccountabilityService:
                 status = (BoardStatus.CHECKED_IN if d in mw.reports else BoardStatus.REST if d not in mw.required
                           else BoardStatus.PENDING)
                 rows.append(BoardRow(e.user_id, status, personal=True))
-            elif e.status == EnrollmentStatus.LOST or e.id in dry_lost:   # 🌟 if they checked in anyway
-                rows.append(BoardRow(e.user_id, BoardStatus.COMEBACK if d in mw.reports else BoardStatus.LOST))
-            elif d in mw.reports:
-                rows.append(BoardRow(e.user_id, BoardStatus.CHECKED_IN, mw.reports[d], strict=e.strict))
-            elif d not in mw.required:
-                rows.append(BoardRow(e.user_id, BoardStatus.REST, strict=e.strict))
-            elif local_date(now, tz) < d:
-                rows.append(BoardRow(e.user_id, BoardStatus.UPCOMING, strict=e.strict))
-            elif now < mw.deadline(d):
-                rows.append(BoardRow(e.user_id, BoardStatus.PENDING, strict=e.strict))
+            elif e.status == EnrollmentStatus.LOST or e.id in dry_lost:   # ⭐ once every missed day is made up
+                misses = mw.misses(now)
+                rows.append(BoardRow(e.user_id, BoardStatus.LOST if misses else BoardStatus.COMEBACK, misses=misses))
             else:
-                rows.append(BoardRow(e.user_id, BoardStatus.OVERDUE, strict=e.strict))
+                misses = mw.misses(now)
+                status = (BoardStatus.CHECKED_IN if d in mw.reports else BoardStatus.REST if d not in mw.required
+                          else BoardStatus.UPCOMING if local_date(now, tz) < d
+                          else BoardStatus.PENDING if now < mw.deadline(d) else BoardStatus.OVERDUE)
+                rows.append(BoardRow(e.user_id, status, mw.reports.get(d, True), strict=e.strict, misses=misses))
         channels = {m.user_id: m.personal_channel_id for m in await self.r.members.list_bound(self.guild_id)}
         return [dataclasses.replace(r, channel_id=channels.get(r.user_id)) for r in rows]   # #links (owner 2026-12-09)
 
@@ -408,6 +420,63 @@ class AccountabilityService:
         return await self.r.outbox.enqueue(dedupe_key=f"board:{self.guild_id}:{d}", kind="board_create",
                                            guild_id=self.guild_id, payload={"date": d.isoformat()}, due=now, now=now,
                                            not_after=now + timedelta(days=1))
+
+    # ------------------------------------------------------------------ weekly challenge posts (owner 2026-12-12)
+
+    async def challenge_due(self, week: WeekId, final: bool) -> datetime | None:
+        """Saturday: every member's Friday deadline has passed; Monday (final): every member's Sunday deadline."""
+        es = [e for e in await self.r.enrollments.for_week(self.guild_id, week, STATUS_LIVE) if not e.personal]
+        if not es:
+            return None
+        day = week.sunday if final else week.monday + timedelta(days=4)
+        return max(checkin_deadline(day, get_zone(e.timezone), strict=False) for e in es)
+
+    async def queue_challenge_posts(self, now: datetime) -> int:
+        if self.dry_run:
+            return 0
+        n = 0
+        this = WeekId.of(now.date())
+        for week, final in ((this, False), (this.prev(), True), (this.prev(), False)):
+            due = await self.challenge_due(week, final)
+            if due is None or not due <= now < due + timedelta(days=1):
+                continue
+            n += await self.r.outbox.enqueue(
+                dedupe_key=f"challenge:{self.guild_id}:{week}:{'final' if final else 'sat'}", kind="challenge_post",
+                guild_id=self.guild_id, payload={"week": str(week), "final": final}, due=due, now=now,
+                not_after=due + timedelta(days=1))
+        return n
+
+    async def challenge_view(self, week: WeekId, final: bool, now: datetime) -> ChallengeView:
+        from ..render.status_board import marks
+        channels = {m.user_id: m.personal_channel_id for m in await self.r.members.list_bound(self.guild_id)}
+
+        def name(u: int) -> str:
+            return f"<#{channels[u]}>" if channels.get(u) else mention(u)
+        es = [e for e in await self.r.enrollments.for_week(self.guild_id, week, STATUS_LIVE) if not e.personal]
+        weeks = await self.member_weeks(es)
+        friday = week.monday + timedelta(days=4)
+        made, going, out = [], [], []
+        for e in sorted(es, key=lambda x: x.user_id):
+            mw = weeks[e.id]
+            if e.status == EnrollmentStatus.LOST:
+                misses = mw.misses(now)
+                out.append((marks(BoardStatus.LOST if misses else BoardStatus.COMEBACK, misses), name(e.user_id)))
+            elif final or not mw.required or max(mw.required) <= friday:
+                made.append(name(e.user_id))
+            else:
+                going.append(name(e.user_id))
+        out.sort(key=lambda r: r[0] == "⭐")
+        inside = {e.user_id for e in es}
+        paused = []
+        for u in sorted(channels):
+            if u in inside:
+                continue
+            for p in await self.r.pauses.scheduled_for(self.guild_id, u):
+                if any(p.plan.covers(week.monday + timedelta(days=i)) for i in range(7)):
+                    paused.append(u)
+                    break
+        not_in = len([u for u in channels if u not in inside and u not in paused])
+        return ChallengeView(week.iso_week, final, made, going, out, [name(u) for u in paused], not_in)
 
     # ------------------------------------------------------------------ pauses
 

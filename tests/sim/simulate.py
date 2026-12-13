@@ -414,7 +414,9 @@ class Sim:
         # public channels
         status_ch, board_ch = self.chans[CHANNELS["daily_status"]], self.chans[CHANNELS["weekly_leaderboard"]]
         boards = [m for m in status_ch.messages.values() if m.content and m.content.startswith("📋 **Crew status ·")]
-        warnings = [m for m in status_ch.messages.values() if m.content and not m.content.startswith("📋 **Crew status ·")]
+        challenge = [m for m in status_ch.messages.values() if m.content and m.content.startswith("⛵ **Week ")]
+        warnings = [m for m in status_ch.messages.values() if m.content and m not in challenge
+                    and not m.content.startswith("📋 **Crew status ·")]
         leaderboards = [m for m in board_ch.messages.values() if m.content and "MOMENTUM WEEKLY ·" in m.content]
         res.facts.update(boards=len(boards), public_warnings=len(warnings), leaderboards=len(leaderboards),
                          board_edits=sum(m.edits for m in boards), leaderboard_edits=sum(m.edits for m in leaderboards))
@@ -430,6 +432,10 @@ class Sim:
                 prob.append("a weekly post is missing its two images")
             if len(weeks) != len(set(weeks)) or len(weeks) < self.weeks - 1:
                 prob.append(f"leaderboards posted: {weeks}")
+            for m in challenge:      # Saturday / Monday ⛵ posts (owner 2026-12-12): never ping anyone
+                am = m.allowed_mentions
+                if am is not None and (am.everyone or am.roles or am.users):
+                    prob.append("a challenge post could ping someone")
             for m in warnings:
                 am = m.allowed_mentions
                 if am is None or am.everyone or am.roles or len(am.users) != 1:

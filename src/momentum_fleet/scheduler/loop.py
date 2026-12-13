@@ -48,6 +48,7 @@ TICK_SECONDS = 60
 TEAM_LINES_EVERY = timedelta(hours=1)      # 🤝 Your crew / ⚓ Fleet lines on the goals cards
 PAUSE_SWEEP_EVERY = timedelta(minutes=10)   # On Pause category: how often pauses starting or ending are checked
 EDIT_DEBOUNCE = timedelta(seconds=30)
+PODCAST_ON = False            # the weekly voice-note call and invites (owner switched them off 2026-12-12)
 BOARD_DAYS_KEPT_LIVE = 2      # besides today's, the 2 previous boards keep updating (late reports)
 LEADERBOARD_WEEKS_LIVE = 2
 BOARD_REFRESH = timedelta(minutes=5)  # boards also depend on the clock (pending -> overdue at each member's midnight)
@@ -117,6 +118,7 @@ class Worker:
         if s is not None:
             await acc.queue_leaderboard(now, s.leaderboard_delay_min)
             await acc.queue_board(now, s.board_timezone)
+            await acc.queue_challenge_posts(now)          # Saturday + Monday ⛵ posts in #activities (owner 12-12)
             await self.queue_scheduled()
         for item in await bot.repos.outbox.claim_due(now):
             await self._deliver(item)
@@ -161,7 +163,8 @@ class Worker:
             day, at = repost
             await outbox.enqueue(dedupe_key=f"rempanel:{s.guild_id}:{day}", kind="reminder_panel", guild_id=s.guild_id,
                                  payload={}, due=at, now=now, not_after=at + PANEL_REPOST_GRACE)
-        call = voice_call_due(s.announcement_timezone, now) if s.channel("podcast") else None
+        # Owner 2026-12-12: no more podcast; its channel is now weekly-totals-and-review (the review cards).
+        call = voice_call_due(s.announcement_timezone, now) if PODCAST_ON and s.channel("podcast") else None
         if call:   # podcast: Thursday call for voice notes (only once a podcast channel is configured)
             week, at = call
             if await outbox.enqueue(
@@ -208,13 +211,13 @@ class Worker:
         """Monday's weekly-leaderboard post for ``week``: a short text with the new week's Mindset Minute and two
         images (Fleet Standings, then Momentum Weekly crews). Returns (text, files, hash of the data shown)."""
         from ..render import weekly_images as wi
-        from ..render.leaderboard import rank
         bot, now = self.bot, self.bot.clock.now()
         gid, acc = bot.cfg.guild.guild_id, bot.accountability
         theme = await bot.setup_svc.theme_for(gid, week, now, freeze=True)
         nxt = await bot.setup_svc.theme_for(gid, week.next(), now, freeze=True)
         eligible, not_completed, checkins, comebacks = await acc.recap_data(week, preview)
-        ids = [r.user_id for r in eligible]
+        out = await acc.out_rows(week, preview)
+        ids = [r.user_id for r in eligible + out]
         names = await self.display_names(ids)
         streaks = await acc.finish_streaks(week, ids, preview)
         came_back = {u for u, _ in comebacks}
@@ -222,11 +225,16 @@ class Worker:
 
         def emoji(u: int) -> str:
             return own.get(u) or "⚓"
-        people = [wi.PersonRow(x.rank, names[x.row.user_id], x.row.progress,
-                               perfect=x.row.progress == 100 and x.row.punctuality == 100,
-                               streak=streaks.get(x.row.user_id, 0), comeback=x.row.user_id in came_back,
-                               emoji=emoji(x.row.user_id))
-                  for x in rank(eligible)]
+        # Owner 2026-12-12: everyone with goals is listed; ⛵ and medals by level (90/80/70%) for the challenge crew,
+        # members who were out below them, by progress.
+        made = sorted(eligible, key=lambda r: (-r.progress, names[r.user_id].lower()))
+        people = [wi.PersonRow(wi.medal_level(r.progress), names[r.user_id], r.progress,
+                               perfect=r.progress == 100 and r.punctuality == 100,
+                               streak=streaks.get(r.user_id, 0), comeback=r.user_id in came_back,
+                               emoji=emoji(r.user_id)) for r in made]
+        people += [wi.PersonRow(0, names[r.user_id], r.progress, comeback=r.user_id in came_back,
+                                emoji=emoji(r.user_id), made=False)
+                   for r in sorted(out, key=lambda r: (-r.progress, names[r.user_id].lower()))]
         progress = {r.user_id: r.progress for r in eligible}
         crews = []
         for g in await bot.repos.buddies.groups(gid, week):
@@ -281,6 +289,7 @@ class Worker:
         handlers = {
             "tracker_publish": self._tracker, "setup_panel": self._setup_panel, "dm": self._dm, "post": self._post,
             "pause_return": self._pause_return, "board_create": self._board_create,
+            "challenge_post": self._challenge_post,
             "leaderboard_post": self._leaderboard_post, "buddy": self._buddy, "voice_call": self._voice_call,
             "pod_invite": self._pod_invite, "reminder": self._reminder, "qg_due": self._quick_due,
             "reminder_panel": self._reminder_panel, "monthly": self._monthly,
@@ -429,6 +438,15 @@ class Worker:
         mid = await notify.post_parts(bot, "daily_status", "board", str(d), parts, silent=True)   # posted at midnight
         await bot.repos.renders.put(s.guild_id, "board", str(d), notify.content_hash(parts), bot.clock.now())
         return mid
+
+    async def _challenge_post(self, item: OutboxItem) -> int:
+        """Saturday and Monday: who's in this week's challenge, who made it, who's out (owner 2026-12-12)."""
+        from ..render.status_board import render_challenge
+        bot = self.bot
+        week = WeekId.parse(item.payload["week"])
+        view = await bot.accountability.challenge_view(week, bool(item.payload["final"]), bot.clock.now())
+        scope = f"{week}:{'final' if item.payload['final'] else 'sat'}"
+        return await notify.post_parts(bot, "daily_status", "challenge", scope, render_challenge(view), silent=True)
 
     async def _leaderboard_post(self, item: OutboxItem) -> int:
         """Monday: the two weekly images (they replace the text leaderboard and the Tuesday recap)."""

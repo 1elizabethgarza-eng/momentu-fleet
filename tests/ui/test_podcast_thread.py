@@ -96,7 +96,8 @@ async def test_call_opens_the_thread_with_step_by_step_instructions(bot):
     assert await bot.repos.messages.scope_for_channel(GUILD, "voice_thread", thread.id) == f"{W1}:{thread.id}"
 
 
-async def test_thursday_tick_opens_the_thread_once(bot):
+async def test_thursday_tick_opens_the_thread_once(bot, monkeypatch):
+    monkeypatch.setattr("momentum_fleet.scheduler.loop.PODCAST_ON", True)   # switched off 2026-12-12
     await tick_at(bot, chi(2027, 1, 7, 9, 1))
     await tick_at(bot, chi(2027, 1, 7, 9, 2))
     calls = posts(bot, PODCAST_CH)

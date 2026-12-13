@@ -64,15 +64,21 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **Crew Goals**: the average weekly % of everyone still in the challenge.
 - **⛵ Your Boat**: your boat's average weekly %, and its place among all the boats (🥇🥈🥉 for the top three,
   then 4th, 5th…; ties share a place; people who are out don't count). Then links to your boat-mates' channels
-  (⛵ checked in, 👀 not yet, ➖ rest day, 💀 out of this week's challenge, 🌟 out but checked in today).
+  (⛵ checked in, ⏳ not yet, ➖ rest day, 💀 out of this week's challenge, ⭐ out but made every missed day up).
+- At the end of the title, your own status, the same marks as #activities: ✅ checked in, ⏳ still time, 👀 one per
+  missed check-in, 💀 out of the challenge (one per missed day), ⭐ out but every missed day made up.
 - Before Monday's pairing the card says "Buddies are set Monday at 1 PM".
 - **⛵ My Boat** shows your boat-mates' goals and big why, just for you.
 - **⚓ Set Up Next Week** appears on Sunday (until Monday noon) if you haven't joined the next week yet.
 - Your **personal emoji** sits at the top left of your card (⚓ until you pick one).
-- The **daily-status** board (posted silently at midnight Central, updated through the day) lists everyone for that
-  date, late joiners included: ✅ checked in, 👀 not yet, ➖ rest day, 💀 out, 🌟 out of the challenge but checked in
-  anyway (you can keep checking in after losing; it shows). The count in its title (like 5/8) is
-  everyone who checked in out of everyone due that day.
+- The **#activities** board (posted silently at midnight Central, updated through the day) lists everyone for that
+  date, late joiners included: ✅ checked in, ⏳ still has time, 👀 one per missed check-in, ➖ rest day, 💀 out of
+  the challenge (one per missed day), ⭐ out but made every missed day up. Each late check-in takes one 👀 or 💀 off
+  (it stays marked late, and being out stays out). The count in its title (like 5/8) is everyone who checked in
+  out of everyone due that day.
+- Two more posts in #activities each week: **Saturday** (once every Friday check-in deadline has passed: the Mon–Fri
+  crew is done) and **Monday** (final): ⛵ made it, ⏳ still going (weekend check-ins), 💀/⭐ out, 🏝️ on pause, and
+  how many crew members aren't in the challenge (no names). No separate notice when someone is out.
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
 
@@ -154,19 +160,18 @@ you're paused, your goals channel moves to the On Pause / Vacation section and r
 
 Every Monday after noon the weekly-leaderboard gets one post (the only one there that notifies): **Momentum Weekly**
 with the week's mindset theme, plus two images, **Crew Standings** (everyone's progress, with PERFECT, STREAK and
-COMEBACK badges) and **Momentum Weekly** (the boats). Each name has its personal emoji; the top three get 🥇🥈🥉.
+COMEBACK badges) and **Momentum Weekly** (the boats). Everyone with goals is listed with their progress; ⛵ marks
+who made the challenge, and medals go by level to the ⛵ crew: 🥇 90%+, 🥈 80%+, 🥉 70%+ (several people can share
+one). Members who were out are listed below them, without a medal.
 
 ## Weekly review 🏁
 
 When you check in for the last day of your week, a small "🏁 Week N done!" message with your totals appears in
-your channel, with a **📝 Write my review** button. Write how your week went; it's posted quietly in
-**weekly-leaderboard** with your totals. Tap the button again to change it. If you didn't get the button, it
-shows up Sunday at 6 PM your time.
-
-## Podcast Lounge 🎙️
-
-Every Thursday morning there's one post in the Podcast Lounge with a few questions (tips, songs, routines,
-motivation). Drop a voice note or a text anytime before next Thursday's episode.
+your channel, with **📝 Write my review** and **Skip**. Three short, optional questions: what went well, what
+didn't, what you'll change next week. It's posted quietly in **weekly-totals-and-review** as a card with your
+picture, each goal with its total and your %. Write again to change it. Anyone can reply under a card, in writing
+or with a voice message (Discord's mic button). The small message in your channel goes away once you post or skip.
+If you didn't get it, it shows up Sunday at 6 PM your time. (The podcast was retired 2026-12-12.)
 
 ## Other helpful commands
 

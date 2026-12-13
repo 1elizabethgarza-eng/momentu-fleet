@@ -30,18 +30,37 @@ class BoardRow:
     strict: bool = False       # shown with the ⚔️ Strict mode badge
     personal: bool = False     # late joiner ("just for me" week): listed and counted like everyone (owner 2026-12-09)
     channel_id: int | None = None   # their goals channel: shown as a tappable #link that never says "Unknown User"
+    misses: int = 0            # required days past their deadline, still unreported this week (👀 each, 💀 once out)
 
 
-# Owner 2026-12-09: short, the same icons as the goals cards' crew line, no explanations.
-NOT_YET = "👀"
-CHECKED = "✅"   # the board uses ✅ (the cards' crew line keeps ⛵), owner 2026-12-09
+# Owner 2026-12-12: ✅ checked in · ⏳ still has time · 👀 one per missed check-in · 💀 one per missed check-in once
+# out of the challenge · ⭐ out, but every missed day made up. Each late check-in takes one 👀/💀 off.
+CHECKED = "✅"
+NOT_YET = "⏳"
+MISSED = "👀"
+SKULL = "💀"
+MADE_UP = "⭐"
+REST = "➖"
+MAX_MARKS = 7
 SECTIONS = (
-    ((BoardStatus.CHECKED_IN,), CHECKED),
-    ((BoardStatus.PENDING, BoardStatus.UPCOMING, BoardStatus.OVERDUE), NOT_YET),
-    ((BoardStatus.REST,), "➖"),
-    ((BoardStatus.COMEBACK,), "🌟"),
-    ((BoardStatus.LOST,), "💀"),
+    (BoardStatus.CHECKED_IN,),
+    (BoardStatus.PENDING, BoardStatus.UPCOMING),
+    (BoardStatus.OVERDUE,),
+    (BoardStatus.REST,),
+    (BoardStatus.LOST, BoardStatus.COMEBACK),
 )
+
+
+def marks(status: BoardStatus, misses: int) -> str:
+    """The icons in front of a name (also used on the member's own goals card)."""
+    n = min(misses, MAX_MARKS)
+    if status == BoardStatus.COMEBACK:
+        return MADE_UP
+    if status == BoardStatus.LOST:
+        return SKULL * max(n, 1)
+    first = {BoardStatus.CHECKED_IN: CHECKED, BoardStatus.PENDING: NOT_YET, BoardStatus.UPCOMING: NOT_YET,
+             BoardStatus.REST: REST}.get(status, "")
+    return first + MISSED * n if (first or n) else MISSED
 DUE = (BoardStatus.CHECKED_IN, BoardStatus.PENDING, BoardStatus.UPCOMING, BoardStatus.OVERDUE)
 
 
@@ -55,10 +74,40 @@ def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limi
     done = sum(1 for r in rows if r.status == BoardStatus.CHECKED_IN)
     due = sum(1 for r in rows if r.status in DUE)
     lines = [f"📋 **Crew status · {format_date(d)}**" + (f" · {done}/{due}" if due else "")]
-    for statuses, icon in SECTIONS:
-        members = sorted((r for r in rows if r.status in statuses), key=lambda r: r.user_id)
-        if members:
-            lines += [f"{icon} {_name(r)}" for r in members]   # one person per line (owner 2026-12-09)
+    for statuses in SECTIONS:
+        members = sorted((r for r in rows if r.status in statuses), key=lambda r: (-r.misses, r.user_id))
+        lines += [f"{marks(r.status, r.misses)} {_name(r)}" for r in members]   # one person per line (2026-12-09)
     if not rows:
         lines.append("Nobody this week yet.")
+    return split_text(lines, limit)
+
+
+# ------------------------------------------------------------------ weekly challenge posts (owner 2026-12-12)
+# Two snapshots a week in #activities: Saturday, once every member's Friday check-in deadline has passed (the
+# Mon–Fri crew is done), and Monday, once Sunday's has (final). ⛵ made it · ⏳ still going · 💀/⭐ out ·
+# 🏝️ on pause · a count of crew members not in the challenge (no names).
+
+@dataclass(frozen=True)
+class ChallengeView:
+    week: int
+    final: bool
+    made: Sequence[str] = ()                     # names (#channel links)
+    going: Sequence[str] = ()                    # Saturday only: check in on weekends too
+    out: Sequence[tuple[str, str]] = ()          # (marks, name)
+    paused: Sequence[str] = ()
+    not_in: int = 0
+
+
+def render_challenge(v: ChallengeView, limit: int = CONTENT_MAX) -> list[str]:
+    title = "Final" if v.final else "Mon–Fri check-ins are in"
+    lines = [f"⛵ **Week {v.week} Challenge · {title}**"]
+    lines += [f"⛵ {n}" for n in v.made]
+    if v.going:
+        lines += ["-# Still going (weekend check-ins):"] + [f"⏳ {n}" for n in v.going]
+    lines += [f"{m} {n}" for m, n in v.out]
+    lines += [f"🏝️ {n}" for n in v.paused]
+    if len(lines) == 1:
+        lines.append("Nobody in the challenge this week.")
+    if v.not_in:
+        lines.append(f"-# ➕ {v.not_in} crew member{'s' if v.not_in != 1 else ''} not in this week's challenge")
     return split_text(lines, limit)

@@ -88,7 +88,8 @@ async def test_bad_files_are_refused_and_not_saved(bot):
     assert not folder.exists() or list(folder.iterdir()) == []
 
 
-async def test_thursday_call_posted_once_with_the_button(bot):
+async def test_thursday_call_posted_once_with_the_button(bot, monkeypatch):
+    monkeypatch.setattr("momentum_fleet.scheduler.loop.PODCAST_ON", True)   # switched off 2026-12-12
     await tick_at(bot, chi(2027, 1, 7, 8, 59))
     assert posts(bot, PODCAST_CH) == []
     await tick_at(bot, chi(2027, 1, 7, 9, 1))
@@ -151,3 +152,9 @@ def test_weekly_question_rotates_through_all_eight():
     text = podcast_ui.call_text(W1)
     assert "💬 **" + txt.PROMPTS[rules.prompt_index(W1, 8)] in text
     assert "60 sec" in text
+
+
+async def test_podcast_call_is_off(bot):
+    """Owner 2026-12-12: no more podcast; its channel holds the weekly review cards."""
+    from momentum_fleet.scheduler import loop
+    assert loop.PODCAST_ON is False

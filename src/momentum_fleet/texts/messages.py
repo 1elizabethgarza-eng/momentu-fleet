@@ -132,9 +132,9 @@ LAST_CHANCE_LINE = ". Missing **{date}** takes you out of this week's challenge.
 STRICT_LAST_CHANCE = "⚔️ Last chance · check in for **{date}** by 11:59 PM"
 CHECK_IN = "Check In"
 OUT_COMEBACK = ("🌊 **You're out of this week's challenge, but your week isn't over.** "
-                "Keep checking in: every day you show up earns a 🌟.")
+                "Every missed day you check in late takes a 💀 off. Make them all up for a ⭐.")
 OUT_COMEBACK_STRICT = ("🌊 **{date} didn't make it in on time, so you're out of this week's challenge, but your week "
-                       "isn't over.** Keep checking in: every day you show up earns a 🌟.")
+                       "isn't over.** Every missed day you check in late takes a 💀 off. Make them all up for a ⭐.")
 CHECK_BACK_IN = "🔥 Check Back In"
 SKIP = "Skip"
 NOT_YOUR_RECOVERY = "These buttons are for the member this message is about. 🙂"

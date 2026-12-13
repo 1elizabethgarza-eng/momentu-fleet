@@ -55,15 +55,22 @@ def font(size: int, bold: bool = False):
     return _fonts[key]
 
 
+def medal_level(progress: Fraction) -> int:
+    """Medals by level, not place, so several people can share one (owner 2026-12-12): 🥇 90%+ · 🥈 80% · 🥉 70%.
+    0 = no medal."""
+    return 1 if progress >= 90 else 2 if progress >= 80 else 3 if progress >= 70 else 0
+
+
 @dataclass(frozen=True)
 class PersonRow:
-    rank: int
+    rank: int                  # medal level: 1 🥇, 2 🥈, 3 🥉, 0 none (only for members who made the challenge)
     name: str
     progress: Fraction
     perfect: bool = False      # 100% and every check-in on time
     streak: int = 0            # consecutive weeks finishing the challenge (shown from 2)
     comeback: bool = False     # 🔥 strong comeback
     emoji: str = ""            # their personal emoji, before the name
+    made: bool = True          # ⛵ made the challenge; out members are listed too, below, without a medal (12-12)
 
 
 @dataclass(frozen=True)
@@ -234,22 +241,25 @@ def standings_png(week: WeekId, people: Sequence[PersonRow], not_completed: int,
     row1 = max(box_h(boxes[0][2]), box_h(boxes[1][2]))
     row2 = max(box_h(boxes[2][2]), 100)
     body = (len(shown) * row_h + (30 if extra else 0)) if shown else 60
-    h = 120 + (28 if preview else 0) + 46 + body + 24 + row1 + 14 + row2 + 70
+    h = 120 + (28 if preview else 0) + 46 + body + 24 + row1 + 14 + row2 + 94
 
     img = _background(h)
     d = ImageDraw.Draw(img)
-    y = _header(d, "CREW", "STANDINGS", f"Week {week.iso_week} · {week.iso_year}", "Everyone who finished the week",
-                preview)
+    y = _header(d, "CREW", "STANDINGS", f"Week {week.iso_week} · {week.iso_year}",
+                "⛵ made the challenge · everyone's progress", preview)
     d.text((PAD, y), "Progress", font=font(21, True), fill=WHITE)
     y += 40
-    name_x, bar_x0, bar_x1, pct_r, tag_x = PAD + 46, PAD + 230, W - PAD - 330, W - PAD - 250, W - PAD - 236
+    boat_x, name_x, bar_x0, bar_x1, pct_r, tag_x = PAD + 40, PAD + 74, PAD + 250, W - PAD - 330, W - PAD - 250, W - PAD - 236
     if not shown:
-        d.text((PAD, y + 10), "Nobody finished the challenge this week. A fresh start is one Sunday away.",
+        d.text((PAD, y + 10), "Nobody had goals this week. A fresh start is one Sunday away.",
                font=font(18), fill=SOFT)
         y += 60
     for p in shown:
         cy = y + row_h // 2
-        _rank(d, PAD + 16, cy, p.rank, img=img)
+        if p.made and p.rank:
+            _rank(d, PAD + 16, cy, p.rank, img=img)
+        if p.made and not _emoji(img, boat_x, cy, "⛵", 24):
+            d.text((boat_x, cy), "•", font=font(19, True), fill=ORANGE, anchor="lm")
         _named(img, d, name_x, cy, [(p.emoji, p.name)], font(19, True), bar_x0 - name_x - 14)
         _bar(img, bar_x0, cy - 9, bar_x1, 18, float(p.progress))
         d.text((pct_r, cy), format_percent(p.progress, 0), font=font(19, True), fill=WHITE, anchor="rm")
@@ -282,6 +292,8 @@ def standings_png(week: WeekId, people: Sequence[PersonRow], not_completed: int,
             d.text((bx + 16, by + 48 + j * 26), _fit(d, line, bf, box_w - 32), font=bf, fill=SOFT)
     y += row1 + 14 + row2 + 26
     d.text((W // 2, y + 8), "PERFECT 100% and on time  ·  STREAK weeks in a row  ·  COMEBACK came back strong",
+           font=font(15), fill=MUTED, anchor="mm")
+    d.text((W // 2, y + 32), "Medals for the challenge crew: gold 90%+  ·  silver 80%+  ·  bronze 70%+",
            font=font(15), fill=MUTED, anchor="mm")
     return _png(img)
 
