@@ -377,8 +377,10 @@ async def test_proof_members_pick_which_goals_need_a_photo(bot):
     assert "Photo goals (2 of 2):** Gym, Read" in i.last()
     (sel,) = [x for x in i.view().children if getattr(x, "custom_id", "") == "mf:su:photo"]
     keys = {o.label: o.value for o in sel.options}
+    assert set(keys) == {"📷 Gym", "📷 Read"}                       # owner 2026-12-14: marked as the photo list
+    assert "untick the goals that don't need a photo" in i.last()
     assert all(o.default for o in sel.options)                      # all ticked to start
-    i = await press(bot, "mf:su:photo", values=[keys["Gym"]])
+    i = await press(bot, "mf:su:photo", values=[keys["📷 Gym"]])
     assert "Photo goals (1 of 2):** Gym." in i.last()
     await press(bot, "mf:su:confirm")
     e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
