@@ -146,6 +146,7 @@ async def show_builder(bot: MomentumBot, interaction: discord.Interaction, ctx: 
     if bot.setup_svc.pending_tips(draft, tips):
         c.button(v, "Use Suggestions", c.cid("su", "tips"), style=P, emoji="💡", row=3)
     c.button(v, "Review & Confirm", c.cid("su", "review"), style=S, emoji="✅", row=3, disabled=not draft.goals)
+    c.button(v, "Clean up", c.cid("su", "clean"), emoji="🧹", row=3, disabled=not (draft.goals or draft.groups))
     c.button(v, "Discard Draft", c.cid("su", "discard"), style=D, row=3)
     await _show(interaction, _embed(ctx, text), v, new)
 
@@ -381,6 +382,99 @@ async def remove_confirm(bot, interaction, args) -> None:
     ctx = await _ctx(bot, interaction)
     draft = await bot.setup_svc.remove_goal(ctx, await _draft(bot, ctx), args[0], bot.clock.now())
     await show_builder(bot, interaction, ctx, draft, notice="Goal removed.")
+
+
+# ------------------------------------------------------------------ 🧹 clean up (owner 2026-12-14)
+# Remove several goals or groups at once, e.g. after Repeat Last Week copied goals you don't want. The picks travel in
+# the button id as positions in the draft plus the list size, so a draft that changed meanwhile is caught, not guessed at.
+
+CLEAN_TEXT = ("🧹 **Clean up**\n"
+              "Pick the goals or groups to remove, or clear them all. You'll be asked to confirm first.\n"
+              "Removing a group keeps its goals: they just lose the group.")
+CHANGED = "Your goals changed meanwhile. Nothing was removed: open 🧹 **Clean up** again."
+
+
+def _picked(args: list[str], size: int) -> list[int] | None:
+    """Positions from a clean-up button id (kind, size, "all" or "0.3.5"); None if the draft changed since."""
+    if len(args) < 3 or not args[1].isdigit() or int(args[1]) != size or size == 0:
+        return None
+    if args[2] == "all":
+        return list(range(size))
+    idx = sorted({int(x) for x in args[2].split(".") if x.isdigit()})
+    return idx if idx and all(i < size for i in idx) else None
+
+
+@route("su", "clean")
+async def clean(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    v = c.view()
+    if draft.goals:
+        c.select(v, c.cid("su", "clsel", "g", len(draft.goals)),
+                 [(f"{g.emoji} {g.title}".strip(), str(i), g.group) for i, g in enumerate(draft.goals[:25])],
+                 placeholder="Remove some goals… (pick one or more)", multi=True, row=0)
+    if draft.groups:
+        c.select(v, c.cid("su", "clsel", "r", len(draft.groups)),
+                 [(n, str(i), "Its goals stay") for i, n in enumerate(draft.groups[:25])],
+                 placeholder="Remove some groups… (their goals stay)", multi=True, row=1)
+    if draft.goals:
+        c.button(v, "Clear all goals", c.cid("su", "clask", "g", len(draft.goals), "all"), style=D, emoji="🧹", row=2)
+    if draft.groups:
+        c.button(v, "Clear all groups", c.cid("su", "clask", "r", len(draft.groups), "all"), style=D, row=2)
+    c.button(v, "Back to goals", c.cid("su", "back"), row=2)
+    await interaction.response.edit_message(embed=_embed(ctx, CLEAN_TEXT), view=v)
+
+
+async def _clean_ask(bot, interaction, args: list[str]) -> None:
+    """Confirmation step: lists what will go, with a red Yes button carrying the same picks."""
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    kind = args[0]
+    items = draft.goals if kind == "g" else draft.groups
+    idx = _picked(args, len(items))
+    if idx is None:
+        await show_builder(bot, interaction, ctx, draft, notice=CHANGED)
+        return
+    names = [draft.goals[i].title if kind == "g" else draft.groups[i] for i in idx]
+    n, what = len(idx), ("goal" if kind == "g" else "group")
+    lines = [f"🧹 Remove {'all ' if n == len(items) and n > 1 else ''}**{n} {what}{'' if n == 1 else 's'}**?",
+             ", ".join(f"**{x}**" for x in names[:25]) + (" …" if n > 25 else "")]
+    lines.append("Their goals stay, without a group." if kind == "r" else "You can add new goals right after.")
+    picks = "all" if n == len(items) else ".".join(str(i) for i in idx)
+    v = c.view()
+    c.button(v, f"Yes, remove {n}", c.cid("su", "clyes", kind, len(items), picks), style=D)
+    c.button(v, "Keep them", c.cid("su", "clean"))
+    await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
+
+
+@route("su", "clsel")
+async def clean_select(bot, interaction, args) -> None:
+    chosen = ".".join(x for x in c.select_values(interaction) if x.isdigit())
+    await _clean_ask(bot, interaction, [args[0], args[1], chosen])
+
+
+@route("su", "clask")
+async def clean_all(bot, interaction, args) -> None:
+    await _clean_ask(bot, interaction, args)
+
+
+@route("su", "clyes")
+async def clean_confirm(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    draft = await _draft(bot, ctx)
+    kind = args[0]
+    idx = _picked(args, len(draft.goals) if kind == "g" else len(draft.groups))
+    if idx is None:
+        await show_builder(bot, interaction, ctx, draft, notice=CHANGED)
+        return
+    now, n = bot.clock.now(), len(idx)
+    if kind == "g":
+        draft = await bot.setup_svc.remove_goals(ctx, draft, {draft.goals[i].lineage_key for i in idx}, now)
+        note = f"🧹 Removed {n} goal{'' if n == 1 else 's'}. Tap **Add Goal** to add new ones."
+    else:
+        draft = await bot.setup_svc.remove_groups(ctx, draft, {draft.groups[i] for i in idx}, now)
+        note = f"🧹 Removed {n} group{'' if n == 1 else 's'}. Their goals are still here."
+    await show_builder(bot, interaction, ctx, draft, notice=note)
 
 
 # ------------------------------------------------------------------ groups and days

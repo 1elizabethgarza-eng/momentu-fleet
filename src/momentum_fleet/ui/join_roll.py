@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 
 import discord
 
+from ..domain.buddies import group_sizes
 from ..domain.calendar import WeekId
 from ..domain.enrollment import EnrollmentStatus
 from ..render.layout import mention
@@ -28,41 +29,60 @@ MAX_NAMES = 60                      # an embed holds 4096 characters; card text 
 _lock = asyncio.Lock()              # two people joining at once: edit the card one after the other
 
 
-Joined = list[tuple[int, int | None]]   # (user ID, goals channel ID or None), in the order they joined
+# (user ID, goals channel ID or None[, personal emoji]), in the order they joined
+Joined = list[tuple[int, int | None] | tuple[int, int | None, str]]
 
 
-def _entry(user_id: int, channel_id: int | None) -> str:
-    return f"{mention(user_id)} 👉 <#{channel_id}>" if channel_id else mention(user_id)
+def _entry(user_id: int, channel_id: int | None, emoji: str = "⚓") -> str:
+    """Owner 2026-12-14: each name with the member's own emoji (⚓ by default), then a link to their goals channel."""
+    who = f"{emoji} {mention(user_id)}"
+    return f"{who} <#{channel_id}>" if channel_id else who
 
 
 def lines(week: WeekId, people: Joined) -> list[str]:
     n = len(people)
     if n == 0:
         return [f"🔥 **WHO'S IN · {week.short}:** nobody yet. Be the first! ⚓"]
-    names = " · ".join(_entry(u, ch) for u, ch in people[:MAX_NAMES])
-    more = f" · ➕ {n - MAX_NAMES} more" if n > MAX_NAMES else ""
-    return [f"🔥 **WHO'S IN · {week.short}: {n}** 💪", f"⚓ {names}{more}"]
+    names = "  ·  ".join(_entry(*p) for p in people[:MAX_NAMES])
+    more = f"  ·  ➕ {n - MAX_NAMES} more" if n > MAX_NAMES else ""
+    return [f"🔥 **WHO'S IN · {week.short}: {n}**", f"{names}{more}"]
 
 
 async def joined(bot: MomentumBot, week: WeekId) -> Joined:
     gid = bot.cfg.guild.guild_id
     es = await bot.repos.enrollments.for_week(gid, week, (EnrollmentStatus.ENROLLED, EnrollmentStatus.LOST))
+    own = await bot.repos.members.personal_emojis(gid)
     out: Joined = []
     for e in sorted(es, key=lambda e: e.confirmed_at):
         member = await bot.repos.members.get(gid, e.user_id)
-        out.append((e.user_id, member.personal_channel_id if member else None))
+        out.append((e.user_id, member.personal_channel_id if member else None, own.get(e.user_id) or "⚓"))
     return out
 
 
 BOARD_REF = "whos_in_board"
 
 
+def boats_line(n: int) -> str:
+    """Owner 2026-12-14: show the boats forming as people join. Same sizes as Monday's boats (threes, twos for the
+    leftovers); only an estimate, since Strict members share their own boats."""
+    if n == 0:
+        return ""
+    if n == 1:
+        return "⛵ **Potential boats this week: 0**\n1 more person and the first boat sets sail!"
+    sizes = group_sizes(n)
+    kinds = [f"{sizes.count(k)} boat{'' if sizes.count(k) == 1 else 's'} of {k} people" for k in (3, 2)
+             if sizes.count(k)]
+    return (f"⛵ **Potential boats this week: {len(sizes)}** ({' + '.join(kinds)})\n"
+            "Boats are set Monday ~1 PM, so this can still change as people join.")
+
+
 def board_text(week: WeekId, people: Joined) -> str:
     """The Who's In list in weekly-leaderboard (owner request 2026-12-07): who joined this week's challenge, so
     members can see who their buddy may be. Plain text, edited in place as people join."""
+    boats = boats_line(len(people))
     return "\n".join([f"🤝 **WHO'S IN THIS WEEK · {week.short}**",
                       "Everyone who joined this week's challenge. Your boat-mates come from this list.",
-                      "", *lines(week, people)])
+                      "", *lines(week, people), *([boats] if boats else [])])
 
 
 async def refresh_board(bot: MomentumBot, week: WeekId) -> None:

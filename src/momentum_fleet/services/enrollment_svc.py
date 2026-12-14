@@ -265,6 +265,17 @@ class EnrollmentService:
         draft.goals.pop(draft.find(key))
         return await self.save(ctx, draft, now)
 
+    async def remove_goals(self, ctx: SetupContext, draft: SetupDraft, keys: set[str], now: datetime) -> SetupDraft:
+        """🧹 Clean up (owner 2026-12-14): remove several goals at once (all of them = start fresh)."""
+        draft.goals = [g for g in draft.goals if g.lineage_key not in keys]
+        return await self.save(ctx, draft, now)
+
+    async def remove_groups(self, ctx: SetupContext, draft: SetupDraft, names: set[str], now: datetime) -> SetupDraft:
+        """🧹 Clean up: delete goal groups. Their goals stay, without a group, so nothing is lost by accident."""
+        draft.groups = [n for n in draft.groups if n not in names]
+        draft.goals = [replace(g, group="") if g.group in names else g for g in draft.goals]
+        return await self.save(ctx, draft, now)
+
     async def move_goal(self, ctx: SetupContext, draft: SetupDraft, key: str, delta: int, now: datetime) -> SetupDraft:
         """Move a goal up/down within its group."""
         i = draft.find(key)

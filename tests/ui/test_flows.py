@@ -242,6 +242,66 @@ async def test_goal_form_offers_existing_groups_as_a_list(bot):
     assert [o.value for o in label.component.options if o.default] == ["Mind"]
 
 
+async def test_clean_up_removes_many_goals_or_groups_at_once(bot):
+    """Owner 2026-12-14: after Repeat Last Week, clear copied goals (some or all) and delete groups in one go."""
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    for title, group in (("Walk", "Health"), ("Gym", "Health"), ("Read", "__none__"), ("Call mom", "__none__")):
+        await press(bot, "mf:su:addm:habit", modal=True,
+                    fields={"title": title, "emoji": "", "group": group, "spec": "Mon-Fri", "description": ""})
+    await press(bot, "mf:su:grpm", modal=True, fields={"name": "Mind"})
+
+    async def draft():
+        return await bot.setup_svc.load(await bot.setup_svc.context(GUILD, USER, bot.clock.now()))
+
+    i = await press(bot, "mf:su:clean")
+    assert "Clean up" in i.last()
+    assert {"mf:su:clask:g:4:all", "mf:su:clask:r:2:all", "mf:su:back"} <= set(ids(i.view()))
+    # pick some groups: asks first, their goals stay without a group
+    i = await press(bot, "mf:su:clsel:r:2", values=["0"])
+    assert "Remove **1 group**?" in i.last() and "**Health**" in i.last()
+    assert (await draft()).groups == ["Health", "Mind"]                 # nothing removed before Yes
+    i = await press(bot, "mf:su:clyes:r:2:0")
+    assert "Removed 1 group" in i.last()
+    d = await draft()
+    assert d.groups == ["Mind"] and len(d.goals) == 4 and all(g.group == "" for g in d.goals)
+    # pick some goals
+    order = [g.title for g in d.goals]
+    i = await press(bot, "mf:su:clsel:g:4", values=[str(order.index("Gym")), str(order.index("Read"))])
+    assert "Remove **2 goals**?" in i.last()
+    picks = next(x for x in ids(i.view()) if x.startswith("mf:su:clyes"))
+    await press(bot, picks)
+    assert sorted(g.title for g in (await draft()).goals) == ["Call mom", "Walk"]
+    # a stale button (the list changed since) removes nothing
+    i = await press(bot, "mf:su:clyes:g:4:all")
+    assert "Nothing was removed" in i.last() and len((await draft()).goals) == 2
+    # clear all goals: Review is off until a new goal is added
+    i = await press(bot, "mf:su:clask:g:2:all")
+    assert "Remove all **2 goals**?" in i.last()
+    i = await press(bot, "mf:su:clyes:g:2:all")
+    assert (await draft()).goals == [] and "Add Goal" in i.last()
+    (review,) = [x for x in i.view().children if getattr(x, "custom_id", "") == "mf:su:review"]
+    assert review.disabled
+
+
+async def test_clean_up_after_confirming_replaces_the_week_goals(bot):
+    """Already confirmed (e.g. Repeat Last Week): Edit Goals → 🧹 Clear all goals → add new ones → confirm."""
+    eid = await enroll_via_ui(bot)
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:editex")
+    n = len(await bot.repos.enrollments.goals(eid))
+    i = await press(bot, f"mf:su:clask:g:{n}:all")
+    assert f"Remove all **{n} goals**?" in i.last()
+    await press(bot, f"mf:su:clyes:g:{n}:all")
+    assert len(await bot.repos.enrollments.goals(eid)) == n        # confirmed goals untouched until Confirm
+    await press(bot, "mf:su:addm:habit", modal=True,
+                fields={"title": "Swim", "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
+    await press(bot, "mf:su:review")
+    await press(bot, "mf:su:confirm")
+    e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
+    assert [g.title for g in await bot.repos.enrollments.goals(e.id)] == ["Swim"]
+
+
 async def test_full_week_flow(bot):
     eid = await enroll_via_ui(bot)
     personal = bot.channels[PERSONAL]

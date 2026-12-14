@@ -29,6 +29,13 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - Sign-up is **Sunday 12:00 AM to Monday 11:59 AM**, your local time. Set your goals in **new-week-goals**
   (or with **/weekly-setup**).
 - Your goals card appears in your channel as soon as you confirm. Check-ins open Monday.
+- **Change your goals** until Monday noon (only before your first check-in): in **new-week-goals** tap
+  **⚓ Set Up My Week** again, then **✏️ Edit Goals**. Fix a goal, or tap **🧹 Clean up** to remove several goals
+  or groups at once (or **Clear all goals** to start fresh; removing a group keeps its goals). When done, tap
+  **✅ Review & Confirm** again. **Discard Draft** throws away changes you haven't confirmed.
+- **Who's In**: the weekly-leaderboard channel lists everyone who joined, each with their personal emoji and a
+  link to their goals channel, plus the **⛵ potential boats this week** (for example "2 boats of 2 people").
+  It's an estimate: boats are set Monday around 1 PM.
 - Want to get going on Sunday? Use **quick-goals** that day.
 - **Missed sign-up?** Tap **Set Up My Week** and choose a 🌱 **just-for-me week**: your own tracker for the rest of
   the week. It doesn't count in the challenge results, buddies or reminders.
@@ -46,7 +53,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   Late check-ins still count as showing up.
 - Before noon, **Check in** opens yesterday if you haven't checked in for it yet.
 - You can tap **Check in** again the same day to update it.
-- Proof members: just post your photos in your channel. Check-ins never ask for a photo; 📷 marks the goals that get one.
+- Proof members: post today's photos in your channel first, all in **one post**, then tap **✅ Check in**.
+  Check-ins never ask for a photo; 📷 marks the goals that get one.
 - After you check in, the bot posts a one-line summary (for example "✅ @Name · On time · 2/3 goals") and moves
   your goals card to the bottom of your channel.
 - Rest days never count against you.
@@ -68,7 +76,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   (⛵ checked in, ⏳ not yet, ➖ rest day, 💀 out of this week's challenge, ⭐ out but made every missed day up).
 - At the end of the title, your own status, the same marks as #activities: ✅ checked in, ⏳ still time, 👀 one per
   missed check-in, 💀 out of the challenge (one per missed day), ⭐ out but every missed day made up.
-- Before Monday's pairing the card says "Buddies are set Monday at 1 PM".
+- Before Monday's boats are made, ⛵ My Boat says boats are made every Monday around 1 PM.
 - **⛵ My Boat** shows your boat-mates' goals and big why, just for you.
 - **⚓ Set Up Next Week** appears on Sunday (until Monday noon) if you haven't joined the next week yet.
 - Your **personal emoji** sits at the top left of your card (⚓ until you pick one).
@@ -168,10 +176,10 @@ one). Members who were out are listed below them, without a medal.
 ## Weekly review 🏁
 
 When you check in for the last day of your week, a small "🏁 Week N done!" message with your totals appears in
-your channel, with **📝 Write my review** and **Skip**. Three short, optional questions: what went well, what
+your channel, with **📝 Write my review**. Three short, optional questions: what went well, what
 didn't, what you'll change next week. It's posted quietly in **weekly-totals-and-review** as a card with your
 picture, each goal with its total and your %. Write again to change it. Anyone can reply under a card, in writing
-or with a voice message (Discord's mic button). The small message in your channel goes away once you post or skip.
+or with a voice message (Discord's mic button). Write it to clear that message from your channel.
 If you didn't get it, it shows up Sunday at 6 PM your time. (The podcast was retired 2026-12-12.)
 
 ## Other helpful commands
