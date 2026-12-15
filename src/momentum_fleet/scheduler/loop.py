@@ -54,6 +54,13 @@ LEADERBOARD_WEEKS_LIVE = 2
 BOARD_REFRESH = timedelta(minutes=5)  # boards also depend on the clock (pending -> overdue at each member's midnight)
 
 
+
+def weekly_messages(week: WeekId, text: str, files: list[tuple[str, bytes]]) -> list[tuple[str, list[tuple[str, bytes]]]]:
+    """Monday's two posts (owner 2026-12-14): the whole crew's standings first, then the boat race on its own."""
+    if len(files) < 2:
+        return [(text, files)]
+    return [(text, files[:1]), (messages.BOATS_TITLE.format(week_no=week.iso_week), files[1:])]
+
 class Worker:
     def __init__(self, bot: MomentumBot) -> None:
         self.bot = bot
@@ -209,6 +216,41 @@ class Worker:
             out[uid] = name
         return out
 
+    async def last_progress(self, week: WeekId, user_ids: list[int]) -> dict[int, Fraction]:
+        """Each member's weekly % from their most recent earlier week with goals (up to 8 weeks back), for the
+        +/- on the Momentum Crew Progress picture (owner 2026-12-14). Not "just for me" weeks."""
+        acc, out, w = self.bot.accountability, {}, week.prev()
+        want = set(user_ids)
+        for _ in range(8):
+            if not want - out.keys():
+                break
+            eligible = (await acc.recap_data(w))[0] + await acc.out_rows(w)
+            for r in eligible:
+                if r.user_id in want and r.user_id not in out:
+                    out[r.user_id] = r.progress
+            w = w.prev()
+        return out
+
+    async def boat_record(self, week: WeekId) -> tuple[Fraction, tuple[int, ...], WeekId] | None:
+        """The best boat average of any week before ``week`` (the last year), who was on it and when, for 🏆 on the
+        boat picture (owner 2026-12-14). An earlier record wins a tie."""
+        bot, gid = self.bot, self.bot.cfg.guild.guild_id
+        best: tuple[Fraction, tuple[int, ...], WeekId] | None = None
+        w = week.prev()
+        for _ in range(52):
+            groups = await bot.repos.buddies.groups(gid, w)
+            if groups:
+                eligible = (await bot.accountability.recap_data(w))[0]
+                progress = {r.user_id: r.progress for r in eligible}
+                for g in groups:
+                    done = [u for u in g.members if u in progress]
+                    if done:
+                        avg = sum((progress[u] for u in done), Fraction(0)) / len(done)
+                        if best is None or avg >= best[0]:      # going back in time: the earliest one wins a tie
+                            best = (avg, tuple(done), w)
+            w = w.prev()
+        return best
+
     async def weekly_post(self, week: WeekId, preview: bool = False) -> tuple[str, list[tuple[str, bytes]], str]:
         """Monday's weekly-leaderboard post for ``week``: a short text with the new week's Mindset Minute and two
         images (Fleet Standings, then Momentum Weekly crews). Returns (text, files, hash of the data shown)."""
@@ -230,12 +272,16 @@ class Worker:
         # Owner 2026-12-12: everyone with goals is listed; ⛵ and medals by level (90/80/70%) for the challenge crew,
         # members who were out below them, by progress.
         made = sorted(eligible, key=lambda r: (-r.progress, names[r.user_id].lower()))
+        before = await self.last_progress(week, ids)
+
+        def change(u: int, now_pct: Fraction) -> Fraction | None:
+            return now_pct - before[u] if u in before else None
         people = [wi.PersonRow(wi.medal_level(r.progress), names[r.user_id], r.progress,
                                perfect=r.progress == 100 and r.punctuality == 100,
                                streak=streaks.get(r.user_id, 0), comeback=r.user_id in came_back,
-                               emoji=emoji(r.user_id)) for r in made]
+                               emoji=emoji(r.user_id), change=change(r.user_id, r.progress)) for r in made]
         people += [wi.PersonRow(0, names[r.user_id], r.progress, comeback=r.user_id in came_back,
-                                emoji=emoji(r.user_id), made=False)
+                                emoji=emoji(r.user_id), made=False, change=change(r.user_id, r.progress))
                    for r in sorted(out, key=lambda r: (-r.progress, names[r.user_id].lower()))]
         progress = {r.user_id: r.progress for r in eligible}
         crews = []
@@ -247,14 +293,19 @@ class Worker:
         crews.sort(key=lambda c: -c[0])
         crew_rows = [wi.CrewRow(1 + sum(1 for p, _, _ in crews if p > pct), n, pct, e) for pct, n, e in crews]
         avg = sum(progress.values(), Fraction(0)) / len(progress) if progress else None
+        rec = await self.boat_record(week)
+        record = None
+        if rec is not None:
+            who = await self.display_names(list(rec[1]))
+            record = wi.BoatRecord(rec[0], tuple(who[u] for u in rec[1]), rec[2].iso_week)
         lines = ["🔎 **PREVIEW — not posted**"] if preview else []
         lines += [messages.RECAP_TITLE.format(week=week, week_no=week.iso_week),
                   messages.RECAP_MINDSET.format(square=nxt.square, name=nxt.name, quote=nxt.quote)]
         text = "\n".join(lines)
         files = [(f"crew-standings-{week}.png", wi.standings_png(week, people, not_completed, preview=preview)),
-                 (f"momentum-weekly-{week}.png", wi.crews_png(week, theme.name, len(eligible), avg, checkins,
+                 (f"momentum-weekly-{week}.png", wi.crews_png(week, theme.name, len(eligible), avg, record,
                                                               crew_rows, preview=preview))]
-        h = notify.content_hash([text, repr(people), repr(crew_rows), str(not_completed), str(checkins)])
+        h = notify.content_hash([text, repr(people), repr(crew_rows), str(not_completed), str(checkins), repr(record)])
         return text, files, h
 
     async def maybe_backup(self) -> None:
@@ -456,12 +507,19 @@ class Worker:
         week = WeekId.parse(item.payload["week"])
         text, files, h = await self.weekly_post(week)
         channel = await notify.channel_for(bot, "weekly_leaderboard")
-        msg = await channel.send(text, files=[discord.File(io.BytesIO(b), filename=n) for n, b in files],
-                                 allowed_mentions=notify.NO_MENTIONS)
-        await bot.repos.messages.put(bot.cfg.guild.guild_id, "leaderboard", f"{week}:0", channel.id, msg.id,
-                                     bot.clock.now())
+        first = 0
+        for i, (content, part) in enumerate(weekly_messages(week, text, files)):   # owner 2026-12-14: two posts
+            ref = await bot.repos.messages.get(bot.cfg.guild.guild_id, "leaderboard", f"{week}:{i}")
+            if ref is not None:      # already sent (a retry after a crash): never post twice
+                first = first or ref[1]
+                continue
+            msg = await channel.send(content, files=[discord.File(io.BytesIO(b), filename=n) for n, b in part],
+                                     allowed_mentions=notify.NO_MENTIONS)
+            await bot.repos.messages.put(bot.cfg.guild.guild_id, "leaderboard", f"{week}:{i}", channel.id, msg.id,
+                                         bot.clock.now())
+            first = first or msg.id
         await bot.repos.renders.put(bot.cfg.guild.guild_id, "leaderboard", str(week), h, bot.clock.now())
-        return msg.id
+        return first
 
     # ------------------------------------------------------------------ debounced edits
 
@@ -518,12 +576,16 @@ class Worker:
         text, files, h = await self.weekly_post(week)
 
         async def edit() -> None:
-            ref = await bot.repos.messages.get(bot.cfg.guild.guild_id, "leaderboard", f"{week}:0")
-            if ref is None:
+            gid = bot.cfg.guild.guild_id
+            refs = [await bot.repos.messages.get(gid, "leaderboard", f"{week}:{i}") for i in (0, 1)]
+            if refs[0] is None:
                 return
-            channel = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
-            await channel.get_partial_message(ref[1]).edit(  # type: ignore[union-attr]
-                content=text, attachments=[discord.File(io.BytesIO(b), filename=n) for n, b in files],
-                allowed_mentions=notify.NO_MENTIONS)
+            # Weeks posted before 2026-12-14 have both images in one message: keep editing it that way.
+            msgs = weekly_messages(week, text, files) if refs[1] is not None else [(text, files)]
+            for ref, (content, part) in zip(refs, msgs, strict=False):
+                channel = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
+                await channel.get_partial_message(ref[1]).edit(  # type: ignore[union-attr]
+                    content=content, attachments=[discord.File(io.BytesIO(b), filename=n) for n, b in part],
+                    allowed_mentions=notify.NO_MENTIONS)
 
         await self._apply_edit("leaderboard", str(week), "weekly_leaderboard", [], h, edit)

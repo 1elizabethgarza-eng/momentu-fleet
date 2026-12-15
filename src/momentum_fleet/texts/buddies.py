@@ -10,7 +10,17 @@ CHEERS = {  # key -> (button label, emoji, line the buddy receives)
     "corner": ("Still in your corner", "❤️", "❤️ {sender} is still in your corner."),
 }
 
-PAIRED = "⛵ **You're on a boat with {buddies} this week. Row together!**"   # owner 2026-12-12
+# Owner 2026-12-14: a welcome that explains the boat, no buttons (no "skipped" feelings, no extra posts).
+PAIRED = (
+    "⛵ **Welcome aboard! This week you're rowing with {buddies}.**\n"
+    "Your boat's % is the average of everyone's progress on their **own weekly goals**, not how many times "
+    "you check in. Help your buddies keep rowing and keep your boat afloat: "
+    "the more you do for yourself, the better your boat places in the race! ⛵"
+)
+PAIRED_HINT = (   # small gray text, always last (owner 2026-12-14)
+    "-# Say hi to your crew in {channels} if you'd like, for example: \"Ready to row! 🚣\", "
+    "\"Let's keep this boat afloat!\" or \"Rooting for you this week! 💪\". Their goals are on ⛵ My Boat."
+)
 PAIRED_STRICT = "⚔️ You're a Strict boat: everyone here chose Strict mode this week."
 BOAT_HEADER = "⛵ **Your boat this week: {buddies}**"
 NO_BOAT = "⛵ You're not on a boat this week. Boats are made every Monday around 1 PM."

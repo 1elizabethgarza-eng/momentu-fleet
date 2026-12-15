@@ -42,9 +42,12 @@ class BuddyError(ValueError):
     """A member- or admin-facing reason an action isn't possible."""
 
 
+def joined(ms: list[str], empty: str) -> str:
+    return ms[0] if len(ms) == 1 else ", ".join(ms[:-1]) + " and " + ms[-1] if ms else empty
+
+
 def names(user_ids: list[int] | tuple[int, ...]) -> str:
-    ms = [mention(u) for u in user_ids]
-    return ms[0] if len(ms) == 1 else ", ".join(ms[:-1]) + " and " + ms[-1] if ms else "your buddy"
+    return joined([mention(u) for u in user_ids], "your buddy")
 
 
 def cheer_buttons(week: WeekId, sender: int) -> list[list[str]]:
@@ -126,9 +129,14 @@ class BuddyService:
 
     async def pairing_text(self, week: WeekId, user_id: int, buddies: list[int], strict: bool) -> str:
         """Monday pairing message: the headline only (owner 2026-12-12); goals and big why are on ⛵ My Boat."""
+        links = []   # owner 2026-12-14: tap the link to go straight to their channel
+        for b in buddies:
+            m = await self.r.members.get(self.guild_id, b)
+            links.append(f"<#{m.personal_channel_id}>" if m and m.personal_channel_id else mention(b))
         lines = [txt.PAIRED.format(buddies=names(buddies))]
         if strict:
             lines.append(txt.PAIRED_STRICT)
+        lines.append(txt.PAIRED_HINT.format(channels=joined(links, "their channel")))
         return "\n".join(lines)
 
     async def boat_text(self, week: WeekId, user_id: int) -> str:
@@ -204,8 +212,9 @@ class BuddyService:
                 if not others:
                     await self._queue(key, u, txt.SOLO_WEEK, now, not_after=end)
                     continue
+                # Owner 2026-12-14: no buttons on the Monday post; boats are changed by admins only.
                 await self._queue(key, u, await self.pairing_text(week, u, others, g.strict), now, not_after=end,
-                                  buttons=self.member_buttons(week, u), week=week)
+                                  week=week)
         return stored
 
     # ------------------------------------------------------------------ mid-week departures
@@ -508,8 +517,7 @@ class BuddyService:
                 tz = await self._tz(week, u)
                 await self._queue(f"buddy:changed:{self.guild_id}:{week}:{u}:{stamp}", u,
                                   txt.CHANGED.format(buddies=names(others)), now,
-                                  not_after=week_finalize_instant(week, tz), buttons=self.member_buttons(week, u),
-                                  week=week)
+                                  not_after=week_finalize_instant(week, tz), week=week)
 
     async def block_report(self, report_id: int, actor_id: int, now: datetime) -> int:
         r = await self.r.buddies.report(report_id)

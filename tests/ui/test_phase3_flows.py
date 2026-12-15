@@ -189,11 +189,13 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
     await tick_at(live, chi(2027, 1, 11, 12, 4))
     assert leaderboards(live) == []                       # results after Monday noon (+ 5 min)
     await tick_at(live, chi(2027, 1, 11, 12, 5))
-    lb = leaderboards(live)
-    assert len(lb) == 1 and "MOMENTUM WEEKLY · Week 1" in lb[0].content and "🧠" in lb[0].content
-    assert [f.filename for f in lb[0].files] == ["crew-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
+    lb = leaderboards(live)                               # two posts, one picture each (owner 2026-12-14)
+    assert len(lb) == 2 and lb[0].content.splitlines()[0] == "## Week 1" and "🧠" in lb[0].content
+    assert "Momentum Crew Progress" in lb[0].content and "Your Boat Placement" in lb[1].content
+    assert [f.filename for f in lb[0].files] == ["crew-standings-2027-W01.png"]
+    assert [f.filename for f in lb[1].files] == ["momentum-weekly-2027-W01.png"]
     await tick_at(live, chi(2027, 1, 11, 12, 10))
-    assert lb[0].edits == []  # nothing changed: no edit
+    assert lb[0].edits == [] and lb[1].edits == []  # nothing changed: no edit
     goal = (await live.repos.enrollments.goals(eid))[0]
     from momentum_fleet.domain.checkin import Entry, EntryStatus
     await live.repos.checkins.publish(enrollment_id=eid, local_date=W1.monday, required=True,
@@ -201,8 +203,8 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
                                       entries=[Entry(goal.lineage_key, W1.monday, EntryStatus.DONE)],
                                       goal_ids={goal.lineage_key: goal.goal_id})
     await tick_at(live, chi(2027, 1, 11, 13, 1))
-    assert len(lb[0].edits) == 1 and len(lb[0].edits[0]["attachments"]) == 2   # images redrawn in place
-    assert len(leaderboards(live)) == 1
+    assert all(len(m.edits) == 1 and len(m.edits[0]["attachments"]) == 1 for m in lb)   # redrawn in place
+    assert len(leaderboards(live)) == 2
 
 
 # ------------------------------------------------------------------ pause

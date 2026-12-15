@@ -145,7 +145,8 @@ async def test_weekly_post_has_mindset_text_and_two_images(bot):
         for u in (A, B, C):
             await report(bot, u, W1.monday.replace(day=d), chi(2027, 1, d, 20))
     text, files, h = await bot.worker.weekly_post(W1, preview=True)
-    assert text.splitlines()[1:] == ["📰 **MOMENTUM WEEKLY · Week 1**",                  # 2 lines (2026-12-08)
+    assert text.splitlines()[1:] == ["## Week 1",
+                                     "👥 **Momentum Crew Progress**: everyone's progress on their own weekly goals",
                                      "🧠 🟪 **Consistency** · *Small steps repeated become lasting change.*"]
     assert "PREVIEW" in text
     assert [n for n, _ in files] == ["crew-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
@@ -160,8 +161,8 @@ def test_images_draw_full_empty_and_long_lists():
     assert wi.standings_png(W1, people, 3).startswith(PNG)
     assert wi.standings_png(W1, [], 0, preview=True).startswith(PNG)
     crews = [wi.CrewRow(1, ("Ana", "Neil"), Fraction(94)), wi.CrewRow(2, ("Luz", "Carla", "Mia"), Fraction(86))]
-    assert wi.crews_png(W1, "Focus", 5, Fraction(78), 41, crews).startswith(PNG)
-    assert wi.crews_png(W1, "Focus", 0, None, 0, []).startswith(PNG)
+    assert wi.crews_png(W1, "Focus", 5, Fraction(78), wi.BoatRecord(Fraction(95), ("Ana", "Ben"), 50), crews).startswith(PNG)
+    assert wi.crews_png(W1, "Focus", 0, None, None, []).startswith(PNG)
 
 
 def test_clean_name_drops_emoji_keeps_accents():

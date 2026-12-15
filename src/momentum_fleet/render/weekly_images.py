@@ -26,13 +26,15 @@ from . import twemoji
 
 W = 840
 PAD = 40
-NAVY_TOP, NAVY_BOTTOM = (30, 58, 107), (14, 26, 51)
-ORANGE, ORANGE_LIGHT = (255, 138, 61), (255, 179, 122)
+# Owner 2026-12-14: copper and navy, matched to the metallic Momentum Crew logo.
+NAVY_TOP, NAVY_BOTTOM = (28, 52, 90), (11, 24, 46)
+ORANGE, ORANGE_LIGHT = (226, 110, 36), (250, 168, 94)
 WHITE, SOFT, MUTED = (242, 244, 248), (221, 229, 242), (175, 192, 221)
 TRACK, BOX = (44, 63, 100), (36, 54, 92)
 GOLD, SILVER, BRONZE = (245, 197, 66), (201, 209, 220), (208, 138, 78)
 STREAK_BLUE, COMEBACK_RED = (96, 165, 250), (248, 113, 87)
 DARK = (20, 28, 46)
+UP_GREEN = (74, 222, 128)
 MAX_PEOPLE = 40
 
 _FONT_DIRS = (Path("C:/Windows/Fonts"), Path("/usr/share/fonts/truetype/dejavu"))
@@ -71,6 +73,7 @@ class PersonRow:
     comeback: bool = False     # 🔥 strong comeback
     emoji: str = ""            # their personal emoji, before the name
     made: bool = True          # ⛵ made the challenge; out members are listed too, below, without a medal (12-12)
+    change: Fraction | None = None   # points up or down from their last week with goals (owner 2026-12-14)
 
 
 @dataclass(frozen=True)
@@ -209,7 +212,28 @@ def _header(d: ImageDraw.ImageDraw, left: str, accent: str, right: str, sub: str
     return y + 10
 
 
+LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
+_seal_cache: list[Image.Image] = []
+
+
+def _seal(img: Image.Image, size: int = 42) -> None:
+    """The server logo as a small round seal in the bottom-right corner (owner 2026-12-14)."""
+    if not _seal_cache:
+        if not LOGO.exists():
+            return
+        logo = Image.open(LOGO).convert("RGBA").resize((size, size), Image.LANCZOS)
+        mask = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(mask).ellipse((0, 0, size - 1, size - 1), fill=255)
+        seal = Image.new("RGBA", (size + 6, size + 6), (0, 0, 0, 0))
+        ImageDraw.Draw(seal).ellipse((0, 0, size + 5, size + 5), fill=(*ORANGE, 255))
+        seal.paste(logo, (3, 3), mask)
+        _seal_cache.append(seal)
+    seal = _seal_cache[0]
+    img.paste(seal, (img.width - seal.width - 18, img.height - seal.height - 8), seal)
+
+
 def _png(img: Image.Image) -> bytes:
+    _seal(img)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return buf.getvalue()
@@ -228,25 +252,26 @@ def standings_png(week: WeekId, people: Sequence[PersonRow], not_completed: int,
     perfect = [p.name for p in people if p.perfect]
     streaks = [f"{p.name} · {p.streak} weeks" for p in sorted(people, key=lambda p: (-p.streak, p.rank)) if p.streak >= 2]
     comebacks = [p.name for p in people if p.comeback]
+    missed = [p.name for p in people if not p.made]     # named, with a kind line under them (owner 2026-12-14)
     boxes = [
         ("Perfect week", GOLD, _wrap(scratch, perfect, bf, box_w - 32) or ["—"]),
         ("On streak", STREAK_BLUE, streaks or ["—"]),
         ("Strong comebacks", COMEBACK_RED, _wrap(scratch, comebacks, bf, box_w - 32) or ["—"]),
-        ("Challenge not completed", MUTED, []),
+        ("Challenge not completed", MUTED, _wrap(scratch, missed, bf, box_w - 32) or ["—"]),
     ]
 
     def box_h(lines: Sequence[str]) -> int:
         return 54 + max(1, len(lines)) * 26
 
     row1 = max(box_h(boxes[0][2]), box_h(boxes[1][2]))
-    row2 = max(box_h(boxes[2][2]), 100)
+    row2 = max(box_h(boxes[2][2]), box_h(boxes[3][2]) + 24)
     body = (len(shown) * row_h + (30 if extra else 0)) if shown else 60
     h = 120 + (28 if preview else 0) + 46 + body + 24 + row1 + 14 + row2 + 94
 
     img = _background(h)
     d = ImageDraw.Draw(img)
-    y = _header(d, "CREW", "STANDINGS", f"Week {week.iso_week} · {week.iso_year}",
-                "⛵ made the challenge · everyone's progress", preview)
+    y = _header(d, "MOMENTUM CREW", "PROGRESS", f"Week {week.iso_week} · {week.iso_year}",   # owner 2026-12-14
+                "Boat = made the challenge  ·  +/- = change from their last week", preview)
     d.text((PAD, y), "Progress", font=font(21, True), fill=WHITE)
     y += 40
     boat_x, name_x, bar_x0, bar_x1, pct_r, tag_x = PAD + 40, PAD + 74, PAD + 250, W - PAD - 330, W - PAD - 250, W - PAD - 236
@@ -269,7 +294,12 @@ def standings_png(week: WeekId, people: Sequence[PersonRow], not_completed: int,
         if p.streak >= 2:
             x = _pill(d, x, cy, f"STREAK {p.streak}", STREAK_BLUE)
         if p.comeback:
-            _pill(d, x, cy, "COMEBACK", COMEBACK_RED)
+            x = _pill(d, x, cy, "COMEBACK", COMEBACK_RED)
+        if p.change is not None:       # +12% green, -5% red, 0% grey: how they did against their last week
+            up, txt = p.change > 0, format_percent(abs(p.change), 0)
+            label = ("+" if up else "-" if p.change < 0 else "") + txt
+            d.text((x + 2, cy), label, font=font(15, True), anchor="lm",
+                   fill=UP_GREEN if up else COMEBACK_RED if p.change < 0 else MUTED)
         y += row_h
     if extra:
         d.text((name_x, y + 4), f"+{extra} more", font=font(17), fill=MUTED)
@@ -283,11 +313,14 @@ def standings_png(week: WeekId, people: Sequence[PersonRow], not_completed: int,
         d.rounded_rectangle((bx, by, bx + box_w, by + bh), radius=14, fill=BOX)
         d.ellipse((bx + 16, by + 20, bx + 28, by + 32), fill=color)
         d.text((bx + 38, by + 26), title, font=font(18, True), fill=WHITE, anchor="lm")
-        if i == 3:
+        if i == 3 and not missed and not_completed:     # names unknown (e.g. "just for me"): the count, as before
             d.text((bx + 16, by + 48), str(not_completed), font=font(30, True), fill=ORANGE)
             nx = bx + 16 + _w(d, str(not_completed) + " ", font(30, True))
             d.text((nx, by + 62), "member" if not_completed == 1 else "members", font=bf, fill=SOFT)
             continue
+        if i == 3 and missed:
+            d.text((bx + 16, by + bh - 20), "Keep on trying: it's about progress, not perfection!", font=font(13),
+                   fill=MUTED, anchor="lm")
         for j, line in enumerate(lines):
             d.text((bx + 16, by + 48 + j * 26), _fit(d, line, bf, box_w - 32), font=bf, fill=SOFT)
     y += row1 + 14 + row2 + 26
@@ -300,39 +333,71 @@ def standings_png(week: WeekId, people: Sequence[PersonRow], not_completed: int,
 
 # ------------------------------------------------------------------------------------------- 2. crews
 
-def crews_png(week: WeekId, theme_name: str, finished: int, average: Fraction | None, checkins: int,
+@dataclass(frozen=True)
+class BoatRecord:
+    progress: Fraction
+    names: tuple[str, ...]
+    week_no: int
+
+
+def boat_record(week: WeekId, crews: Sequence[CrewRow], before: BoatRecord | None) -> tuple[BoatRecord | None, bool]:
+    """The best boat score ever, this week included, and whether this week set it (owner 2026-12-14)."""
+    top = max(crews, key=lambda c: c.progress, default=None)
+    if top is not None and top.progress > 0 and (before is None or top.progress > before.progress):
+        return BoatRecord(top.progress, top.names, week.iso_week), before is not None
+    return before, False
+
+
+def _names_and(names: Sequence[str]) -> str:
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1] if names else ""
+
+
+def crews_png(week: WeekId, theme_name: str, finished: int, average: Fraction | None, record: BoatRecord | None,
               crews: Sequence[CrewRow], *, preview: bool = False) -> bytes:
     row_h = 46
     shown = [replace(c, names=tuple(clean_name(n) for n in c.names)) for c in crews[:MAX_PEOPLE]]
+    best, new = boat_record(week, crews, record)
     body = len(shown) * row_h if shown else 50
-    h = 120 + (28 if preview else 0) + 110 + 50 + body + 80
+    h = 120 + (28 if preview else 0) + 110 + 30 + 26 + 50 + body + 80
     img = _background(h)
     d = ImageDraw.Draw(img)
-    y = _header(d, "MOMENTUM", "WEEKLY", f"Week {week.iso_week} · {theme_name} week", "How the crew did last week",
-                preview)
+    y = _header(d, "YOUR BOAT", "PLACEMENT", f"Week {week.iso_week} · {theme_name} week",   # owner 2026-12-14
+                "How each boat did last week, on their own weekly goals", preview)
     stats = [(str(finished), "finished the challenge"), (format_percent(average, 0) if average is not None else "—",
-             "group average"), (str(checkins), "check-ins")]
+             "Crew Goals average"),   # as on the goals card; the record replaces check-ins (owner 12-14)
+             (format_percent(best.progress, 0) if best else "—", "new boat record!" if new else "best boat score ever")]
     sw = (W - 2 * PAD - 28) // 3
     for i, (big, small) in enumerate(stats):
         x = PAD + i * (sw + 14)
         d.rounded_rectangle((x, y, x + sw, y + 92), radius=14, fill=BOX)
         d.text((x + sw / 2, y + 36), big, font=font(32, True), fill=ORANGE, anchor="mm")
         d.text((x + sw / 2, y + 70), small, font=font(16), fill=SOFT, anchor="mm")
-    y += 92 + 26
+    y += 92 + 12    # owner 2026-12-14: a new group needs to know what "finished" means
+    d.text((W // 2, y + 8), "Finished the challenge = checked in every required day and stayed afloat all week.",
+           font=font(16), fill=MUTED, anchor="mm")
+    if best is not None:     # who holds the record, so it's remembered (owner 2026-12-14)
+        holders = _names_and([clean_name(n) for n in best.names])
+        d.text((W // 2, y + 34), _fit(d, f"Boat record {format_percent(best.progress, 0)}: {holders} · Week "
+                                         f"{best.week_no}", font(16, True), W - 2 * PAD),
+               font=font(16, True), fill=ORANGE, anchor="mm")
+    y += 30 + 26 + 14
     d.text((PAD, y), "Boats", font=font(22, True), fill=WHITE)
     y += 44
-    names_x, bar_x0, bar_x1, pct_r = PAD + 50, PAD + 400, W - PAD - 84, W - PAD
+    names_x, bar_x0, bar_x1, pct_r = PAD + 84, PAD + 400, W - PAD - 84, W - PAD
     if not shown:
         d.text((PAD, y + 6), "No boats this week.", font=font(18), fill=SOFT)
         y += 50
     for c in shown:
         cy = y + row_h // 2
-        _rank(d, PAD + 18, cy, c.rank, r=18, img=img)
+        _rank(d, PAD + 18, cy, c.rank, r=18, img=img)   # boats: medals by place, it's a race (owner 2026-12-14)
+        _emoji(img, PAD + 46, cy, "⛵", 26)    # a boat on every row: this picture is the boats (owner 2026-12-14)
         emojis = c.emojis if len(c.emojis) == len(c.names) else ("",) * len(c.names)
         _named(img, d, names_x, cy, list(zip(emojis, c.names, strict=True)), font(19, True), bar_x0 - names_x - 16)
         _bar(img, bar_x0, cy - 12, bar_x1, 24, float(c.progress))
         d.text((pct_r, cy), format_percent(c.progress, 0), font=font(21, True), fill=WHITE, anchor="rm")
         y += row_h
-    d.text((W // 2, y + 36), "Every boat that showed up moved the crew forward. Small steps count.", font=font(17),
+    d.text((W // 2, y + 30), "Every boat that showed up moved the crew forward. Small steps count.", font=font(17),
+           fill=MUTED, anchor="mm")
+    d.text((W // 2, y + 56), "Boat medals go by place: the top three boats get gold, silver and bronze.", font=font(15),
            fill=MUTED, anchor="mm")
     return _png(img)

@@ -143,9 +143,11 @@ async def test_monday_pairing_after_registration_closes_and_messages_in_personal
     for u in (A, B, C, D):
         (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, u)
         msg = last_msg(bot, u)
-        assert msg.content == f"<@{u}> " + txt.PAIRED.format(buddies=f"<@{buddy}>")    # the headline only
+        ch = (await bot.repos.members.get(GUILD, buddy)).personal_channel_id
+        assert msg.content == (f"<@{u}> " + txt.PAIRED.format(buddies=f"<@{buddy}>") + "\n"
+                               + txt.PAIRED_HINT.format(channels=f"<#{ch}>"))
         assert msg.silent and msg.allowed_mentions.users[0].id == u          # only the member, no sound
-        assert f"mf:bd:ch:{W1}:{u}:cheer" in ids(msg.view) and f"mf:bd:rep:{W1}:{u}" in ids(msg.view)
+        assert ids(msg.view) == [f"mf:msg:skip:{u}"]          # only the private Skip that hides it (owner 12-14)
         boat = await bot.buddy_svc.boat_text(W1, u)                          # goals and big why: ⛵ My Boat
         assert f"Gym {buddy}" in boat and "Read" in boat
     await tick_at(bot, chi(2027, 1, 4, 14))
@@ -161,7 +163,7 @@ async def test_odd_count_makes_a_trio_and_late_zone_delays_pairing(tmp_path):
         sizes = sorted(len(g.members) for g in await b.repos.buddies.groups(GUILD, W1))
         assert sizes == [2, 3]
         trio = next(g for g in await b.repos.buddies.groups(GUILD, W1) if len(g.members) == 3)
-        assert "You're on a boat with" in last_msg(b, trio.members[0]).content
+        assert "Welcome aboard! This week you're rowing with" in last_msg(b, trio.members[0]).content
         assert " and " in last_msg(b, trio.members[0]).content
     finally:
         await b.db.close()
