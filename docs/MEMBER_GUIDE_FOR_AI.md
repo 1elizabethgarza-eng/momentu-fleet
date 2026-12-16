@@ -130,8 +130,9 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   check-ins), and that boats are ranked by it. A small gray line suggests saying hi in their channel; it's optional.
 - Tap **⛵ My Boat** on your card any day to see your boat-mates' goals and big why.
 - Say hi or cheer each other on in your channels, any day of the week. It's never required.
-- **🐪 Hump Day Hype**: Wednesday 9 AM you can write your boat a message of your own. The prompt disappears once
-  you send it, skip it, or at 1 PM.
+- **🐪 Hump Day Hype**: Wednesday 6 PM (your time) you can write your boat one message of your own for the week.
+  Everyone on your boat gets it in their own channel, with no buttons. The prompt disappears once you send it,
+  skip it, or on Thursday at 9 PM.
 - Strict members share a boat.
 - Boats stay the same all week, in both modes. If someone loses the challenge, withdraws or pauses, nobody is
   moved: their buddies keep seeing them on the card with 💀 (out) or ➖ (pause/rest).
@@ -169,11 +170,15 @@ you're paused, your goals channel moves to the On Pause / Vacation section and r
 
 ## Mondays: weekly results
 
-Every Monday after noon the weekly-leaderboard gets one post (the only one there that notifies): **Momentum Weekly**
-with the week's mindset theme, plus two images, **Crew Standings** (everyone's progress, with PERFECT, STREAK and
-COMEBACK badges) and **Momentum Weekly** (the boats). Everyone with goals is listed with their progress; ⛵ marks
-who made the challenge, and medals go by level to the ⛵ crew: 🥇 90%+, 🥈 80%+, 🥉 70%+ (several people can share
-one). Members who were out are listed below them, without a medal.
+Every Monday after noon the weekly-leaderboard gets two posts, each starting with a big **Week N** and one picture:
+
+1. **Momentum Crew Progress**: everyone with goals, with their progress on their own weekly goals and the +/- change
+   from their last week. ⛵ marks who made the challenge, and medals go by level to them: 🥇 90%+, 🥈 80%+,
+   🥉 70%+ (several people can share one). Members who didn't complete the challenge are named below, with an
+   encouraging line and no medal.
+2. **Your Boat Placement**: the boats ranked by their average progress. Medals here go by place: the top three boats
+   get gold, silver and bronze. It also shows how many finished the challenge (checked in every required day and
+   stayed afloat all week), the crew's average, and the best boat score ever with who set it.
 
 ## Weekly review 🏁
 

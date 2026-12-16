@@ -296,9 +296,9 @@ class BuddyService:
     # ------------------------------------------------------------------ nudges, halfway check, thank-you
 
     async def queue_weekly(self, week: WeekId, now: datetime) -> int:
-        """🐪 Hump Day Hype on Wednesday 9 AM (owner 2026-12-10) and the Sunday thank-your-buddy prompt.
+        """🐪 Hump Day Hype on Wednesday 6 PM (owner 2026-12-15) and the Sunday thank-your-buddy prompt.
 
-        The Hype reminder deletes itself once the message is sent or skipped, otherwise at 1 PM."""
+        The Hype reminder deletes itself once the message is sent or skipped, otherwise Thursday 9 PM."""
         n = 0
         for g in await self.r.buddies.groups(self.guild_id, week):
             if len(g.members) < 2:
@@ -352,7 +352,8 @@ class BuddyService:
         return f"buddy:hype:{self.guild_id}:{week}:{user_id}"
 
     async def hype(self, week: WeekId, sender: int, note: str, now: datetime) -> tuple[list[int], list[str]]:
-        """The member's own Hump Day Hype message to everyone on their boat."""
+        """The member's own Hump Day Hype message to everyone on their boat: one per week, and no buttons under it
+        for the people who receive it (owner 2026-12-15)."""
         buddies = await self.r.buddies.buddies_of(self.guild_id, week, sender)
         if not buddies:
             raise BuddyError(txt.NOT_PAIRED)
@@ -360,11 +361,10 @@ class BuddyService:
         if not note:
             raise BuddyError(txt.HYPE_EMPTY)
         content = txt.HYPE_RECEIVED.format(sender=mention(sender), note=note)
-        today = local_date(now, await self._tz(week, sender))
         sent, keys = [], []
         for b in buddies:
-            key = f"buddy:hyped:{self.guild_id}:{week}:{sender}:{b}:{today}"
-            if await self._queue(key, b, content, now, week=week):
+            key = f"buddy:hyped:{self.guild_id}:{week}:{sender}:{b}"
+            if await self._queue(key, b, content, now, week=week, extra={"skip": False}):
                 sent.append(b)
                 keys.append(key)
         if not sent:

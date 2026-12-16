@@ -274,11 +274,11 @@ def check(sim: Sim) -> list[str]:
     hype = [s for s in sim.sent if s[1] == "hump day hype"]
     if not hype:
         p.append("No Hump Day Hype went out")
-    if any((s[3].astimezone(ZONE[s[0]]).weekday(), s[3].astimezone(ZONE[s[0]]).hour) != (2, 9) for s in hype):
-        p.append("A Hump Day Hype went out outside Wednesday 9 AM local")
+    if any((s[3].astimezone(ZONE[s[0]]).weekday(), s[3].astimezone(ZONE[s[0]]).hour) != (2, 18) for s in hype):
+        p.append("A Hump Day Hype went out outside Wednesday 6 PM local")
     if any(s[1] == "nudge" for s in sim.sent):
         p.append("A cheer nudge went out (removed 2026-12-12)")
-    ok.append("Hump Day Hype went out Wednesday 9 AM local; no more cheer nudges after a miss.")
+    ok.append("Hump Day Hype went out Wednesday 6 PM local; no more cheer nudges after a miss.")
 
     w1 = {s.user_id: s for s in sim.slots[WEEKS[0]]}
     if w1[41].status != "active":

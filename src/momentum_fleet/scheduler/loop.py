@@ -395,7 +395,7 @@ class Worker:
             if not await self.bot.repos.buddies.buddies_of(self.bot.cfg.guild.guild_id, WeekId.parse(week), int(uid)):
                 raise notify.SkipDelivery("no longer in a buddy group")
         return await notify.send_buddy(self.bot, int(item.payload["user_id"]), item.payload["content"],
-                                       item.payload.get("buttons", []))
+                                       item.payload.get("buttons", []), skip=item.payload.get("skip", True))
 
     async def _dm(self, item: OutboxItem) -> int:
         await self._check_conditions(item.payload)
@@ -407,7 +407,7 @@ class Worker:
                                          private_only=bool(item.payload.get("private_only")))
 
     async def _delete_msg(self, item: OutboxItem) -> int:
-        """Delayed delete of quiet messages (the 🐪 Hump Day Hype reminder at 1 PM, owner 2026-12-10), or of one
+        """Delayed delete of quiet messages (the 🐪 Hump Day Hype reminder, Thursday 9 PM), or of one
         message by its channel and id (the quick-goal ⏰ ping, owner 2026-12-12)."""
         if "message_id" in item.payload:
             try:

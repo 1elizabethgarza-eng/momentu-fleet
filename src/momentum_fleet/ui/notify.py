@@ -34,7 +34,7 @@ def buttons_view(buttons: Sequence[Sequence[str]]) -> discord.ui.View | None:
     for label, target in buttons:
         if target.startswith("http"):
             c.link(v, label, target)
-        elif label == SKIP_LABEL:
+        elif label == SKIP_LABEL or target.startswith("mf:bd:hh:"):   # gray, not purple (owner 2026-12-15)
             c.button(v, label, target)
         else:
             c.button(v, label, target, style=discord.ButtonStyle.primary)
@@ -51,9 +51,10 @@ async def send_dm(bot: MomentumBot, user_id: int, content: str, buttons: Sequenc
     return msg.id
 
 
-async def send_buddy(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = ()) -> int:
+async def send_buddy(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = (), *,
+                     skip: bool = True) -> int:
     """Buddy messages go to the member's own goals channel, quietly (owner 2026-12-12: no DMs)."""
-    return await to_goals_channel(bot, user_id, content, buttons)
+    return await to_goals_channel(bot, user_id, content, buttons, skip=skip)
 
 
 async def send_private(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = (), *,

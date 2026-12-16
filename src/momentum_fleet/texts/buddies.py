@@ -33,7 +33,7 @@ SOLO_WEEK = (
     "You're the only member this week, so there's no buddy to pair you with. You've still got this! 💪"
 )
 
-# 🐪 Hump Day Hype, Wednesday 9 AM (owner 2026-12-10): the member writes their own message to their boat.
+# 🐪 Hump Day Hype, Wednesday 6 PM to Thursday 9 PM (owner 2026-12-15): the member writes their own message to their boat.
 HYPE = "🐪 **Hump Day Hype!** Send {buddies} a message to keep them going."
 HYPE_BUTTON = "✍️ Write my message"
 HYPE_LABEL = "Your message to your boat"
@@ -46,7 +46,7 @@ HYPE_HINTS = (
 HYPE_RECEIVED = "🐪 **Hump Day Hype from {sender}:** {note}"
 HYPE_SENT = "🐪 Sent to {buddies}!"
 HYPE_EMPTY = "Write a few words first. 🙂"
-HYPE_ALREADY = "You already sent your Hump Day Hype today. 💛"
+HYPE_ALREADY = "You already sent your Hump Day Hype this week. 💛"
 
 
 def hype_hint(user_id: int) -> str:

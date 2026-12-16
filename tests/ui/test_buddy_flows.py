@@ -245,15 +245,16 @@ async def test_report_is_private_and_reaches_admins_only(bot):
 
 
 async def test_hump_day_hype_on_wednesday_then_gone(bot):
-    """Owner 2026-12-10: Wednesday 9 AM, the member writes their own message to their boat; the reminder deletes
-    itself once sent (or at 1 PM)."""
+    """Owner 2026-12-15: Wednesday 6 PM, the member writes their own message to their boat; the reminder deletes
+    itself once sent (or Thursday 9 PM). What the boat receives has no buttons."""
     await tick_at(bot, chi(2027, 1, 4, 13))
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
-    await tick_at(bot, chi(2027, 1, 6, 8, 59))
+    await tick_at(bot, chi(2027, 1, 6, 17, 59))
     assert not any("Hump Day Hype" in t for t in channel_texts(bot, A))
-    await tick_at(bot, chi(2027, 1, 6, 9))
+    await tick_at(bot, chi(2027, 1, 6, 18))
     [hh] = [m for m in text_msgs(bot, A) if "Hump Day Hype" in m.content]
     assert ids(hh.view) == [f"mf:bd:hh:{W1}:{A}", f"mf:msg:skip:{A}"] and hh.silent
+    assert all(b.style.name == "secondary" for b in hh.view.children)   # gray, not purple
     i = await press(bot, f"mf:bd:hh:{W1}:{A}", buddy)
     assert i.last() == txt.NOT_YOURS
     i = await press(bot, f"mf:bd:hh:{W1}:{A}", A)
@@ -261,12 +262,14 @@ async def test_hump_day_hype_on_wednesday_then_gone(bot):
     i = await press(bot, f"mf:bd:hhm:{W1}:{A}", A, modal=True, fields={"note": "You've got this, halfway there!"})
     assert txt.HYPE_SENT.format(buddies=f"<@{buddy}>") in i.last()
     assert txt.HYPE_RECEIVED.format(sender=f"<@{A}>", note="You've got this, halfway there!") in last_msg(bot, buddy).content
+    assert not last_msg(bot, buddy).view
     assert not any("Hump Day Hype!" in t for t in channel_texts(bot, A))     # the reminder did its job
+    await tick_at(bot, chi(2027, 1, 7, 20, 59))                               # one per week, even on Thursday
     i = await press(bot, f"mf:bd:hhm:{W1}:{A}", A, modal=True, fields={"note": "Again"})
     assert txt.HYPE_ALREADY in i.last()
-    # B never answered: gone at 1 PM
+    # B never answered: still there until Thursday 9 PM
     assert any("Hump Day Hype!" in t for t in channel_texts(bot, buddy))
-    await tick_at(bot, chi(2027, 1, 6, 13))
+    await tick_at(bot, chi(2027, 1, 7, 21))
     assert not any("Hump Day Hype!" in t for t in channel_texts(bot, buddy))
 
 
