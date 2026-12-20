@@ -1,4 +1,4 @@
-"""🔒 My reminders: a private thread inside the member's goals channel (owner 2026-12-19).
+"""💌 My reminders: a private thread inside the member's goals channel (owner 2026-12-19).
 
 The bot's reminders, cheers and notices go there, so the channel itself lights up for the crew only when the member
 checks in or someone writes. Only the thread's own member is ever added or tagged: tagging anybody else could add them
@@ -21,9 +21,9 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 KIND = "reminder_thread"          # message_ref kind; scope = user id, channel = the goals channel, message = the thread
-NAME = "🔒 My reminders"
+NAME = "💌 My reminders"
 ARCHIVE_MINUTES = 10080           # a week, Discord's longest; a new message brings the thread back
-WELCOME = ("🔒 **This is your private corner, <@{user_id}>.** Your reminders and cheers land here, so your channel "
+WELCOME = ("💌 **This is your private corner, <@{user_id}>.** Your reminders and cheers land here, so your channel "
            "stays free for check-ins and conversation.")
 CHEER_TARGETS = ("mf:bd:ch:", "mf:bd:rep:")
 _MENTION = re.compile(r"<@!?(\d+)>")

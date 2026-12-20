@@ -41,7 +41,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   the week. It doesn't count in the challenge results, buddies or reminders.
 - **⚔️ Strict mode** (optional, chosen each week during setup): one missed check-in ends your challenge that week.
   Your check-in summary shows your day's percentage (e.g. "70% · 7/10 goals") instead of "On time" (goals marked "Skip / do later" don't count; only Missed ones lower it). Under 100%,
-  an orange card appears in **🔒 My reminders** with a question and a **✍️ Write my plan** button: write how you'll hit
+  an orange card appears in **💌 My reminders** with a question and a **✍️ Write my plan** button: write how you'll hit
   100% tomorrow (short is fine). Your next check-in waits until the plan is written; the card goes away when you
   check in the next day. Late joiners ("just for me" week) can turn on Strict mode too: same plan cards, no
   challenge to lose.
@@ -59,9 +59,9 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   example "✅ On time · 2/3 goals") with your goals card under it. It replaces your earlier one; past days are in **History**.
 - Rest days never count against you.
 - **Three missed check-ins in a row** end your challenge for that week (one miss in Strict mode).
-- One reminder per day, in **🔒 My reminders**, 2 hours before the deadline: **10 AM** the next day (Strict: **10 PM**
+- One reminder per day, in **💌 My reminders**, 2 hours before the deadline: **10 AM** the next day (Strict: **10 PM**
   the same day). It's silent (a red dot, no sound) and disappears once you check in. Tap **Dismiss** to clear it.
-- Out after three misses (one in Strict)? A quiet message in **🔒 My reminders** offers **🔥 Check Back In** or
+- Out after three misses (one in Strict)? A quiet message in **💌 My reminders** offers **🔥 Check Back In** or
   **Dismiss**. Strict mode also posts "Challenge lost" in #who-checked-in.
 
 ## Your goals card
@@ -131,7 +131,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - Tap **⛵ My Boat** on your card any day to see your boat-mates' goals and big why.
 - Say hi or cheer each other on in your channels, any day of the week. It's never required.
 - **🐪 Hump Day Hype**: Wednesday 6 PM (your time) you can write your boat one message of your own for the week.
-  Everyone on your boat gets it in their own 🔒 My reminders thread, with no buttons. The prompt disappears once you send it,
+  Everyone on your boat gets it in their own 💌 My reminders thread, with no buttons. The prompt disappears once you send it,
   dismiss it, or on Thursday at 9 PM.
 - Strict members share a boat.
 - Boats stay the same all week, in both modes. If someone loses the challenge, withdraws or pauses, nobody is
@@ -142,7 +142,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 ## Messages from the bot
 
-- The bot's reminders, cheers and notices go to **🔒 My reminders**, a private thread under your own channel. Only you
+- The bot's reminders, cheers and notices go to **💌 My reminders**, a private thread under your own channel. Only you
   see it in the channel list (the server owner can open it). The bot makes it the first time it has a message for you.
 - They're silent (a red dot, no sound), most have a **Dismiss** button, and the buttons work right there.
 - Can't find the thread? Open your channel and tap the **threads** icon at the top. Discord hides a thread after about
@@ -189,7 +189,7 @@ Every Monday after noon the weekly-leaderboard gets two posts, each starting wit
 ## Weekly review 🏁
 
 When you check in for the last day of your week, a small "🏁 Week N done!" message with your totals appears in
-**🔒 My reminders**, with **📝 Write my review**. Four short questions: what went well, the best moment of your
+**💌 My reminders**, with **📝 Write my review**. Four short questions: what went well, the best moment of your
 week, what was hardest, and your focus for next week. **Answer at least one; one sentence is enough.** You can add
 a photo (optional). It's posted quietly in **weekly-totals-and-review** as a card with your picture, each goal with
 its total and your %, so share only what you want the crew to see. Anyone can reply under a card, in writing or with

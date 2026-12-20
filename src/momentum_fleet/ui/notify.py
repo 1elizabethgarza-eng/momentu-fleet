@@ -72,7 +72,7 @@ async def to_goals_channel(bot: MomentumBot, user_id: int, content: str, buttons
                            silent: bool = True, skip: bool = True) -> int:
     """Post in the member's own goals channel with their @name, silent by default (owner 2026-12-12: the red dot,
     no sound), with a Dismiss button. Buttons check who presses them. A member without a goals channel gets nothing.
-    With 🔒 My reminders on it goes to their private thread: gray buttons, and cheers as plain text (12-19)."""
+    With 💌 My reminders on it goes to their private thread: gray buttons, and cheers as plain text (12-19)."""
     try:
         channel, private = await private_thread.destination(bot, bot.cfg.guild.guild_id, user_id)
     except NoChannelError as exc:

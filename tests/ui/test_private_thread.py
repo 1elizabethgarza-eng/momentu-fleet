@@ -1,4 +1,4 @@
-"""🔒 My reminders (owner 2026-12-19): the bot's private messages go to a thread only the member is in."""
+"""💌 My reminders (owner 2026-12-19): the bot's private messages go to a thread only the member is in."""
 
 import dataclasses
 from types import SimpleNamespace
@@ -80,7 +80,7 @@ async def test_only_the_pilot_member_gets_a_private_thread(bot):
     await tick_at(bot, chi(2027, 1, 4, 13))
     [t] = home(bot).threads
     assert t.kw["type"] is discord.ChannelType.private_thread and t.kw["invitable"] is False
-    assert t.users == [A]                                               # nobody else is added
+    assert t.name == "💌 My reminders" and t.users == [A]          # nobody else is added
     welcome, boat = thread_msgs(bot)
     assert "private corner" in welcome.content and welcome.silent
     assert "Welcome aboard!" in boat.content and boat.silent and ids(boat.view) == [f"mf:msg:skip:{A}"]

@@ -34,7 +34,7 @@ class AppConfig:
     themes_path: Path = Path("themes.toml")
     voice_thread: bool = False        # podcast answers in a thread; needs the Message Content intent too
     server_members: bool = False      # 👀 Watching from the Dock; needs the Server Members intent (owner 2026-12-12)
-    reminder_threads: frozenset[int] = frozenset()   # 🔒 My reminders: members in the pilot (owner 2026-12-19)
+    reminder_threads: frozenset[int] = frozenset()   # 💌 My reminders: members in the pilot (owner 2026-12-19)
     reminder_threads_all: bool = False               # ... or everyone
     checkins_as_member: bool = False  # check-ins show the member's name and picture; needs Manage Webhooks (12-20)
     review_required: bool = True      # last week's review before confirming a new week's goals (owner 2026-12-20)
