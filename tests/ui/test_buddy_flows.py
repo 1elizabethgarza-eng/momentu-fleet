@@ -285,7 +285,7 @@ async def strict_bot(tmp_path, dry_run):
 
 
 async def test_strict_miss_keeps_the_crew_as_it_is(tmp_path):
-    """Owner 2026-12-09: crews stay fixed all week in both modes; the one who lost shows 💀 on the crew's cards."""
+    """Owner 2026-12-09: crews stay fixed all week in both modes; the one who lost shows 🛟 on the crew's cards."""
     b = await strict_bot(tmp_path, dry_run=False)
     try:
         assert txt.PAIRED_STRICT in last_msg(b, A).content
@@ -297,6 +297,12 @@ async def test_strict_miss_keeps_the_crew_as_it_is(tmp_path):
         assert (await b.repos.buddies.slot(GUILD, W1, A)).status == "active"
         assert await group_of(b, B) == [A, B]                  # nobody moved
         assert not any("Your buddy is out" in t for t in channel_texts(b, B))
+        # Owner 2026-12-19: only the boat-mate is asked, once, to say hi
+        hello = {u: [t for t in channel_texts(b, u) if "A quick hello" in t] for u in (A, B, C, D)}
+        assert len(hello[B]) == 1 and f"<@{A}>" in hello[B][0] and "<#" in hello[B][0]
+        assert hello[A] == hello[C] == hello[D] == []
+        await tick_at(b, chi(2027, 1, 6, 9))
+        assert sum("A quick hello" in t for t in channel_texts(b, B)) == 1
     finally:
         await b.db.close()
 

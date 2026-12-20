@@ -17,7 +17,7 @@
    **⚔️ Strict mode** is optional and chosen each week at the end of your weekly setup: if a required check-in
    isn't in by 11:59 PM the same day, that week's challenge ends right away.
 5. **Be a teammate.** React and reply to encourage each other — never ridicule.
-6. **Your boat ⛵** Every Monday around 1 PM you're put on a boat of three (sometimes two) from this week's members. Tap **⛵ My Boat** on your card to see their goals and big why. Cheer each other with one tap, any day, and send a 🐪 **Hump Day Hype** on Wednesday evening (open until Thursday 9 PM). ⚔️ Strict members share a boat. Boats stay the same all week; if someone drops out, the boat sees 💀 next to their name.
+6. **Your boat ⛵** Every Monday around 1 PM you're put on a boat of three (sometimes two) from this week's members. Tap **⛵ My Boat** on your card to see their goals and big why. Cheer each other with one tap, any day, and send a 🐪 **Hump Day Hype** on Wednesday evening (open until Thursday 9 PM). ⚔️ Strict members share a boat. Boats stay the same all week; if someone drops out, the boat sees 🛟 next to their name.
 7. **Taking a break?** Use the pause button.
 8. **Fell behind?** Missed days show ❌ in the check-in date list, with a **Next missing day** button. Out of the week? A quiet message offers 🔥 **Check Back In**, 💭 **Mindset Reset** or **Dismiss**. Finish strong after a miss (on time for 3+ remaining days) and you're listed under 🔥 **Strong Comebacks** (recognition only, no points).
 9. **Reminders:** one reminder, 2 hours before the deadline (10 AM; Strict 10 PM), silently in 🔒 **My reminders**, your private thread under your own channel. It disappears once you check in. The bot never DMs you, except to confirm a data deletion.

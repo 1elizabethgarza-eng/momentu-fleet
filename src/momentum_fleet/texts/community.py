@@ -26,7 +26,7 @@ RULES = (
     "**6. Your boat ⛵** Every Monday around 1 PM you're put on a boat of three (sometimes two) "
     "from this week's members. Tap **⛵ My Boat** on your card to see your boat-mates' goals and big why. "
     "On Wednesday you can send them a Hump Day Hype. ⚔️ Strict members share a boat. Boats stay the same all "
-    "week: if you drop out, your boat-mates see 💀 next to your name.\n"
+    "week: if you drop out, your boat-mates see 🛟 next to your name.\n"
     "**7. Need a break?** Use **pause-vacation-button**.\n\n"
     "Tap **Get Started** to introduce yourself, get your own goals channel, and set your time zone and mode."
 )

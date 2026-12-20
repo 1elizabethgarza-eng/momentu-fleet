@@ -200,7 +200,7 @@ class Publisher:
         from . import notify
         edited = 0
         renders = self.bot.repos.renders
-        live = (EnrollmentStatus.ENROLLED, EnrollmentStatus.LOST)   # out members too: their 💀 count (owner 12-12)
+        live = (EnrollmentStatus.ENROLLED, EnrollmentStatus.LOST)   # out members too: their 🛟 shows (owner 12-12)
         es = [*await self.bot.repos.enrollments.for_week(guild_id, week.prev(), live, include_personal=True),
               *await self.bot.repos.enrollments.for_week(guild_id, week, live, include_personal=True)]
         for e in es:   # last week's cards too: the Set Up Next Week button goes away at Monday noon

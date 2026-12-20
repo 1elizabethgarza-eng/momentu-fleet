@@ -34,6 +34,8 @@ SOLO_WEEK = (
 )
 
 # 🐪 Hump Day Hype, Wednesday 6 PM to Thursday 9 PM (owner 2026-12-15): the member writes their own message to their boat.
+# To the boat-mates of someone who just went out, once a week per person (owner 2026-12-19: only their boat)
+HELLO = "🛟 {name} is out of this week's challenge. A quick hello in {channel} could help them come back. 💛"
 HYPE = "🐪 **Hump Day Hype!** Send {buddies} a message to keep them going."
 HYPE_BUTTON = "✍️ Write my message"
 HYPE_LABEL = "Your message to your boat"

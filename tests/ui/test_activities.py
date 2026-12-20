@@ -1,4 +1,4 @@
-"""#activities and the Monday image (owner decisions 2026-12-12): ⏳ / 👀 / 💀 / ⭐ marks, one for one late
+"""#activities and the Monday image (owner decisions 2026-12-12): ⏳ / 👀 / 🛟 / ⭐ marks, one for one late
 recovery, the member's own card mark, the Saturday and Monday ⛵ challenge posts, medals by level."""
 
 from fractions import Fraction
@@ -42,17 +42,17 @@ async def test_eyes_per_miss_and_each_late_check_in_takes_one_off(live):
     assert await live.tracker_svc.status_mark(e, now) == "✅👀"
 
 
-async def test_skulls_once_out_then_a_star_but_still_out(live):
+async def test_one_life_ring_once_out_then_a_star_but_still_out(live):
     eid = await enroll_via_ui(live)
     for d in (5, 6, 7):
         await tick_at(live, chi(2027, 1, d, 12))
     now = chi(2027, 1, 7, 12, 5)
     assert (await live.repos.enrollments.get(eid)).status.value == "lost"
-    assert await board(live, day(7), now) == [f"💀💀💀 <#{PERSONAL}>"]
+    assert await board(live, day(7), now) == [f"🛟 <#{PERSONAL}>"]
     for d in (4, 5, 6):
         await report(live, eid, day(d), now, on_time=False)
         if d < 6:
-            assert (await board(live, day(7), now))[0].startswith("💀" * (6 - d) + " ")
+            assert (await board(live, day(7), now))[0] == f"🛟 <#{PERSONAL}>"
     assert await board(live, day(7), now) == [f"⭐ <#{PERSONAL}>"]
     e = await live.repos.enrollments.get(eid)
     assert e.status.value == "lost"                    # coming back never undoes the removal

@@ -31,15 +31,15 @@ class BoardRow:
     strict: bool = False       # shown with the ⚔️ Strict mode badge
     personal: bool = False     # late joiner ("just for me" week): listed and counted like everyone (owner 2026-12-09)
     channel_id: int | None = None   # their goals channel: shown as a tappable #link that never says "Unknown User"
-    misses: int = 0            # required days past their deadline, still unreported this week (👀 each, 💀 once out)
+    misses: int = 0            # required days past their deadline, still unreported this week (👀 each, one 🛟 once out)
 
 
-# Owner 2026-12-12: ✅ checked in · ⏳ still has time · 👀 one per missed check-in · 💀 one per missed check-in once
-# out of the challenge · ⭐ out, but every missed day made up. Each late check-in takes one 👀/💀 off.
+# Owner 2026-12-12: ✅ checked in · ⏳ still has time · 👀 one per missed check-in (each late check-in takes one off) ·
+# ⭐ out, but every missed day made up. Owner 2026-12-19: 🛟 out of the challenge, always just one (was a 💀 per miss).
 CHECKED = "✅"
 NOT_YET = "⏳"
 MISSED = "👀"
-SKULL = "💀"
+OUT = "🛟"
 MADE_UP = "⭐"
 REST = "➖"
 MAX_MARKS = 7
@@ -58,7 +58,7 @@ def marks(status: BoardStatus, misses: int) -> str:
     if status == BoardStatus.COMEBACK:
         return MADE_UP
     if status == BoardStatus.LOST:
-        return SKULL * max(n, 1)
+        return OUT
     first = {BoardStatus.CHECKED_IN: CHECKED, BoardStatus.PENDING: NOT_YET, BoardStatus.UPCOMING: NOT_YET,
              BoardStatus.REST: REST}.get(status, "")
     return first + MISSED * n if (first or n) else MISSED
@@ -85,7 +85,7 @@ def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limi
 
 # ------------------------------------------------------------------ weekly challenge posts (owner 2026-12-12)
 # Two snapshots a week in #activities: Saturday, once every member's Friday check-in deadline has passed (the
-# Mon–Fri crew is done), and Monday, once Sunday's has (final). ⛵ made it · ⏳ still going · 💀/⭐ out ·
+# Mon–Fri crew is done), and Monday, once Sunday's has (final). ⛵ made it · ⏳ still going · 🛟/⭐ out ·
 # 🏝️ on pause · a count of crew members not in the challenge (no names).
 
 @dataclass(frozen=True)

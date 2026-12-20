@@ -189,7 +189,7 @@ def test_board_lists_late_joiners_with_everyone():
 
 
 def test_board_marks_one_per_missed_check_in():
-    """Owner 2026-12-12: ⏳ still has time, 👀 per missed check-in, 💀 per miss once out, ⭐ out with every missed day
+    """Owner 2026-12-12: ⏳ still has time, 👀 per missed check-in, one 🛟 once out (12-19), ⭐ out with every missed day
     made up. Late check-ins take marks off (the caller counts misses)."""
     from datetime import date
 
@@ -200,7 +200,7 @@ def test_board_marks_one_per_missed_check_in():
             BoardRow(8, BoardStatus.OVERDUE, misses=1)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
     assert lines == ["📋 **Daily Check-ins · Whole Crew · Tue, Jan 5** · 2/5", "✅👀 <@6>", "✅ <@1>", "⏳👀 <@5>",
-                     "👀👀 <@4>", "👀 <@8>", "💀💀💀💀 <@3>", "⭐ <@2>"]
+                     "👀👀 <@4>", "👀 <@8>", "🛟 <@3>", "⭐ <@2>"]
 
 
 def test_known_names_show_as_plain_text():

@@ -37,6 +37,7 @@ from ..domain.scoring import attendance, score_week
 from ..render.layout import mention
 from ..render.leaderboard import LeaderRow
 from ..render.status_board import BoardRow, BoardStatus, ChallengeView
+from ..texts import buddies as buddy_texts
 from ..texts import messages
 from .enrollment_svc import EnrollmentService
 
@@ -65,7 +66,7 @@ class MemberWeek:
         return checkin_deadline(d, self.tz, strict=self.enrollment.strict)
 
     def misses(self, now: datetime) -> int:
-        """Required days past their deadline and still unreported (owner 2026-12-12: one 👀/💀 each; every late
+        """Required days past their deadline and still unreported (owner 2026-12-12: one 👀 each; every late
         check-in takes one off). Days held by an outage don't count."""
         return sum(1 for d in self.required if d not in self.reports and d not in self.held and now >= self.deadline(d))
 
@@ -272,13 +273,34 @@ class AccountabilityService:
                                         payload={"channel_key": "daily_status",
                                                  "content": messages.STRICT_CHALLENGE_LOST.format(member=mention),
                                                  "mention_user_id": e.user_id})
-        # A quiet way back in, in their own goals channel (normal mode: nothing public, the 💀 says it). Strict misses
+        # A quiet way back in, in their own goals channel (normal mode: nothing public, the 🛟 says it). Strict misses
         # happen at midnight: told at 8 AM their time.
         text = (messages.OUT_COMEBACK_STRICT.format(date=format_date(action.day)) if e.strict
                 else messages.OUT_COMEBACK)
         await self.r.outbox.enqueue(dedupe_key=f"{key}:comeback", kind="dm", guild_id=self.guild_id, now=now,
                                     due=quiet, payload={"user_id": e.user_id, "content": text,
                                                         "buttons": comeback_buttons(e.id)})
+        await self._ask_boat_for_hello(e, now)
+
+    async def _ask_boat_for_hello(self, e: Enrollment, now: datetime) -> None:
+        """🛟 Their boat-mates (only them) are asked to say hi, quietly, once per week (owner 2026-12-19)."""
+        s = await self.r.guilds.get(self.guild_id)
+        if not (s and s.buddies_enabled):
+            return
+        m = await self.r.members.get(self.guild_id, e.user_id)
+        if not (m and m.personal_channel_id):
+            return
+        text = buddy_texts.HELLO.format(name=mention(e.user_id), channel=f"<#{m.personal_channel_id}>")
+        for b in await self.r.buddies.buddies_of(self.guild_id, e.week, e.user_id):
+            mate = await self.r.enrollments.for_member_week(self.guild_id, b, e.week)
+            if mate is None or mate.status not in STATUS_LIVE:
+                continue        # paused or withdrawn: leave them in peace
+            tz = get_zone(mate.timezone)
+            await self.r.outbox.enqueue(dedupe_key=f"buddy:hello:{self.guild_id}:{e.week}:{e.user_id}:{b}", kind="buddy",
+                                        guild_id=self.guild_id, now=now, due=not_before_morning(now, tz),
+                                        not_after=week_finalize_instant(e.week, tz),
+                                        payload={"user_id": b, "content": text, "buttons": [],
+                                                 "require_buddy": [str(e.week), b]})
 
     # ------------------------------------------------------------------ finalization and leaderboard
 

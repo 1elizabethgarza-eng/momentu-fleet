@@ -11,7 +11,7 @@ def test_twemoji_file_names():
 
 
 def test_blocked_list_with_admin_changes():
-    assert emojis.is_blocked("💀", {}) and emojis.is_blocked("☠", {})   # the card's "out" icon
+    assert all(emojis.is_blocked(x, {}) for x in ("🛟", "💀", "☠"))   # 🛟 is the card's "out" icon
     assert not emojis.is_blocked("🦋", {})
     assert emojis.is_blocked("🦋", {"🦋": True})
     assert not emojis.is_blocked("💩", {"💩": False})                    # an admin allowed it

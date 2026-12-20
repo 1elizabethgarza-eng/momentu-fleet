@@ -11,8 +11,8 @@ DEFAULT = "⚓"
 PICKS = ("🦋", "🐢", "🌻", "🦊", "🐬", "🌟", "🔥", "🌈", "🦉", "🍀",
          "🐝", "🌙", "🦁", "🌊", "🚀", "🎵", "🌸", "🐼", "⚡", "🏔️")
 
-# Rude or confusing ones (💀 is the card's "out of the challenge" icon). Admins can add or allow emojis.
-BLOCKED = frozenset({"🖕", "🍆", "🍑", "💦", "👅", "💩", "🔞", "🤬", "🔫", "💀", "☠️", "☠"})
+# Rude or confusing ones (🛟 is the card's "out of the challenge" icon). Admins can add or allow emojis.
+BLOCKED = frozenset({"🖕", "🍆", "🍑", "💦", "👅", "💩", "🔞", "🤬", "🔫", "💀", "☠️", "☠", "🛟"})
 
 ZWJ = "\u200d"
 VS16 = "\ufe0f"

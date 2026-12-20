@@ -73,7 +73,7 @@ class TrackerContext:
     strict: bool = False                # Strict mode: same-day deadline (normal mode: noon next day)
     emoji: str = "⚓"                   # the member's personal emoji, top left (owner 2026-12-12)
     active_days: frozenset[int] = ALL_WEEKDAYS   # check-in days: squares and letters only for these (owner 12-12)
-    status_mark: str = ""               # ✅ / ⏳ / 👀 / 💀 / ⭐ at the end of the title (owner 2026-12-12)
+    status_mark: str = ""               # ✅ / ⏳ / 👀 / 🛟 / ⭐ at the end of the title (owner 2026-12-12)
 
 
 @dataclass(frozen=True)

@@ -122,7 +122,7 @@ async def test_three_consecutive_misses_escalate_to_lost(repos, setup_svc):
     assert await pending_keys(repos, "strike:") == []                 # no warnings (owner 2026-12-10)
     await a.evaluate_strikes(chi(2027, 1, 7, 12))
     assert (await repos.enrollments.get(e.id)).status == EnrollmentStatus.LOST
-    # Normal mode: nothing public (the 💀 says it), a quiet way back in, in their own channel
+    # Normal mode: nothing public (the 🛟 says it), a quiet way back in, in their own channel
     assert await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{WED}:3") is None
     back = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{WED}:3:comeback")
     assert back.kind == "dm" and back.payload["content"] == messages.OUT_COMEBACK
