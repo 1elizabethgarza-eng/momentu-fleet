@@ -682,6 +682,23 @@ def _confirm_button(v: discord.ui.View, ctx: SetupContext) -> None:
         c.button(v, "Confirm & Join Weekly Challenge", c.cid("su", "confirm"), style=S, emoji="⚓")
 
 
+async def next_goals_view(bot: MomentumBot, guild_id: int, user_id: int) -> discord.ui.View | None:
+    """⚓ Set my new goals, under "Your review is posted" in My reminders (owner 2026-12-20): only while sign-up is
+    open and they haven't joined yet."""
+    try:
+        ctx = await bot.setup_svc.context(guild_id, user_id, bot.clock.now())
+    except SetupError:
+        return None
+    if ctx.enrollment is not None or ctx.personal or not ctx.window_open:
+        return None
+    v = c.view()
+    c.button(v, NEW_GOALS, c.cid("su", "open"), style=S, emoji="⚓")
+    return v
+
+
+NEW_GOALS = "Set my new goals"
+
+
 async def after_review(bot: MomentumBot, interaction: discord.Interaction, text: str) -> None:
     """Last week's review is posted: on to the new week's goals (or back to the ones already started)."""
     ctx = await _ctx(bot, interaction)
@@ -692,7 +709,7 @@ async def after_review(bot: MomentumBot, interaction: discord.Interaction, text:
         c.button(v, "Back to goals", c.cid("su", "back"))
         then = "**Now finish your goals for the new week** 👇"
     else:
-        c.button(v, "Set my new goals", c.cid("su", "open"), style=S, emoji="⚓")
+        c.button(v, NEW_GOALS, c.cid("su", "open"), style=S, emoji="⚓")
         then = "**Now choose your goals for the new week** 👇"
     await interaction.edit_original_response(embed=_embed(ctx, f"{text}\n\n{then}"), view=v)
 

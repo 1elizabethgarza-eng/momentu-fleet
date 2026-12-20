@@ -273,9 +273,10 @@ async def save(bot, interaction, args) -> None:
                                  **({"files": files} if files else {}))
         await bot.repos.messages.put(e.guild_id, POST, str(e.id), msg.channel.id, msg.id, bot.clock.now())
     text = SAVED.format(link=msg.jump_url) + (PHOTO_FAILED if photo_failed else "")
+    from .setup_ui import after_review, next_goals_view
     if setup:
-        from .setup_ui import after_review
         await after_review(bot, interaction, text)
     else:
-        await reply(interaction, text)
+        v = await next_goals_view(bot, e.guild_id, e.user_id)
+        await reply(interaction, text, **({"view": v} if v else {}))
     await _drop_offer(bot, e)

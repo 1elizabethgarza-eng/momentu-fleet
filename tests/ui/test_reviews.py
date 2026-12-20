@@ -175,6 +175,26 @@ async def test_last_weeks_review_comes_before_the_new_goals(live):
     assert await review_ui.sweep(live) == 0                            # already written: no reminder to write it
 
 
+async def test_review_from_my_reminders_leads_to_the_new_goals(live):
+    eid = await enroll_via_ui(live)
+
+    async def write():
+        i = await press(live, f"mf:rv:save:{eid}", modal=True, fields={"went_well": "Good week."}, ephemeral=False)
+        assert "is posted" in i.last()
+        return i.followups[-1]
+    live.clock.set(chi(2027, 1, 8, 21))
+    assert "view" not in await write()                                 # Friday: sign-up isn't open yet
+    live.clock.set(chi(2027, 1, 10, 19))
+    assert ids((await write())["view"]) == ["mf:su:open"]
+    i = await press(live, "mf:su:open")
+    assert i.response.calls[0][0] == "edit" and "SET YOUR WEEKLY GOALS" in i.last()      # straight to the goals
+    await press(live, "mf:su:repeat")
+    assert "You're in" in (await press(live, "mf:su:confirm")).last()
+    assert "view" not in await write()                                 # already joined
+    live.clock.set(chi(2027, 1, 11, 12, 30))
+    assert "view" not in await write()
+
+
 async def test_goals_prepared_early_stay_saved_and_confirm_still_asks(live):
     eid = await enroll_via_ui(live)
     live.clock.set(chi(2027, 1, 8, 9))                                 # Friday: plan ahead, the week isn't over yet
