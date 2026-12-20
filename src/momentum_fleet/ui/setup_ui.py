@@ -550,7 +550,9 @@ async def custom_days_select(bot, interaction, args) -> None:
 @route("su", "review")
 async def review(bot, interaction, args) -> None:
     ctx = await _ctx(bot, interaction)
-    draft = await _draft(bot, ctx)
+    # monthly and number goals join the draft here, not only at Confirm, so they're in the 📷 photo list too
+    # (owner 2026-12-20: the gym needed a photo though the review said "Photo goals (0 of 5)")
+    draft = await bot.setup_svc.save(ctx, await bot.setup_svc.with_monthly(ctx, await _draft(bot, ctx)), bot.clock.now())
     res, conflicts = bot.setup_svc.review(draft, ctx.max_goals)
     tz = get_zone(ctx.timezone)
     lines = [f"**Review · {ctx.week}**", f"{len(draft.goals)} goals · check-in days: {format_days(draft.active_days)}",

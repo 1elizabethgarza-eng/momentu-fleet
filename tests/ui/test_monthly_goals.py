@@ -355,3 +355,26 @@ async def test_card_footer_shows_the_boat_up_close(bot, monkeypatch):  # noqa: F
     monkeypatch.setattr(bot, "fetch_application_emojis", broken)
     await boat_icon.load(bot)                                                  # no crash: the server's icon or ⚓
     assert bot.boat_icon is None
+
+
+async def test_monthly_goal_is_in_the_photo_list_and_keeps_the_choice(bot):  # noqa: F811
+    """Owner 2026-12-20: the review said "Photo goals (0 of 5)" but the gym (a monthly goal) still needed a photo."""
+    await press(bot, f"mf:mo:addm:{USER}", modal=True, fields=FORM)
+    [g] = await bot.setup_svc.monthly.goals(GUILD, USER)
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    await press(bot, "mf:su:addm:habit", modal=True,
+                fields={"title": "Gym", "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
+    i = await press(bot, "mf:su:review")
+    (sel,) = [x for x in i.view().children if getattr(x, "custom_id", "") == "mf:su:photo"]
+    keys = {o.label: o.value for o in sel.options}
+    assert "📷 Phone calls" in keys and "Photo goals (2 of 2)" in i.last()
+    i = await press(bot, "mf:su:photo", values=[keys["📷 Gym"]])           # untick the monthly goal
+    assert "Photo goals (1 of 2):** Gym." in i.last()
+    await press(bot, "mf:su:confirm")
+    eid = (await bot.repos.enrollments.for_member_week(GUILD, USER, WeekId(2027, 1))).id
+    photo = {x.title: x.photo for x in await bot.repos.enrollments.goals(eid)}
+    assert photo == {"Gym": True, "Phone calls": False}
+    i = await press(bot, f"mf:mo:edm:{USER}:{g.id}", modal=True, fields={**FORM, "days": "every day"})
+    photo = {x.title: x.photo for x in await bot.repos.enrollments.goals(eid)}
+    assert photo["Phone calls"] is False                                   # editing it keeps the choice

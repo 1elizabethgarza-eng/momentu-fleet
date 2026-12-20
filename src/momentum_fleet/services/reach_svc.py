@@ -192,7 +192,8 @@ class ReachService:
                 if g.group and g.group not in groups:
                     groups.append(g.group)
             else:
-                out[i] = replace(g, sort=out[i].sort, group=out[i].group, goal_id=out[i].goal_id)
+                # the member's 📷 choice stays (owner 2026-12-20: editing the monthly goal turned the photo back on)
+                out[i] = replace(g, sort=out[i].sort, group=out[i].group, goal_id=out[i].goal_id, photo=out[i].photo)
         return out, groups
 
     async def notes(self, guild_id: int, user_id: int, today: date) -> tuple[tuple[str, str], ...]:
