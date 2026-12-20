@@ -145,28 +145,26 @@ async def test_a_bad_photo_never_loses_the_review(live, monkeypatch):
     assert "Sunset" in post.embeds[1].description and not post.files and not post.embeds[1].thumbnail.url
 
 
-async def to_confirm(bot):
-    await press(bot, "mf:su:open", ephemeral=False)
-    await press(bot, "mf:su:repeat")
-    await press(bot, "mf:su:review")
-    return await press(bot, "mf:su:confirm")
-
-
-async def test_last_weeks_review_is_required_before_confirming_new_goals(live):
-    """Owner 2026-12-20: people ignored the review and set their goals anyway."""
+async def test_last_weeks_review_comes_before_the_new_goals(live):
+    """Owner 2026-12-20: people ignored the review; it's required, and first, so it helps them choose their goals."""
     eid = await enroll_via_ui(live)                                    # first week ever: not asked
     live.clock.set(chi(2027, 1, 10, 9))
-    i = await to_confirm(live)
-    assert "how did Week 1 go?" in i.last() and "goals are saved" in i.last()
-    assert ids(i.view()) == [f"mf:rv:open:{eid}:su", "mf:su:back"]
+    i = await press(live, "mf:su:open", ephemeral=False)
+    kind, kw = i.response.calls[0]
+    assert kind == "send" and kw["ephemeral"] and "how did Week 1 go?" in i.last() and "already started" not in i.last()
+    assert ids(i.view()) == [f"mf:rv:open:{eid}:su"]
     assert await live.repos.enrollments.for_member_week(GUILD, USER, W1.next()) is None
     i = await press(live, f"mf:rv:open:{eid}:su")
     assert i.response.calls[0][1]["modal"].custom_id == f"mf:rv:save:{eid}:su"
     i = await press(live, f"mf:rv:save:{eid}:su", modal=True, fields={"went_well": " "})
     assert "at least one" in i.last()
     i = await press(live, f"mf:rv:save:{eid}:su", modal=True, fields={"went_well": "Good week."})
-    assert "review is posted" in i.last() and "Now confirm" in i.last()
-    assert ids(i.edited[-1]["view"]) == ["mf:su:confirm", "mf:su:back"]
+    assert "review is posted" in i.last() and "Now choose your goals" in i.last()
+    assert ids(i.edited[-1]["view"]) == ["mf:su:open"]
+    i = await press(live, "mf:su:open")
+    assert "SET YOUR WEEKLY GOALS" in i.last()
+    await press(live, "mf:su:repeat")
+    await press(live, "mf:su:review")
     i = await press(live, "mf:su:confirm")
     assert "You're in for 2027-W02" in i.last()
     # editing the new week afterwards never asks again
@@ -175,6 +173,23 @@ async def test_last_weeks_review_is_required_before_confirming_new_goals(live):
     assert "Saved your changes" in (await press(live, "mf:su:confirm")).last()
     live.clock.set(chi(2027, 1, 10, 18, 5))
     assert await review_ui.sweep(live) == 0                            # already written: no reminder to write it
+
+
+async def test_goals_prepared_early_stay_saved_and_confirm_still_asks(live):
+    eid = await enroll_via_ui(live)
+    live.clock.set(chi(2027, 1, 8, 9))                                 # Friday: plan ahead, the week isn't over yet
+    await press(live, "mf:su:open", ephemeral=False)
+    await press(live, "mf:su:repeat")
+    live.clock.set(chi(2027, 1, 10, 9))
+    i = await press(live, "mf:su:confirm")
+    assert "how did Week 1 go?" in i.last() and "already started are saved" in i.last()
+    i = await press(live, "mf:su:open", ephemeral=False)
+    assert "already started are saved" in i.last()
+    i = await press(live, f"mf:rv:save:{eid}:su", modal=True, fields={"went_well": "Good week."})
+    assert "Now finish your goals" in i.last() and ids(i.edited[-1]["view"]) == ["mf:su:review", "mf:su:back"]
+    i = await press(live, "mf:su:review")
+    assert "mf:su:confirm" in ids(i.view())
+    assert "You're in for 2027-W02" in (await press(live, "mf:su:confirm")).last()
 
 
 async def test_review_not_asked_when_off_or_after_a_skipped_or_withdrawn_week(live):

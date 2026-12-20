@@ -4,8 +4,8 @@ Like the old server's "weekly totals and review" channel:
 * When a member publishes the check-in for the LAST required day of their week, a silent message with their totals
   and a **📝 Write my review** button (no Skip since 2026-12-13), appears in their goals channel. Backup: Sunday 6 PM their
   time, for anyone who hasn't had it yet. The message deletes itself once they post.
-* Required (owner 2026-12-20): confirming a new week's goals asks for last week's review first (``missing``); one
-  answer is enough. Turn off with ``review_required = false`` in [features].
+* Required (owner 2026-12-20): setting up a new week asks for last week's review first (``missing``); one answer is
+  enough. Turn off with ``review_required = false`` in [features].
 * The review is posted in weekly-totals-and-review (the former podcast channel, key ``podcast``; weekly-leaderboard
   if it isn't set up) as a card in two parts: their profile picture and name, Week N, each goal with its total, the
   overall %; below, full width, their answers and an optional small photo. Writing again edits that same
@@ -62,8 +62,10 @@ PHOTO_SIDE = 1600
 SAVED = "✅ Your review is posted: {link}"
 PHOTO_FAILED = "\nI couldn't add that photo, so it's posted without it. JPG and PNG work best."
 EMPTY = "Answer at least one question first. 🙂"
-FIRST = ("📝 **One step first: how did Week {week} go?**\nOne sentence is enough. Your new goals are saved, and you "
-         "confirm them right after.\n-# Your crew will see it, so share only what you want.")
+FIRST = ("📝 **First, look back: how did Week {week} go?**\nOne sentence is enough. It helps you choose better goals for "
+         "the new week.")
+DRAFT_SAVED = "The goals you already started are saved."
+WHO_SEES = "-# Your crew will see it, so share only what you want."
 # The member's own card color for the side stripe (🎨 Color on the goals card); the week's color otherwise.
 SQUARE_COLORS = {"🟩": 0x22C55E, "🟦": 0x3B82F6, "🟪": 0x8B5CF6, "🟧": 0xF97316, "🟨": 0xEAB308, "🟥": 0xEF4444,
                  "🟫": 0x92400E}

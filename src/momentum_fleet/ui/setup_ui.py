@@ -79,6 +79,8 @@ async def open_setup(bot: MomentumBot, interaction: discord.Interaction, new: bo
         ctx = await _ctx(bot, interaction)
     except SetupError as exc:
         raise UserFacingError(str(exc)) from exc
+    if ctx.window_open and not ctx.personal and await _review_first(bot, interaction, ctx, new=new):
+        return
     draft = await bot.setup_svc.load(ctx)
     if draft is not None and (draft.started or not ctx.personal):   # a new just-for-me week: repeat/fresh first
         await show_builder(bot, interaction, ctx, draft, new=new)
@@ -100,6 +102,24 @@ async def open_setup(bot: MomentumBot, interaction: discord.Interaction, new: bo
     if ctx.personal:
         c.button(v, "Plan next week instead", c.cid("su", "next"), emoji="📅")
     await _show(interaction, _embed(ctx, "\n".join(lines)), v, new)
+
+
+async def _review_first(bot: MomentumBot, interaction: discord.Interaction, ctx: SetupContext, new: bool) -> bool:
+    """Look back, then choose goals (owner 2026-12-20): last week's review comes before the new week's goals.
+    True when it was asked for. Once sign-up is open it's asked on opening; Confirm checks too (older drafts)."""
+    if ctx.enrollment is not None:
+        return False
+    from . import review_ui
+    last = await review_ui.missing(bot, ctx.guild_id, ctx.user_id, ctx.week)
+    if last is None:
+        return False
+    text = review_ui.FIRST.format(week=last.week.iso_week)
+    if await bot.setup_svc.load(ctx) is not None:
+        text += "\n" + review_ui.DRAFT_SAVED
+    v = c.view()
+    c.button(v, review_ui.BUTTON, c.cid("rv", "open", last.id, "su"), style=S, emoji="📝")
+    await _show(interaction, _embed(ctx, f"{text}\n{review_ui.WHO_SEES}"), v, new)
+    return True
 
 
 async def show_enrolled(bot: MomentumBot, interaction: discord.Interaction, ctx: SetupContext, new: bool) -> None:
@@ -663,12 +683,18 @@ def _confirm_button(v: discord.ui.View, ctx: SetupContext) -> None:
 
 
 async def after_review(bot: MomentumBot, interaction: discord.Interaction, text: str) -> None:
-    """Last week's review is posted: one tap left to confirm the new goals."""
+    """Last week's review is posted: on to the new week's goals (or back to the ones already started)."""
     ctx = await _ctx(bot, interaction)
     v = c.view()
-    _confirm_button(v, ctx)
-    c.button(v, "Back to goals", c.cid("su", "back"))
-    await interaction.edit_original_response(embed=_embed(ctx, f"{text}\n\n**Now confirm your new goals** 👇"), view=v)
+    draft = await bot.setup_svc.load(ctx)
+    if draft is not None and draft.goals:
+        c.button(v, "Review & Confirm", c.cid("su", "review"), style=S, emoji="✅")
+        c.button(v, "Back to goals", c.cid("su", "back"))
+        then = "**Now finish your goals for the new week** 👇"
+    else:
+        c.button(v, "Set my new goals", c.cid("su", "open"), style=S, emoji="⚓")
+        then = "**Now choose your goals for the new week** 👇"
+    await interaction.edit_original_response(embed=_embed(ctx, f"{text}\n\n{then}"), view=v)
 
 
 @route("su", "confirm")
@@ -677,16 +703,8 @@ async def confirm(bot, interaction, args) -> None:
     draft = await _draft(bot, ctx)
     now = bot.clock.now()
     editing = ctx.enrollment is not None
-    if not editing:
-        from . import review_ui
-        last = await review_ui.missing(bot, ctx.guild_id, ctx.user_id, ctx.week)
-        if last is not None:       # required since 2026-12-20: look back first, the draft stays saved
-            v = c.view()
-            c.button(v, review_ui.BUTTON, c.cid("rv", "open", last.id, "su"), style=S, emoji="📝")
-            c.button(v, "Back to goals", c.cid("su", "back"))
-            await interaction.response.edit_message(
-                embed=_embed(ctx, review_ui.FIRST.format(week=last.week.iso_week)), view=v)
-            return
+    if await _review_first(bot, interaction, ctx, new=False):      # required since 2026-12-20; the draft stays saved
+        return
     e = await bot.setup_svc.confirm(ctx, draft, now)
     await interaction.response.edit_message(embed=_embed(ctx, "Saving…"), view=None)
     tz = get_zone(e.timezone)

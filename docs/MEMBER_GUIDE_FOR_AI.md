@@ -194,9 +194,10 @@ week, what was hardest, and your focus for next week. **Answer at least one; one
 a photo (optional). It's posted quietly in **weekly-totals-and-review** as a card with your picture, each goal with
 its total and your %, so share only what you want the crew to see. Anyone can reply under a card, in writing or with
 a voice message (Discord's mic button). Posting it clears that message.
-**It's required before your next week:** if you were in last week's challenge and haven't written it, the bot asks for
-it when you confirm your new goals. Your goals stay saved; write it, then tap Confirm. New members, and anyone who
-wasn't in last week's challenge, aren't asked.
+**It comes before your new goals (required):** look back first, then plan. If you were in last week's challenge and
+haven't written it, the bot asks for it when you open **⚓ Set Up My Week** from Sunday on. After you post it, tap
+**⚓ Set my new goals**. Goals you already started stay saved. New members, and anyone who wasn't in last week's
+challenge, aren't asked.
 If you didn't get it, it shows up Sunday at 6 PM your time. (The podcast was retired 2026-12-12.)
 
 ## Other helpful commands
