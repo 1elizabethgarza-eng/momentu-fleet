@@ -252,3 +252,18 @@ def test_proof_card_says_photos_first_from_week_51():
     """Owner 2026-12-13: Proof members see "post your photos first, then check in" on their goals card."""
     from momentum_fleet.render import tracker as tr
     assert tr.PHOTOS_FIRST.startswith("-# 📷 Post today's photos first") and str(tr.PHOTO_LINKING_FROM) == "2026-W51"
+
+
+def test_a_habit_kept_on_a_rest_day_gets_its_box():
+    """Owner 2026-12-20: Mon–Thu check-ins with Mon–Fri habits ("✅ Keep them") showed 0/5 with 4 boxes."""
+    import dataclasses
+    mon_thu = frozenset({0, 1, 2, 3})
+    goals = [habit("water", "Water", WEEKDAYS, emoji="🚰"), flexible("gym", "Gym", 1, emoji="🏋")]
+    lines = tracker.render(dataclasses.replace(ctx(goals, [], required=D[:4]), active_days=mon_thu)).description
+    lines = lines.split("\n")
+    assert lines[0] == tracker.weekday_header(days=WEEKDAYS)                    # Friday's letter is back
+    (water,) = [x for x in lines if "Water" in x]
+    assert water.split("  ")[0].count("⬛") + water.split("  ")[0].count("❔") == 5 and "0/5" in water
+    only = [habit("read", "Read", mon_thu)]                                     # nothing on a rest day: as before
+    assert tracker.render(dataclasses.replace(ctx(only, [], required=D[:4]), active_days=mon_thu)).description \
+        .split("\n")[0] == tracker.weekday_header(days=mon_thu)

@@ -86,11 +86,19 @@ class TrackerRender:
     page_count: int
 
 
+def card_days(ctx: TrackerContext) -> frozenset[int]:
+    """The days with a square: the check-in days, plus a rest day a habit is kept on ("✅ Keep them" at setup), so
+    "0/5" has 5 boxes (owner 2026-12-20: Mon–Thu check-ins with Friday habits showed only 4)."""
+    base = ctx.active_days or ALL_WEEKDAYS
+    extra = frozenset().union(*(g.eligible_days for g in ctx.goals if g.type == GoalType.HABIT))
+    return base | extra
+
+
 def cells(goal: GoalDef, ctx: TrackerContext) -> list[CellState]:
     today = local_date(ctx.now, ctx.tz)
     by_day = {e.day: e for e in ctx.entries if e.goal_key == goal.lineage_key}
     out = []
-    shown = ctx.active_days or ALL_WEEKDAYS
+    shown = card_days(ctx)
     for d in ctx.week.days():
         if d.weekday() not in shown:     # rest days have no square (owner 2026-12-12)
             continue
@@ -161,7 +169,7 @@ def render(ctx: TrackerContext, page: int = 0, page_size: int = TRACKER_PAGE_SIZ
     progress = float(score.progress) if score.progress is not None else 0.0
     # Owner 2026-12-07: no theme-name line (the week's colour is in the bars and the side stripe; the theme is
     # presented in the group's weekly post), no legend, one line each for me / crew / fleet.
-    lines = [] if ctx.numbers_only else [weekday_header(ctx.header_style, ctx.active_days)]
+    lines = [] if ctx.numbers_only else [weekday_header(ctx.header_style, card_days(ctx))]
     lines += goal_lines(goal_pages[page], ctx)
     if len(goal_pages) > 1:
         lines.append(f"*Goals page {page + 1}/{len(goal_pages)}*")
