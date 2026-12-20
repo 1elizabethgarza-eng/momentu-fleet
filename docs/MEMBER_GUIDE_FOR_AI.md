@@ -62,7 +62,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - One reminder per day, in **🔒 My reminders**, 2 hours before the deadline: **10 AM** the next day (Strict: **10 PM**
   the same day). It's silent (a red dot, no sound) and disappears once you check in. Tap **Dismiss** to clear it.
 - Out after three misses (one in Strict)? A quiet message in **🔒 My reminders** offers **🔥 Check Back In** or
-  **Dismiss**. Strict mode also posts "Challenge lost" in daily-status.
+  **Dismiss**. Strict mode also posts "Challenge lost" in #who-checked-in.
 
 ## Your goals card
 
@@ -74,18 +74,18 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **⛵ Your Boat**: your boat's average weekly %, and its place among all the boats (🥇🥈🥉 for the top three,
   then 4th, 5th…; ties share a place; people who are out don't count). Then links to your boat-mates' channels
   (⛵ checked in, ⏳ not yet, ➖ rest day, 🛟 out of this week's challenge, ⭐ out but made every missed day up).
-- At the end of the title, your own status, the same marks as #activities: ✅ checked in, ⏳ still time, 👀 one per
+- At the end of the title, your own status, the same marks as #who-checked-in: ✅ checked in, ⏳ still time, 👀 one per
   missed check-in, 🛟 out of the challenge, ⭐ out but every missed day made up.
 - Before Monday's boats are made, ⛵ My Boat says boats are made every Monday around 1 PM.
 - **⛵ My Boat** shows your boat-mates' goals and big why, just for you.
 - **⚓ Set Up Next Week** appears on Sunday (until Monday noon) if you haven't joined the next week yet.
 - Your **personal emoji** sits at the top left of your card (⚓ until you pick one).
-- The **#activities** board, "Daily Check-ins · Whole Crew" (posted silently at midnight Central, updated through the day) lists everyone for that
+- The **#who-checked-in** board, "Daily Check-ins · Whole Crew" (posted silently at midnight Central, updated through the day) lists everyone for that
   date, late joiners included: ✅ checked in, ⏳ still has time, 👀 one per missed check-in, ➖ rest day, 🛟 out of
   the challenge, ⭐ out but made every missed day up. Each late check-in takes one 👀 off
   (it stays marked late, and being out stays out). The count in its title (like 5/8) is everyone who checked in
   out of everyone due that day.
-- Two more posts in #activities each week, the **⛵ Same Boat Challenge**: **Saturday** (once every Friday check-in deadline has passed: the Mon–Fri
+- Two more posts in #who-checked-in each week, the **⛵ Same Boat Challenge**: **Saturday** (once every Friday check-in deadline has passed: the Mon–Fri
   crew is done) and **Monday** (final): ⛵ made it, ⏳ still going (weekend check-ins), 🛟/⭐ out, 🏝️ on pause, and
   how many crew members aren't in the challenge (no names). No separate notice when someone is out.
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
