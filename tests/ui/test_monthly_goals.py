@@ -323,3 +323,35 @@ async def test_card_footer_uses_the_servers_icon(bot, monkeypatch):  # noqa: F81
     monkeypatch.setattr(bot, "get_guild", lambda gid: icon)
     (embed,), _, _ = bot.publisher.render(wd)
     assert embed.footer.text == "Momentum Crew" and embed.footer.icon_url.endswith("a.png")   # owner 2026-12-12
+
+
+async def test_card_footer_shows_the_boat_up_close(bot, monkeypatch):  # noqa: F811
+    from types import SimpleNamespace
+
+    import discord
+
+    from momentum_fleet.ui import boat_icon
+    made = []
+
+    async def fetch():
+        return made
+
+    async def create(*, name, image):
+        assert image.startswith(b"\x89PNG") and len(image) < 256 * 1024       # Discord's limit for an emoji
+        made.append(SimpleNamespace(name=name, url="https://cdn.discordapp.com/emojis/5.png"))
+        return made[-1]
+    monkeypatch.setattr(bot, "fetch_application_emojis", fetch)
+    monkeypatch.setattr(bot, "create_application_emoji", create)
+    await boat_icon.load(bot)
+    await boat_icon.load(bot)
+    assert len(made) == 1                                                     # made once, found again after a restart
+    wd = await bot.tracker_svc.week_data(await enroll_via_ui(bot), bot.clock.now())
+    (embed,), _, _ = bot.publisher.render(wd)
+    assert embed.footer.text == "Momentum Crew" and embed.footer.icon_url.endswith("emojis/5.png")
+
+    async def broken():
+        raise discord.DiscordException("down")
+    monkeypatch.setattr(bot, "boat_icon", None)
+    monkeypatch.setattr(bot, "fetch_application_emojis", broken)
+    await boat_icon.load(bot)                                                  # no crash: the server's icon or ⚓
+    assert bot.boat_icon is None

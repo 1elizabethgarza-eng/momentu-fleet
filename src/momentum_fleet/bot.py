@@ -63,6 +63,7 @@ class MomentumBot(commands.Bot):
         self.guild_obj = discord.Object(id=cfg.guild.guild_id)
         self._ready_once = False
         self.startup_problems: list[str] = []
+        self.boat_icon: str | None = None        # the goals card's footer picture (ui/boat_icon.py)
         self.previous_tick = None
 
     @property
@@ -156,6 +157,8 @@ class MomentumBot(commands.Bot):
             return
         self._ready_once = True
         log.info("Connected as %s (DRY_RUN=%s, ENV=%s)", self.user, self.dry_run, self.cfg.env)
+        from .ui import boat_icon
+        await boat_icon.load(self)
         await self.refresh_startup_report()
 
     async def refresh_startup_report(self) -> list[str]:

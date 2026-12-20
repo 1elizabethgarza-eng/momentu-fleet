@@ -165,6 +165,30 @@ def test_images_draw_full_empty_and_long_lists():
     assert wi.crews_png(W1, "Focus", 0, None, None, []).startswith(PNG)
 
 
+def test_so_close_and_headline():
+    def who(name, pct, made=True):
+        return wi.PersonRow(wi.medal_level(Fraction(pct)), name, Fraction(pct), made=made)
+    people = [who("Gold", 93), who("Steffi", 79), who("Liz", 73), who("Soleil", 68), who("Out", 69, made=False)]
+    assert wi.so_close(people) == ["Steffi · 1% from silver", "Soleil · 2% from bronze"]
+    assert wi.so_close([who("Almost", Fraction(899, 10))]) == ["Almost · 1% from gold"]      # never "0% from"
+    assert wi.headline(5, 6) == "5 of 6 made the challenge!"
+    assert wi.headline(6, 6) == "The whole crew made the challenge!" and "fresh start" in wi.headline(0, 4)
+
+
+def test_boat_mates_names_shrink_to_fit():
+    from PIL import Image, ImageDraw
+    d = ImageDraw.Draw(Image.new("RGB", (1, 1)))
+    assert wi._names_font(d, ("Ana", "Ben"), 320) is wi.font(19, True)
+    names = ("Josefine", "chloeyoh", "Steffi B")
+    f = wi._names_font(d, names, 320)
+    assert f is not wi.font(19, True) and sum(d.textlength(n, font=f) + 30 for n in names) <= 320
+
+
+def test_the_logo_pieces_are_there():
+    for name in ("crest", "boat", "wood", "copper"):
+        assert wi._asset(name).width > 50
+
+
 def test_clean_name_drops_emoji_keeps_accents():
     assert wi.clean_name("Luz 🌸 ✨") == "Luz"
     assert wi.clean_name("José María") == "José María"
