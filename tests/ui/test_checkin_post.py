@@ -104,6 +104,9 @@ async def test_one_post_by_the_bot_and_only_the_newest_stays(bot):  # noqa: F811
 
 async def test_posted_with_the_members_name_and_picture(named):
     eid = await enroll(named)
+    (card,) = posts(named)                                            # the new week's goals card, before any check-in
+    assert (card.username, card.avatar_url) == ("Ana", "https://cdn/ana.png") and not card.content
+    assert card.pinned and card.embed and f"mf:trk:upd:{eid}" in ids(card.view)
     await check_in(named, eid, "2027-01-04")
     (first,) = posts(named)
     assert (first.username, first.avatar_url) == ("Ana", "https://cdn/ana.png")

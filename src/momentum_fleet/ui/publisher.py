@@ -125,7 +125,13 @@ class Publisher:
             return existing[1]
         channel = await self.personal_channel(e.guild_id, e.user_id)
         embeds, v, _ = self.render(wd)
-        msg = await channel.send(embeds=embeds, view=v, allowed_mentions=NO_MENTIONS)
+        # with the member's own name and picture, like their check-ins (owner 2026-12-20)
+        msg = await as_member.send(self.bot, channel, e.guild_id, e.user_id, content="", embeds=embeds, view=v,
+                                   allowed_mentions=NO_MENTIONS)
+        if msg is None:
+            msg = await channel.send(embeds=embeds, view=v, allowed_mentions=NO_MENTIONS)
+        else:
+            msg = channel.get_partial_message(msg.id)        # pins go through the bot, not the webhook
         await self._store_and_pin(e, channel, msg, now)
         await self._unpin_previous(e.guild_id, e.user_id, e.week)
         from .intro_ui import delete_goals_nudge
