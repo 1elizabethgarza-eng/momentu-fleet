@@ -162,6 +162,15 @@ async def test_a_hiccup_after_opening_never_opens_a_second_thread(bot):
     assert len(home(bot).threads) == 1 and "two" in thread_msgs(bot)[-1].content
 
 
+async def test_dismiss_clears_the_message_and_is_never_doubled(bot):
+    await notify.to_goals_channel(bot, A, "one")
+    assert [b.label for b in thread_msgs(bot)[-1].view.children] == ["Dismiss"]
+    for label in ("Dismiss", "Skip"):                                   # "Skip": queued before the rename
+        await notify.to_goals_channel(bot, 42, "out", [["🔥 Check Back In", "mf:rc:back:1"], [label, "mf:rc:skip:1"]])
+        back, dismiss = list(home(bot, 42).messages.values())[-1].view.children
+        assert dismiss.label == label and dismiss.style is discord.ButtonStyle.secondary
+
+
 async def test_pending_messages_are_cancelled_without_a_channel(bot):
     now = bot.clock.now()
     for k in ("sent", "pending"):

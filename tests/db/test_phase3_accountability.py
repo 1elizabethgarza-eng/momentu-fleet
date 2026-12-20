@@ -126,7 +126,7 @@ async def test_three_consecutive_misses_escalate_to_lost(repos, setup_svc):
     assert await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{WED}:3") is None
     back = await repos.outbox.get(f"strike:{GUILD}:{USER}:{W1}:{WED}:3:comeback")
     assert back.kind == "dm" and back.payload["content"] == messages.OUT_COMEBACK
-    assert [b[0] for b in back.payload["buttons"]] == [messages.CHECK_BACK_IN, messages.SKIP]
+    assert [b[0] for b in back.payload["buttons"]] == [messages.CHECK_BACK_IN, messages.DISMISS]
     # Lost members get no further reminders or strikes
     assert await a.queue_daily_reminders(chi(2027, 1, 8, 10)) == 0
     assert await a.evaluate_strikes(chi(2027, 1, 8, 12)) == []

@@ -81,10 +81,10 @@ def registration_key(guild_id: int, user_id: int, week: WeekId) -> str:
 
 
 def comeback_buttons(enrollment_id: int) -> list[list[str]]:
-    """🔥 Check Back In / Skip on the out-of-the-challenge message (owner 2026-12-10; Mindset Reset removed 12-12).
+    """🔥 Check Back In / Dismiss on the out-of-the-challenge message (owner 2026-12-10; Mindset Reset removed 12-12).
     Both delete the message; only the member can use them."""
     return [[messages.CHECK_BACK_IN, f"mf:rc:back:{enrollment_id}"],
-            [messages.SKIP, f"mf:rc:skip:{enrollment_id}"]]
+            [messages.DISMISS, f"mf:rc:skip:{enrollment_id}"]]
 
 
 def recovery_buttons(enrollment_id: int) -> list[list[str]]:

@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 import discord
 
+from ..texts import messages
 from . import components as c
 from . import private_thread
 from .publisher import NO_MENTIONS, NoChannelError
@@ -20,12 +21,12 @@ class SkipDelivery(Exception):
     """The message is no longer needed (cancelled, already reported, already enrolled...)."""
 
 
-SKIP_LABEL = "Skip"
+DISMISS_TARGETS = ("mf:msg:skip:", "mf:rc:skip:")   # told by target, so messages queued as "Skip" still work
 
 
 def skip_button(user_id: int) -> list[str]:
-    """Skip on every quiet message in a member's channel: deletes it right away; only that member can use it."""
-    return [SKIP_LABEL, f"mf:msg:skip:{user_id}"]
+    """Dismiss on every quiet message in a member's channel: deletes it right away; only that member can use it."""
+    return [messages.DISMISS, f"mf:msg:skip:{user_id}"]
 
 
 def buttons_view(buttons: Sequence[Sequence[str]], *, gray: bool = False) -> discord.ui.View | None:
@@ -35,7 +36,7 @@ def buttons_view(buttons: Sequence[Sequence[str]], *, gray: bool = False) -> dis
     for label, target in buttons:
         if target.startswith("http"):
             c.link(v, label, target)
-        elif gray or label == SKIP_LABEL or target.startswith("mf:bd:hh:"):   # gray, not purple (owner 2026-12-15)
+        elif gray or target.startswith((*DISMISS_TARGETS, "mf:bd:hh:")):   # gray, not purple (owner 2026-12-15)
             c.button(v, label, target)
         else:
             c.button(v, label, target, style=discord.ButtonStyle.primary)
@@ -70,7 +71,7 @@ async def send_private(bot: MomentumBot, user_id: int, content: str, buttons: Se
 async def to_goals_channel(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = (), *,
                            silent: bool = True, skip: bool = True) -> int:
     """Post in the member's own goals channel with their @name, silent by default (owner 2026-12-12: the red dot,
-    no sound), with a Skip button. Buttons check who presses them. A member without a goals channel gets nothing.
+    no sound), with a Dismiss button. Buttons check who presses them. A member without a goals channel gets nothing.
     With 🔒 My reminders on it goes to their private thread: gray buttons, and cheers as plain text (12-19)."""
     try:
         channel, private = await private_thread.destination(bot, bot.cfg.guild.guild_id, user_id)
@@ -80,7 +81,7 @@ async def to_goals_channel(bot: MomentumBot, user_id: int, content: str, buttons
         content = await private_thread.plain_names(bot, user_id, content)
         buttons, cheers = private_thread.without_cheers(buttons)
         skip = skip and not cheers
-    if skip and not any(label == SKIP_LABEL for label, _ in buttons):
+    if skip and not any(target.startswith(DISMISS_TARGETS) for _, target in buttons):
         buttons = [*buttons, skip_button(user_id)]
     view = buttons_view(buttons, gray=private)
     kwargs = {"allowed_mentions": discord.AllowedMentions(everyone=False, roles=False,

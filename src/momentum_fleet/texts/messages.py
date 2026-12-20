@@ -137,7 +137,7 @@ OUT_COMEBACK = ("🌊 **You're out of this week's challenge, but your week isn't
 OUT_COMEBACK_STRICT = ("🌊 **{date} didn't make it in on time, so you're out of this week's challenge, but your week "
                        "isn't over.** Every missed day you check in late takes a 💀 off. Make them all up for a ⭐.")
 CHECK_BACK_IN = "🔥 Check Back In"
-SKIP = "Skip"
+DISMISS = "Dismiss"   # clears a bot message; was "Skip", which sounded like skipping a check-in (owner 2026-12-19)
 NOT_YOUR_RECOVERY = "These buttons are for the member this message is about. 🙂"
 
 # ------------------------------------------------------------------ strong comebacks (owner request 2026-12-06)

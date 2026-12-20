@@ -598,7 +598,7 @@ async def recovery_skip(bot, interaction, args) -> None:
 
 @route("msg", "skip")
 async def skip_message(bot, interaction, args) -> None:
-    """Skip on any quiet message in a member's channel: deletes it; only that member can use it (owner 2026-12-12)."""
+    """Dismiss on any quiet message in a member's channel: deletes it; only that member can use it (owner 2026-12-12)."""
     if int(args[0]) != interaction.user.id:
         raise UserFacingError(messages.NOT_YOUR_RECOVERY)
     await interaction.response.defer()
