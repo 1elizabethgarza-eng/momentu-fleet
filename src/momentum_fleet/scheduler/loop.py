@@ -26,7 +26,7 @@ from ..db.repos.outbox import OutboxItem
 from ..domain import pause as pause_rules
 from ..domain.calendar import WeekId, format_local, get_zone, local_date, registration_closes
 from ..render.status_board import render_board
-from ..render.theme_post import render_reflection, render_theme_post
+from ..render.theme_post import render_reflection
 from ..texts import messages
 from ..ui import notify
 from ..ui.names import refresh_names
@@ -162,11 +162,7 @@ class Worker:
             await outbox.enqueue(
                 dedupe_key=f"announce:{s.guild_id}:{week}", kind="setup_panel", guild_id=s.guild_id,
                 payload={"week": str(week)}, due=at, now=now, not_after=at + ANNOUNCEMENT_GRACE)
-            theme = await self.bot.setup_svc.theme_for(s.guild_id, week, now, freeze=True)
-            await outbox.enqueue(
-                dedupe_key=f"theme:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
-                payload={"channel_key": "main_board", "content": render_theme_post(week, theme)},
-                not_after=at + ANNOUNCEMENT_GRACE)
+            # the theme is in that post only; main-board had the same text again (owner 2026-12-20)
         repost = panel_repost_due(s.announcement_timezone, now) if s.channel("quick_goals") else None
         if repost:   # quick-goals: the Reminders panel comes back to the bottom each morning (silently)
             day, at = repost

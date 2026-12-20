@@ -5,7 +5,7 @@ import logging
 from datetime import timedelta
 
 import pytest
-from test_flows import GUILD, ROOT, USER, W1, FakeInteraction, enroll_via_ui, ids, press
+from test_flows import GUILD, ROOT, SETUP_CH, USER, W1, FakeInteraction, enroll_via_ui, ids, press
 from test_phase3_flows import chi, make_bot, report
 
 from momentum_fleet.domain.calendar import WeekId
@@ -45,13 +45,14 @@ async def counts(bot):
 # ------------------------------------------------------------------ theme and reflection prompts
 
 
-async def test_theme_posted_in_main_board_with_announcement_even_in_dry_run(bot):
+async def test_theme_is_in_the_new_week_goals_post_only_even_in_dry_run(bot):
+    """Owner 2026-12-20: main-board had the same text again every Sunday."""
     await tick_at(bot, chi(2027, 1, 3, 8))       # Sunday 08:00 Chicago = shared announcement time
     await tick_at(bot, chi(2027, 1, 3, 8, 5))
-    posts = texts(bot, MAIN)
+    assert not texts(bot, MAIN)
     theme = load_library(ROOT / "themes.toml").for_week(WeekId(2027, 1))
-    assert len(posts) == 1
-    assert theme.line in posts[0] and theme.quote in posts[0] and PRINCIPLE in posts[0] and "W01" in posts[0]
+    (panel,) = [m.embed for m in bot.channels[SETUP_CH].messages.values()]
+    assert all(x in panel.description for x in (theme.line, theme.quote, PRINCIPLE)) and "W01" in panel.title
     assert (await bot.repos.themes.get(GUILD, WeekId(2027, 1))).name == theme.name  # frozen for the week
 
 

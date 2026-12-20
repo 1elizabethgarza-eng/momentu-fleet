@@ -556,10 +556,8 @@ async def review(bot, interaction, args) -> None:
     else:
         if res.warnings:
             lines += ["", *[f"ℹ️ {w}" for w in res.warnings[:5]]]
-        if ctx.personal:
-            c.button(v, "Start My Just-for-Me Week", c.cid("su", "confirm"), style=S, emoji="🌱")
-        elif ctx.window_open:
-            c.button(v, "Confirm & Join Weekly Challenge", c.cid("su", "confirm"), style=S, emoji="⚓")
+        if ctx.personal or ctx.window_open:
+            _confirm_button(v, ctx)
         else:
             lines += ["", f"Registration opens {format_local(registration_opens(ctx.week, tz), tz)}. "
                           "Your draft is saved; come back then to confirm."]
@@ -656,12 +654,38 @@ async def keep(bot, interaction, args) -> None:
     await review(bot, interaction, args)
 
 
+def _confirm_button(v: discord.ui.View, ctx: SetupContext) -> None:
+    if ctx.personal:
+        c.button(v, "Start My Just-for-Me Week", c.cid("su", "confirm"), style=S, emoji="🌱")
+    else:
+        c.button(v, "Confirm & Join Weekly Challenge", c.cid("su", "confirm"), style=S, emoji="⚓")
+
+
+async def after_review(bot: MomentumBot, interaction: discord.Interaction, text: str) -> None:
+    """Last week's review is posted: one tap left to confirm the new goals."""
+    ctx = await _ctx(bot, interaction)
+    v = c.view()
+    _confirm_button(v, ctx)
+    c.button(v, "Back to goals", c.cid("su", "back"))
+    await interaction.edit_original_response(embed=_embed(ctx, f"{text}\n\n**Now confirm your new goals** 👇"), view=v)
+
+
 @route("su", "confirm")
 async def confirm(bot, interaction, args) -> None:
     ctx = await _ctx(bot, interaction)
     draft = await _draft(bot, ctx)
     now = bot.clock.now()
     editing = ctx.enrollment is not None
+    if not editing:
+        from . import review_ui
+        last = await review_ui.missing(bot, ctx.guild_id, ctx.user_id, ctx.week)
+        if last is not None:       # required since 2026-12-20: look back first, the draft stays saved
+            v = c.view()
+            c.button(v, review_ui.BUTTON, c.cid("rv", "open", last.id, "su"), style=S, emoji="📝")
+            c.button(v, "Back to goals", c.cid("su", "back"))
+            await interaction.response.edit_message(
+                embed=_embed(ctx, review_ui.FIRST.format(week=last.week.iso_week)), view=v)
+            return
     e = await bot.setup_svc.confirm(ctx, draft, now)
     await interaction.response.edit_message(embed=_embed(ctx, "Saving…"), view=None)
     tz = get_zone(e.timezone)

@@ -77,7 +77,6 @@ REACTIONS_HINT = "React to cheer them on: 🎉 Celebrate · 💪 Keep Going · �
 
 # ------------------------------------------------------------------ main-board theme post and reflection prompts
 
-THEME_POST_TITLE = "{square} **THIS WEEK'S MINDSET: {name}** · {week}"
 REFLECTION_MONDAY = "🧭 **New week, new mindset: {name}.** {square}\n*{quote}*\n{line}"
 REFLECTION_WEDNESDAY = "💭 **Midweek reflection (optional)**\n{question}\nShare in the chat if you like — no pressure."
 REFLECTION_SUNDAY = (

@@ -70,9 +70,9 @@ def note_view(note_id: int, status: str) -> discord.ui.View | None:
     return v
 
 
-def uploaded(interaction: discord.Interaction) -> dict[str, Any] | None:
+def uploaded(interaction: discord.Interaction, field: str = "file") -> dict[str, Any] | None:
     """The attachment submitted in the upload form (raw data from the interaction's resolved attachments)."""
-    ids = c.modal_values(interaction).get("file", "")
+    ids = c.modal_values(interaction).get(field, "")
     resolved = ((interaction.data or {}).get("resolved") or {}).get("attachments") or {}
     for aid in [x for x in ids.split(",") if x]:
         if aid in resolved:

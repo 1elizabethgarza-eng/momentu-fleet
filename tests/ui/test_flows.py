@@ -81,6 +81,9 @@ class FakeChannel:
     def get_partial_message(self, mid):
         return self.messages[mid]
 
+    async def fetch_message(self, mid):
+        return self.messages[mid]
+
 
 class FakeResponse:
     def __init__(self):

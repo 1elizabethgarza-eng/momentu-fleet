@@ -189,10 +189,14 @@ Every Monday after noon the weekly-leaderboard gets two posts, each starting wit
 ## Weekly review 🏁
 
 When you check in for the last day of your week, a small "🏁 Week N done!" message with your totals appears in
-**🔒 My reminders**, with **📝 Write my review**. Three short, optional questions: what went well, what
-didn't, what you'll change next week. It's posted quietly in **weekly-totals-and-review** as a card with your
-picture, each goal with its total and your %. Write again to change it. Anyone can reply under a card, in writing
-or with a voice message (Discord's mic button). Write it to clear that message.
+**🔒 My reminders**, with **📝 Write my review**. Four short questions: what went well, the best moment of your
+week, what was hardest, and your focus for next week. **Answer at least one; one sentence is enough.** You can add
+a photo (optional). It's posted quietly in **weekly-totals-and-review** as a card with your picture, each goal with
+its total and your %, so share only what you want the crew to see. Anyone can reply under a card, in writing or with
+a voice message (Discord's mic button). Posting it clears that message.
+**It's required before your next week:** if you were in last week's challenge and haven't written it, the bot asks for
+it when you confirm your new goals. Your goals stay saved; write it, then tap Confirm. New members, and anyone who
+wasn't in last week's challenge, aren't asked.
 If you didn't get it, it shows up Sunday at 6 PM your time. (The podcast was retired 2026-12-12.)
 
 ## Other helpful commands

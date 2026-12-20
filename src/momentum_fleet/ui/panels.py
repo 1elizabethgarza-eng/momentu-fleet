@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 import discord
 
 from ..domain.calendar import WeekId
+from ..texts.approved import PRINCIPLE
 from . import components as c
 from .publisher import NO_MENTIONS, NoChannelError
 
@@ -24,6 +25,7 @@ def setup_panel_embed(week: WeekId, theme, joined: list[tuple[int, int | None]] 
         "**SET YOUR WEEKLY GOALS**",
         "Registration is open from **Sunday 12:00 AM until Monday 11:59 AM, your local time**.",
         "Tap the button to set up privately. Joining is your choice each week.",
+        f"*{PRINCIPLE}*",              # from the main-board theme post, gone since 2026-12-20 (same text twice)
         "",
         *whos_in(week, joined or []),
     ])

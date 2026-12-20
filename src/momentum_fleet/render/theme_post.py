@@ -1,21 +1,9 @@
-"""Weekly mindset post for main-board (master spec §4) and the optional reflection prompts."""
+"""The optional reflection prompts (the weekly theme itself is in the new-week-goals post)."""
 
 from __future__ import annotations
 
-from ..domain.calendar import WeekId
 from ..domain.themes import Theme
 from ..texts import community
-from ..texts.approved import PRINCIPLE
-
-
-def render_theme_post(week: WeekId, theme: Theme) -> str:
-    return "\n".join([
-        community.THEME_POST_TITLE.format(square=theme.square, name=theme.name.upper(), week=week.short),
-        f"{theme.square} *{theme.quote}*",
-        theme.line,
-        "",
-        f"_{PRINCIPLE}_",
-    ])
 
 
 def render_reflection(slot: str, theme: Theme) -> str | None:

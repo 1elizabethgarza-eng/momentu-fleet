@@ -494,16 +494,17 @@ async def publish(bot, interaction, args) -> None:
     await interaction.response.defer()
     result = await bot.checkin_svc.publish(ed)
     receipt_url = None
+    from . import review_ui
     try:
         if result.created:   # new check-in: one post below the day's photos, the summary and the goals card
             receipt_url = await bot.publisher.post_checkin(ed.enrollment.id, ed.day)
             await clear_missed_notices(bot, ed.enrollment, ed.day)
-            from . import review_ui
             if review_ui.is_last_day(ed.enrollment, ed.day):   # week done: silent "Write my review" offer
                 await review_ui.offer(bot, ed.enrollment)
         else:
             receipt_url = await bot.publisher.post_receipt(ed.enrollment.id, ed.day, corrected=True)
             await bot.publisher.refresh_tracker(ed.enrollment.id)
+        await review_ui.refresh_totals(bot, ed.enrollment)     # review already written: its totals stay right
         await plan_ui.after_publish(bot, ed.enrollment, ed.day, result.created)   # orange plan card under 100%
     except Exception:
         log.exception("Check-in %s/%s saved but the Discord update failed", ed.enrollment.id, ed.day)

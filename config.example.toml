@@ -50,3 +50,5 @@ reminder_threads = []
 # Check-ins are posted with the member's own name and picture (through a webhook) instead of the bot's.
 # Needs Manage Webhooks; without it the bot posts as itself.
 checkins_as_member = false
+# Members write last week's short review before they confirm a new week's goals.
+review_required = true
