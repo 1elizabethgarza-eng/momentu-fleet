@@ -172,7 +172,7 @@ class TrackerService:
         """Under My Progress on the goals card (owner 2026-12-10/12), all weekly %:
         Crew Goals = average of everyone still in; ⛵ Your Boat = the boat's average, ranked against the other boats
         (🥇🥈🥉 for the top three, ties share the rank); then the boat-mates' channels with ⛵ checked in / ⏳ not
-        yet / ➖ rest day / 🛟 out / ⭐ out, every missed day made up. People who are out don't count in averages or ranks.
+        yet / 😴 rest day / 🛟 out / ⭐ out, every missed day made up. People who are out don't count in averages or ranks.
         Not for "just for me" weeks."""
         if e.personal:
             return ()
@@ -192,7 +192,7 @@ class TrackerService:
                 lines.append(f"{progress_bar(float(avg), theme)}  {format_percent(avg, 0)} · "
                              f"**⛵ Your Boat {rank_label(rank)}**")
             status = await self.open_status(e.guild_id, e.week, now)
-            icons = {"done": "⛵", "due": "⏳", "rest": "➖", "out": "🛟", "back": "⭐"}  # owner 2026-12-09/12
+            icons = {"done": "⛵", "due": "⏳", "rest": "😴", "out": "🛟", "back": "⭐"}  # owner 2026-12-09/12
             shown = dict(status)
             for u in [e.user_id, *crew]:
                 if u not in shown:

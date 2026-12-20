@@ -413,7 +413,7 @@ class Sim:
                     prob.append(f"non-joiner {p.uid} got no registration reminder")
         # public channels
         status_ch, board_ch = self.chans[CHANNELS["daily_status"]], self.chans[CHANNELS["weekly_leaderboard"]]
-        note = "on a boat or solo"      # the small line under "## Monday Check-ins · 5/6"
+        note = "· Everyone with a goals card"      # the small line under "## Monday Check-ins · 5/6"
         boards = [m for m in status_ch.messages.values() if m.content and note in m.content]
         boat = "## ⛵ Boat Challenge"
         challenge = [m for m in status_ch.messages.values() if m.content and m.content.startswith(boat)]

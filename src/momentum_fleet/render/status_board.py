@@ -40,7 +40,7 @@ NOT_YET = "⏳"
 MISSED = "👀"
 OUT = "🛟"
 MADE_UP = "⭐"
-REST = "➖"
+REST = "😴"   # was ➖, hard to see on a dark phone (owner 2026-12-19)
 MAX_MARKS = 7
 SECTIONS = (
     (BoardStatus.CHECKED_IN,),
@@ -69,7 +69,7 @@ def _name(r: BoardRow) -> str:
     return f"{who} {STRICT_BADGE}" if r.strict else who
 
 
-BOARD_NOTE = "Everyone with a goals card this week, on a boat or solo"
+BOARD_NOTE = "Everyone with a goals card"   # fits one line on a phone
 
 
 def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limit: int = CONTENT_MAX) -> list[str]:

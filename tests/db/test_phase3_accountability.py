@@ -208,7 +208,7 @@ async def test_board_categories(repos, setup_svc):
     assert {r.status for r in await a.board_rows(THU, chi(2027, 1, 5, 12))} == {BoardStatus.UPCOMING}
     text = "\n".join(render_board(MON, await a.board_rows(MON, chi(2027, 1, 5, 12)), board_tz_label="America/Chicago"))
     assert text.splitlines()[:2] == ["## Monday Check-ins · 1/2",
-                                      "-# Jan 4 · Everyone with a goals card this week, on a boat or solo"]
+                                      "-# Jan 4 · Everyone with a goals card"]
     assert any(x.startswith("✅ <") for x in text.splitlines()) and any(x.startswith("👀 <") for x in text.splitlines())
     assert "deadline" not in text and "enrolled" not in text                    # no explanations (owner 2026-12-09)
 

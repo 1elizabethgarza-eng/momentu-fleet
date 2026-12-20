@@ -73,7 +73,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **Crew Goals**: the average weekly % of everyone still in the challenge.
 - **⛵ Your Boat**: your boat's average weekly %, and its place among all the boats (🥇🥈🥉 for the top three,
   then 4th, 5th…; ties share a place; people who are out don't count). Then links to your boat-mates' channels
-  (⛵ checked in, ⏳ not yet, ➖ rest day, 🛟 out of this week's challenge, ⭐ out but made every missed day up).
+  (⛵ checked in, ⏳ not yet, 😴 rest day, 🛟 out of this week's challenge, ⭐ out but made every missed day up).
 - At the end of the title, your own status, the same marks as #who-checked-in: ✅ checked in, ⏳ still time, 👀 one per
   missed check-in, 🛟 out of the challenge, ⭐ out but every missed day made up.
 - Before Monday's boats are made, ⛵ My Boat says boats are made every Monday around 1 PM.
@@ -81,7 +81,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **⚓ Set Up Next Week** appears on Sunday (until Monday noon) if you haven't joined the next week yet.
 - Your **personal emoji** sits at the top left of your card (⚓ until you pick one).
 - The **#who-checked-in** board, titled by day (like "Thursday Check-ins · 5/5"; posted silently at midnight Central, updated through the day),
-  lists everyone with a goals card that week, on a boat or solo (a late joiner's "just for me" week): ✅ checked in, ⏳ still has time, 👀 one per missed check-in, ➖ rest day, 🛟 out of
+  lists everyone with a goals card that week, on a boat or solo (a late joiner's "just for me" week): ✅ checked in, ⏳ still has time, 👀 one per missed check-in, 😴 rest day, 🛟 out of
   the challenge, ⭐ out but made every missed day up. Each late check-in takes one 👀 off
   (it stays marked late, and being out stays out). The count in its title (like 5/8) is everyone who checked in
   out of everyone due that day.
@@ -135,7 +135,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   dismiss it, or on Thursday at 9 PM.
 - Strict members share a boat.
 - Boats stay the same all week, in both modes. If someone loses the challenge, withdraws or pauses, nobody is
-  moved: their buddies keep seeing them on the card with 🛟 (out) or ➖ (pause/rest).
+  moved: their buddies keep seeing them on the card with 🛟 (out) or 😴 (pause/rest).
   When someone goes out, only their boat-mates get a quiet note asking them to say hi in that person's channel.
 - Everyone who joins the challenge on time (by Monday noon) gets a boat; it isn't optional. Your boat-mates
   just show up on your card, so there's nothing extra you have to do.
