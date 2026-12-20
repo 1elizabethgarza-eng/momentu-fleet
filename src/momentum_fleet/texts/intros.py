@@ -36,7 +36,7 @@ EDIT_SAVED = "✅ Your intro is updated everywhere it's posted."
 NO_INTRO_YET = "You don't have an intro yet. Use **/intro** to write one."
 NOT_YOURS = "Only the member who wrote this intro can edit it. 🙂"
 
-ADMIN_NEW = "🆕 New member: {member} created {channel} and posted their intro."
-ADMIN_FAILED = ("⚠️ {member} wrote their intro but I couldn't create their channel: {error}\n"
+ADMIN_NEW = "🆕 New member: **{member}** created {channel} and posted their intro."
+ADMIN_FAILED = ("⚠️ **{member}** wrote their intro but I couldn't create their channel: {error}\n"
                 "Give the bot **Manage Channels** on the My Goals category, then ask them to tap Get Started again "
                 "(or create a channel and use `/admin bind-member`).")

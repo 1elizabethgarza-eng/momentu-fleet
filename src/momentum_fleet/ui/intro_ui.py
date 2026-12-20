@@ -30,7 +30,7 @@ from ..domain.intros import (
     hope_labels,
     unique_name,
 )
-from ..render.layout import AVATARS, mention
+from ..render.layout import AVATARS
 from ..texts import intros as txt
 from . import components as c
 from .notify import post_to_id
@@ -65,6 +65,13 @@ def _display(interaction: discord.Interaction) -> str:
 def card_name(intro: Intro, display: str) -> str:
     """The name the member gave in their intro, else their Discord name."""
     return intro.name or intro.channel_name or display
+
+
+def plain_name(intro: Intro, display: str) -> str:
+    """A brand-new member's name, safe to put in a message. Never a tag: it shows as
+    "@unknown-user" to anyone whose app hasn't loaded them, and the bot learns their server name only later
+    (owner 2026-12-20)."""
+    return discord.utils.escape_markdown(card_name(intro, display))
 
 
 def card_embed(intro: Intro, name: str, channel_id: int | None, month_lines: list[str] | None = None,
@@ -187,11 +194,11 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
     display = card_name(intro, display)
     months = await month_lines(bot, gid, uid)
     pe = await bot.repos.members.personal_emoji(gid, uid)
-    embed, who = card_embed(intro, display, own, months, pe), mention(uid)
+    embed = card_embed(intro, display, own, months, pe)        # no text above it: the card says "Meet {name}"
     refs: dict[str, int | None] = {}
     link = None
     if own and (not intro.card_message_id or intro.card_channel_id != own):   # none yet, or the channel was replaced
-        msg = await (await _channel(bot, own)).send(who, embed=embed, view=card_view(uid, bool(months)),
+        msg = await (await _channel(bot, own)).send(embed=embed, view=card_view(uid, bool(months)),
                                                     allowed_mentions=NO_MENTIONS)
         refs.update(card_channel_id=own, card_message_id=msg.id)
         link = msg.jump_url
@@ -204,7 +211,7 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
     s = await bot.repos.guilds.get(gid)
     intro_ch = s.channel("introductions") if s else 0
     if intro_ch and not intro.intro_message_id:
-        msg = await (await _channel(bot, intro_ch)).send(who, embed=card_embed(intro, display, own, months, pe),
+        msg = await (await _channel(bot, intro_ch)).send(embed=card_embed(intro, display, own, months, pe),
                                                          view=card_view(uid, bool(months)),
                                                          allowed_mentions=NO_MENTIONS)
         refs.update(intro_channel_id=intro_ch, intro_message_id=msg.id)
@@ -212,10 +219,9 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
     await bot.repos.intros.set_refs(gid, uid, now, **refs)
     board = s.channel("main_board") if s else 0
     if welcome and board and not intro.welcome_message_id and link:
-        text = txt.WELCOME.format(member=who, link=link, channel=f"<#{own}>" if own else "their channel")
-        msg = await (await _channel(bot, board)).send(
-            text, allowed_mentions=discord.AllowedMentions(everyone=False, roles=False,
-                                                           users=[discord.Object(id=uid)]))
+        text = txt.WELCOME.format(member=plain_name(intro, display), link=link,
+                                  channel=f"<#{own}>" if own else "their channel")
+        msg = await (await _channel(bot, board)).send(text, allowed_mentions=NO_MENTIONS)
         await bot.repos.intros.set_refs(gid, uid, now, welcome_message_id=msg.id)
     return link
 
@@ -265,7 +271,7 @@ async def refresh_cards(bot: MomentumBot, intro: Intro, display: str) -> None:
             continue
         try:
             await (await _channel(bot, ch_id)).get_partial_message(msg_id).edit(
-                embed=card_embed(intro, card_name(intro, display), own, months, pe),
+                content=None, embed=card_embed(intro, card_name(intro, display), own, months, pe),
                 view=card_view(intro.user_id, bool(months)))
         except discord.NotFound:                                      # deleted: forget it so post_cards re-posts it
             log.info("Intro card %s is gone; it will be posted again", msg_id)
@@ -335,13 +341,13 @@ async def _finish(bot: MomentumBot, interaction: discord.Interaction, intro: Int
             try:
                 await create_personal_channel(bot, gid, uid, intro.channel_name, display)
             except ChannelError as exc:
-                await _alert(bot, gid, txt.ADMIN_FAILED.format(member=mention(uid), error=exc))
+                await _alert(bot, gid, txt.ADMIN_FAILED.format(member=plain_name(intro, display), error=exc))
                 await reply(interaction, txt.CHANNEL_FAILED)
                 return
         await post_cards(bot, await bot.repos.intros.get(gid, uid), display, welcome=True)
         member = await bot.repos.members.get(gid, uid)
         channel = f"<#{member.personal_channel_id}>"
-        await _alert(bot, gid, txt.ADMIN_NEW.format(member=mention(uid), channel=channel))
+        await _alert(bot, gid, txt.ADMIN_NEW.format(member=plain_name(intro, display), channel=channel))
         await reply(interaction, txt.CREATED.format(channel=channel), view=_continue_view())
     finally:
         _busy.discard(uid)

@@ -169,3 +169,4 @@ def test_clean_name_drops_emoji_keeps_accents():
     assert wi.clean_name("Luz 🌸 ✨") == "Luz"
     assert wi.clean_name("José María") == "José María"
     assert wi.clean_name("🔥🔥") == "Member"
+    assert wi.clean_name("𝕊𝕠𝕝𝕖𝕚𝕝") == "Soleil"          # was "Member" on the pictures (2026-12-20)

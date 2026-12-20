@@ -120,8 +120,10 @@ async def test_new_member_intro_creates_channel_cards_and_welcome(bot):
     (copy,) = msgs(bot, INTROS)
     assert copy.embed.description == card.embed.description and not copy.pinned
     (welcome,) = msgs(bot, BOARD)
-    assert f"Welcome to Momentum Crew, <@{NEW}>" in welcome.content and copy.jump_url in welcome.content
-    assert [u.id for u in welcome.allowed_mentions.users] == [NEW]
+    assert "**Welcome to Momentum Crew, Liz G!!!**" in welcome.content and copy.jump_url in welcome.content
+    # Names, never tags: a tag shows as "@unknown-user" to anyone whose app hasn't loaded them (owner 2026-12-20).
+    assert not any("<@" in (m.content or "") for c in (ch.id, INTROS, BOARD, ALERT) for m in msgs(bot, c))
+    assert not card.content and not copy.content
     assert any("New member" in m.content and f"<#{ch.id}>" in m.content for m in msgs(bot, ALERT))
 
     i = await press(bot, "mf:gs:open")                               # Continue → the time zone pick list

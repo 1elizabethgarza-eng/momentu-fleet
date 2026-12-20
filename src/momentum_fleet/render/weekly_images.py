@@ -85,8 +85,10 @@ class CrewRow:
 
 
 def clean_name(name: str) -> str:
-    """Drop characters the fonts can't draw (emoji, symbols), keep letters and accents."""
-    kept = "".join(ch for ch in name if ord(ch) <= 0xFFFF and unicodedata.category(ch)[0] in "LNPZM")
+    """Drop characters the fonts can't draw (emoji, symbols), keep letters and accents. Fancy letters (𝕊𝕠𝕝𝕖𝕚𝕝) become
+    plain ones."""
+    plain = unicodedata.normalize("NFKC", name)
+    kept = "".join(ch for ch in plain if ord(ch) <= 0xFFFF and unicodedata.category(ch)[0] in "LNPZM")
     return " ".join(kept.split()) or "Member"
 
 
