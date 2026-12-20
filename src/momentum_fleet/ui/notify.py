@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import discord
 
 from . import components as c
+from . import private_thread
 from .publisher import NO_MENTIONS, NoChannelError
 
 if TYPE_CHECKING:
@@ -27,14 +28,14 @@ def skip_button(user_id: int) -> list[str]:
     return [SKIP_LABEL, f"mf:msg:skip:{user_id}"]
 
 
-def buttons_view(buttons: Sequence[Sequence[str]]) -> discord.ui.View | None:
+def buttons_view(buttons: Sequence[Sequence[str]], *, gray: bool = False) -> discord.ui.View | None:
     if not buttons:
         return None
     v = c.view(timeout=None)
     for label, target in buttons:
         if target.startswith("http"):
             c.link(v, label, target)
-        elif label == SKIP_LABEL or target.startswith("mf:bd:hh:"):   # gray, not purple (owner 2026-12-15)
+        elif gray or label == SKIP_LABEL or target.startswith("mf:bd:hh:"):   # gray, not purple (owner 2026-12-15)
             c.button(v, label, target)
         else:
             c.button(v, label, target, style=discord.ButtonStyle.primary)
@@ -69,14 +70,19 @@ async def send_private(bot: MomentumBot, user_id: int, content: str, buttons: Se
 async def to_goals_channel(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = (), *,
                            silent: bool = True, skip: bool = True) -> int:
     """Post in the member's own goals channel with their @name, silent by default (owner 2026-12-12: the red dot,
-    no sound), with a Skip button. Buttons check who presses them. A member without a goals channel gets nothing."""
+    no sound), with a Skip button. Buttons check who presses them. A member without a goals channel gets nothing.
+    With 🔒 My reminders on it goes to their private thread: gray buttons, and cheers as plain text (12-19)."""
     try:
-        channel = await bot.publisher.personal_channel(bot.cfg.guild.guild_id, user_id)
+        channel, private = await private_thread.destination(bot, bot.cfg.guild.guild_id, user_id)
     except NoChannelError as exc:
         raise SkipDelivery(str(exc)) from exc
+    if private:
+        content = await private_thread.plain_names(bot, user_id, content)
+        buttons, cheers = private_thread.without_cheers(buttons)
+        skip = skip and not cheers
     if skip and not any(label == SKIP_LABEL for label, _ in buttons):
         buttons = [*buttons, skip_button(user_id)]
-    view = buttons_view(buttons)
+    view = buttons_view(buttons, gray=private)
     kwargs = {"allowed_mentions": discord.AllowedMentions(everyone=False, roles=False,
                                                           users=[discord.Object(id=user_id)]), "silent": silent}
     if view is not None:
@@ -89,8 +95,8 @@ async def to_goals_channel(bot: MomentumBot, user_id: int, content: str, buttons
 async def delete_sent(bot: MomentumBot, user_id: int, dedupe_keys: Sequence[str]) -> int:
     """Delete delivered messages from the member's goals channel (reminders once done, owner 2026-12-12).
     Pending ones are cancelled instead. Never raises."""
-    n, channel = 0, None
-    now = bot.clock.now()
+    n, places = 0, None
+    gid, now = bot.cfg.guild.guild_id, bot.clock.now()
     for key in dedupe_keys:
         item = await bot.repos.outbox.get(key)
         if item is None:
@@ -101,11 +107,18 @@ async def delete_sent(bot: MomentumBot, user_id: int, dedupe_keys: Sequence[str]
         if item.status != "sent" or not item.result_message_id:
             continue
         try:
-            channel = channel or await bot.publisher.personal_channel(bot.cfg.guild.guild_id, user_id)
-            await channel.get_partial_message(item.result_message_id).delete()
-            n += 1
-        except (discord.HTTPException, NoChannelError, KeyError):
-            pass                                    # already gone
+            if places is None:                      # their thread, then the channel (sent before it was on)
+                thread = await private_thread.existing(bot, gid, user_id)
+                places = [p for p in (thread, await bot.publisher.personal_channel(gid, user_id)) if p is not None]
+        except (discord.HTTPException, NoChannelError):
+            continue                                # nowhere to look; later pending ones still get cancelled
+        for place in places:
+            try:
+                await place.get_partial_message(item.result_message_id).delete()
+                n += 1
+                break
+            except (discord.HTTPException, KeyError):
+                continue                            # not here, or already gone
     return n
 
 

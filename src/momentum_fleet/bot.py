@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import timedelta
 
@@ -55,6 +56,7 @@ class MomentumBot(commands.Bot):
         self.cfg = cfg
         self.clock: Clock = clock or SystemClock()
         self.db: Database | None = None
+        self.reminder_thread_lock = asyncio.Lock()
         self.repos: Repos
         self.members_svc: MemberService
         self.admin_svc: AdminService

@@ -42,3 +42,7 @@ proof_latest_post = false
 # Podcast answers in a "Drop your voice note here" thread (Discord voice messages or text). Needs the privileged
 # Message Content intent: switch it on in the Discord Developer Portal FIRST, then set this to true and restart.
 voice_thread = false
+
+# 🔒 My reminders: the bot's reminders and cheers go to a private thread in the member's own channel.
+# A list of member IDs (pilot), or true for everyone. Needs Create Private Threads and Send Messages in Threads.
+reminder_threads = []

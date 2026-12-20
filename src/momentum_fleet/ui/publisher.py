@@ -14,6 +14,7 @@ from ..render import tracker as tracker_render
 from ..render.layout import AVATARS, mention
 from ..services.tracker_svc import WeekData
 from . import components as c
+from . import private_thread
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
@@ -130,6 +131,7 @@ class Publisher:
             await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now, pinned=True)
         except discord.HTTPException as exc:
             log.warning("Could not pin tracker %s: %s", e.id, exc)
+        await private_thread.remove_pin_notice(self.bot, e.user_id, msg)
         await self._unpin_previous(e.guild_id, e.user_id, e.week)
         from .intro_ui import delete_goals_nudge
         await delete_goals_nudge(self.bot, e.guild_id, e.user_id)     # goals are set: the new-member button goes
@@ -169,6 +171,7 @@ class Publisher:
             await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now, pinned=True)
         except discord.HTTPException as exc:
             log.warning("Could not pin tracker %s: %s", e.id, exc)
+        await private_thread.remove_pin_notice(self.bot, e.user_id, msg)
         try:
             old = self.bot.get_channel(ref[0]) or await self.bot.fetch_channel(ref[0])
             await old.get_partial_message(ref[1]).delete()  # type: ignore[union-attr]

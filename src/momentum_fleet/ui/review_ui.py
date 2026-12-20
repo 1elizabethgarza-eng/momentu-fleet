@@ -77,7 +77,8 @@ async def offer(bot: MomentumBot, e: Enrollment) -> bool:
     c.button(v, BUTTON, c.cid("rv", "open", e.id), style=discord.ButtonStyle.success, emoji="📝")
     # no Skip button (owner 2026-12-13: people skipped it); rv:skip stays for offers already posted
     try:
-        channel = await bot.publisher.personal_channel(e.guild_id, e.user_id)
+        from .private_thread import destination
+        channel, _ = await destination(bot, e.guild_id, e.user_id)
         msg = await channel.send(OFFER_TEXT.format(week=e.week.iso_week, totals=await totals(bot, e)), view=v,
                                  silent=True, allowed_mentions=NO_MENTIONS)
     except Exception as exc:   # no channel or no access: try again on the next sweep

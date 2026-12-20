@@ -110,7 +110,8 @@ async def after_publish(bot: MomentumBot, e: Enrollment, day: date, created: boo
         return
     if existing is not None:
         return
-    channel = await bot.publisher.personal_channel(e.guild_id, e.user_id)
+    from .private_thread import destination
+    channel, _ = await destination(bot, e.guild_id, e.user_id)
     msg = await channel.send(embed=card(day, None), view=card_view(e.id, day, False), silent=True,
                              allowed_mentions=NO_MENTIONS)
     await bot.repos.plans.create(e.id, day, msg.channel.id, msg.id, now)

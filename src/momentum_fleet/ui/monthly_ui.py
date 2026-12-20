@@ -399,8 +399,9 @@ async def deliver(bot: MomentumBot, payload: dict) -> int:
         text, v = await review_message(bot, gid, uid, payload["month"], bot.clock.now().astimezone(tz).date())
         if not text:
             raise SkipDelivery("no monthly goals ran that month")
-    channel = await bot.publisher.personal_channel(gid, uid)
-    msg = await channel.send(f"<@{uid}>\n{text}", view=v, allowed_mentions=discord.AllowedMentions(
+    from .private_thread import destination
+    channel, private = await destination(bot, gid, uid)
+    msg = await channel.send(f"<@{uid}>\n{text}", view=v, silent=private, allowed_mentions=discord.AllowedMentions(
         everyone=False, roles=False, users=[discord.Object(id=uid)]))
     return msg.id
 
