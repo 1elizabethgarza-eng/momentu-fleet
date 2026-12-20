@@ -572,13 +572,14 @@ async def review(bot, interaction, args) -> None:
     elif conflicts:
         lines += ["", "**Scheduled habits on your check-in rest days:**",
                   *[f"• {g.title} ({format_days(g.eligible_days - draft.active_days)})" for g in conflicts],
-                  "Keep them and report those days later, or edit the goal's days."]
-        c.button(v, "Keep & report later", c.cid("su", "keep"), style=P)
+                  "Tap **✅ Keep them** to report those days later, or edit the goal's days."]
+        # owner 2026-12-20: one row each, short names: on phones a full row cut it to "Keep ..."
+        c.button(v, "Keep them", c.cid("su", "keep"), style=P, emoji="✅", row=0)
     else:
         if res.warnings:
             lines += ["", *[f"ℹ️ {w}" for w in res.warnings[:5]]]
         if ctx.personal or ctx.window_open:
-            _confirm_button(v, ctx)
+            _confirm_button(v, ctx, row=0)
         else:
             lines += ["", f"Registration opens {format_local(registration_opens(ctx.week, tz), tz)}. "
                           "Your draft is saved; come back then to confirm."]
@@ -590,17 +591,17 @@ async def review(bot, interaction, args) -> None:
         c.select(v, c.cid("su", "photo"), [(f"📷 {g.title}", g.lineage_key, "Ticked = needs a photo")
                                            for g in draft.goals[:25]],
                  placeholder="📷 Photo goals: untick the ones that don't need a photo", multi=True,
-                 defaults=[g.lineage_key for g in photo])
+                 defaults=[g.lineage_key for g in photo], row=3)
     if draft.strict:   # late joiners too (owner 2026-12-09): plan cards, no challenge to lose
-        c.button(v, "Turn off Strict mode", c.cid("su", "strict", "0"), emoji="⚔️")
+        c.button(v, "Turn off Strict mode", c.cid("su", "strict", "0"), emoji="⚔️", row=1)
     else:
-        c.button(v, "Turn on Strict mode", c.cid("su", "strict", "1"), style=D, emoji="⚔️")
+        c.button(v, "Turn on Strict mode", c.cid("su", "strict", "1"), style=D, emoji="⚔️", row=1)
     if not ctx.personal and await bot.buddy_svc.enabled():
-        c.button(v, "Big why", c.cid("bd", "why", "su"), emoji="💭")
-    c.button(v, "Quote for the week", c.cid("su", "quote"), emoji="✍️")     # optional (owner 2026-12-09)
+        c.button(v, "Big why", c.cid("bd", "why", "su"), emoji="💭", row=1)
+    c.button(v, "Quote for the week", c.cid("su", "quote"), emoji="✍️", row=2)     # optional (owner 2026-12-09)
     if not quote and await bot.repos.members.last_quote(ctx.guild_id, ctx.user_id, str(ctx.week)):
-        c.button(v, "Last week's quote", c.cid("su", "quoterep"), emoji="🔁")
-    c.button(v, "Back to goals", c.cid("su", "back"))
+        c.button(v, "Last week's quote", c.cid("su", "quoterep"), emoji="🔁", row=2)
+    c.button(v, "Back to goals", c.cid("su", "back"), emoji="↩️", row=4)
     await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
 
 
@@ -675,11 +676,11 @@ async def keep(bot, interaction, args) -> None:
     await review(bot, interaction, args)
 
 
-def _confirm_button(v: discord.ui.View, ctx: SetupContext) -> None:
+def _confirm_button(v: discord.ui.View, ctx: SetupContext, row: int | None = None) -> None:
     if ctx.personal:
-        c.button(v, "Start My Just-for-Me Week", c.cid("su", "confirm"), style=S, emoji="🌱")
+        c.button(v, "Start My Just-for-Me Week", c.cid("su", "confirm"), style=S, emoji="🌱", row=row)
     else:
-        c.button(v, "Confirm & Join Weekly Challenge", c.cid("su", "confirm"), style=S, emoji="⚓")
+        c.button(v, "Confirm & Join Weekly Challenge", c.cid("su", "confirm"), style=S, emoji="⚓", row=row)
 
 
 async def next_goals_view(bot: MomentumBot, guild_id: int, user_id: int) -> discord.ui.View | None:

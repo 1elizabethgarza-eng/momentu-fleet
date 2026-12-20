@@ -451,3 +451,27 @@ async def test_proof_members_pick_which_goals_need_a_photo(bot):
     keys = {g.title: g.lineage_key for g in ed.goals}
     await bot.checkin_svc.mark(ed, [keys["Gym"], keys["Read"]], EntryStatus.DONE)
     assert [g.title for g in ed.missing_proof()] == ["Gym"]        # Read was unticked: no photo asked
+
+
+async def test_rest_day_habits_keep_button_has_its_own_row(bot):
+    """Owner 2026-12-20: on a phone the full first row cut "Keep & report later" to "Keep ...". Now the main button
+    is alone on top, every row has at most 2 buttons, and Back is at the bottom."""
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    await press(bot, "mf:su:days:weekdays")
+    for title in ("Gym", "Read"):
+        await press(bot, "mf:su:addm:habit", modal=True,
+                    fields={"title": title, "emoji": "", "group": "", "spec": "every day", "description": ""})
+    i = await press(bot, "mf:su:review")
+    assert "Scheduled habits on your check-in rest days" in i.last() and "✅ Keep them" in i.last()
+    rows: dict[int, list] = {}
+    for x in i.view().children:
+        rows.setdefault(x.row, []).append(x)
+    assert [getattr(x, "custom_id", "") for x in rows[0]] == ["mf:su:keep"] and rows[0][0].label == "Keep them"
+    assert all(len(r) <= 2 for r in rows.values())
+    assert rows[max(rows)][-1].custom_id == "mf:su:back"
+    i = await press(bot, "mf:su:keep")                                 # then the green confirm, alone on top
+    rows = {}
+    for x in i.view().children:
+        rows.setdefault(x.row, []).append(x)
+    assert [x.custom_id for x in rows[0]] == ["mf:su:confirm"]
