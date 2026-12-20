@@ -80,6 +80,30 @@ def register(bot: MomentumBot) -> None:
             extra = " The ⏰ Reminders panel is posted and pinned there."
         await interaction.response.send_message(f"Saved: **{role.value}** → {channel.mention}.{extra}", ephemeral=True)
 
+    @group.command(name="intro-forum", description="Move everyone's introductions into a forum, silently")
+    @app_commands.describe(forum="The new introductions forum", only_me="Yes = try it with just your own intro first")
+    @app_commands.check(admin_check)
+    async def intro_forum_cmd(interaction: discord.Interaction, forum: discord.ForumChannel, only_me: bool) -> None:
+        from . import intro_forum
+        from .publisher import NO_MENTIONS
+        miss = intro_forum.missing_permissions(forum, interaction.guild.me)
+        if miss:
+            await interaction.response.send_message(
+                f"Nothing changed yet. In {forum.mention} → Edit Channel → Permissions, give Captain Momentum: "
+                f"**{', '.join(miss)}**. Then run this again.", ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        if not only_me:                   # first, so an intro written meanwhile goes to the forum too
+            await bot.admin_svc.set_channel(interaction.guild_id, interaction.user.id, "introductions", forum.id,
+                                            bot.clock.now(), "introductions forum")
+        done, failed = await intro_forum.move(bot, forum, interaction.user.id if only_me else None)
+        text = f"✅ {done} intro{'' if done == 1 else 's'} posted in {forum.mention}. Nobody was pinged."
+        if failed:
+            text += f"\n⚠️ Not posted: {', '.join(failed)}. Run this again to retry just those."
+        if not only_me:
+            text += "\nNew intros go there from now on. The old channel is untouched."
+        await interaction.followup.send(text, ephemeral=True, allowed_mentions=NO_MENTIONS)
+
     @group.command(name="setting", description="Change a schedule or limit setting")
     @app_commands.choices(name=[app_commands.Choice(name=k, value=k) for k in EDITABLE_SETTINGS])
     @app_commands.check(admin_check)

@@ -21,6 +21,8 @@ class Intro:
     main_goal: str = ""
     hopes: tuple[str, ...] = ()    # keys from domain.intros.HOPES
     extra: str = ""                # "anything else you'd like to share"
+    interests: tuple[str, ...] = ()   # keys from domain.intros.INTERESTS (optional)
+    loves: str = ""                # "things I love", free text (optional)
     card_channel_id: int | None = None
     card_message_id: int | None = None
     intro_channel_id: int | None = None
@@ -38,7 +40,21 @@ class IntroRepo:
             return None
         return Intro(r["guild_id"], r["user_id"], r["channel_name"], name=r["name"], location=r["location"],
                      main_goal=r["main_goal"], hopes=tuple(h for h in r["hopes"].split(",") if h), extra=r["extra"],
+                     interests=tuple(i for i in r["interests"].split(",") if i), loves=r["loves"],
                      **{c: r[c] for c in REF_COLUMNS})
+
+    async def everyone(self, guild_id: int) -> list[Intro]:
+        """Every intro, the oldest first."""
+        rows = await self.db.fetchall("SELECT user_id FROM member_intro WHERE guild_id = ? ORDER BY created_at, user_id",
+                                      (guild_id,))
+        return [i for r in rows if (i := await self.get(guild_id, r["user_id"])) is not None]
+
+    async def set_interests(self, guild_id: int, user_id: int, now: datetime, interests: tuple[str, ...],
+                            loves: str) -> None:
+        async with self.db.transaction():
+            await self.db.execute("UPDATE member_intro SET interests = ?, loves = ?, updated_at = ? "
+                                  "WHERE guild_id = ? AND user_id = ?",
+                                  (",".join(interests), loves, ts(now), guild_id, user_id))
 
     async def save(self, guild_id: int, user_id: int, now: datetime, *, name: str, location: str, main_goal: str,
                    hopes: tuple[str, ...], extra: str, channel_name: str | None = None) -> Intro:

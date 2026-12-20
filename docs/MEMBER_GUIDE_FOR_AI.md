@@ -203,7 +203,9 @@ If you didn't get it, it shows up Sunday at 6 PM your time. (The podcast was ret
 ## Other helpful commands
 
 - **/help**: how Momentum Crew works.
-- **/intro**: write or edit your intro card.
+- **/intro**: write or edit your intro card. The buttons under the card in your own channel do the same.
+- **❤️ My interests** on your intro card (optional, any time): pick up to 5 things you're into and write what you love,
+  so people with the same interests can find you.
 - **😀 My Emoji** on your intro card: pick your personal emoji (about 20 to choose from, type your own, or back to
   ⚓). It shows on your intro card, your check-in card and the Monday images. Change it any time.
 - **🎨 My look** on your goals card: pick the color of your squares, or tap 🖼️ **My picture** to upload a picture just

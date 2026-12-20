@@ -18,10 +18,21 @@ CARD_TITLE = "{emoji} Meet {name}"
 CARD_FROM = "📍 **From:** {location}"
 CARD_GOAL = "🎯 **Main goal:** {goal}"
 CARD_HOPES = "🙌 **Here for:** {hopes}"
+CARD_INTERESTS = "✨ **Into:** {interests}"
+CARD_LOVES = "❤️ **Things I love:** {loves}"
 CARD_EXTRA = "💬 **More about me:** {extra}"
 CARD_CHANNEL = "🏠 **Goals channel:** {channel}"
 CARD_FOOTER = "Tap Edit intro any time to update it."
 EDIT_BUTTON = "Edit intro"
+
+# ❤️ My interests (owner 2026-12-20): optional, added whenever they like
+INTERESTS_BUTTON = "My interests"
+INTERESTS_TITLE = "My interests"
+INTERESTS_LABEL = "What are you into? (optional)"
+INTERESTS_HELP = "Pick up to 5. People can find others who like the same things."
+LOVES_LABEL = "Things I love (optional)"
+LOVES_PLACEHOLDER = "Anything you want: sunsets, my dog Max, 90s music…"
+FORUM_EMPTY = "👋 Say hi!"
 GOALS_BUTTON = "Set My Goals"   # owner 2026-12-08
 
 WELCOME = ("🎉 **Welcome to Momentum Crew, {member}!** They just finished their intro: {link}\n"

@@ -4,7 +4,8 @@ A new member's first Get Started step: a five-field intro (name, city/country/ag
 hope to get from the group, anything else); the name also names their channel. The bot then
 1. creates their personal channel in the My Goals category (permissions synced with the category) and binds it,
 2. pins an intro card there, with an **Edit intro** button only they can use,
-3. posts the same card in the introductions channel (cards only: the owner sets it so members can't type there),
+3. posts the same card in the introductions channel (cards only: the owner sets it so members can't type there), or,
+   when that channel is a forum, makes the member's own post in it (intro_forum, owner 2026-12-20),
 4. welcomes them on main-board with a link to their intro, and tells the admins.
 The intro is saved before anything is created, so a failed step can be finished later without retyping.
 Existing members (who already have a channel) can add or edit their intro with /intro.
@@ -23,16 +24,21 @@ from ..domain.intros import (
     GOAL_MAX,
     HOPES,
     HOPES_MAX,
+    INTERESTS,
+    INTERESTS_MAX,
     LOCATION_MAX,
+    LOVES_MAX,
     NAME_MAX,
     channel_slug,
     header_emoji,
     hope_labels,
+    interest_labels,
     unique_name,
 )
 from ..render.layout import AVATARS
 from ..texts import intros as txt
 from . import components as c
+from . import intro_forum
 from .notify import post_to_id
 from .publisher import NO_MENTIONS
 from .router import UserFacingError, reply, route
@@ -83,6 +89,10 @@ def card_embed(intro: Intro, name: str, channel_id: int | None, month_lines: lis
         lines.append(txt.CARD_GOAL.format(goal=intro.main_goal))
     if hope_labels(intro.hopes):
         lines.append(txt.CARD_HOPES.format(hopes=hope_labels(intro.hopes)))
+    if interest_labels(intro.interests):
+        lines.append(txt.CARD_INTERESTS.format(interests=interest_labels(intro.interests)))
+    if intro.loves:
+        lines.append(txt.CARD_LOVES.format(loves=intro.loves))
     if intro.extra:
         lines.append(txt.CARD_EXTRA.format(extra=intro.extra))
     if channel_id:
@@ -104,6 +114,7 @@ def card_view(user_id: int, monthly: bool = False) -> discord.ui.View:
     c.button(v, "Monthly goals", c.cid("mo", "list", user_id), emoji="🎯")      # owner only (owner 2026-12-09)
     c.button(v, "Number goals", c.cid("rg", "list", user_id), emoji="🏁")       # reach a number (owner 2026-12-09)
     c.button(v, "My Emoji", c.cid("em", "open", user_id), emoji="😀")            # owner only (owner 2026-12-12)
+    c.button(v, txt.INTERESTS_BUTTON, c.cid("in", "int", user_id), emoji="❤️")   # optional (owner 2026-12-20)
     if monthly:
         c.button(v, "Bars", c.cid("mo", "bars", user_id), emoji="📊")
     return v
@@ -210,10 +221,12 @@ async def post_cards(bot: MomentumBot, intro: Intro, display: str, *, welcome: b
             await post_goals_nudge(bot, gid, uid, msg.channel)
     s = await bot.repos.guilds.get(gid)
     intro_ch = s.channel("introductions") if s else 0
-    if intro_ch and not intro.intro_message_id:
-        msg = await (await _channel(bot, intro_ch)).send(embed=card_embed(intro, display, own, months, pe),
-                                                         view=card_view(uid, bool(months)),
-                                                         allowed_mentions=NO_MENTIONS)
+    place = await _channel(bot, intro_ch) if intro_ch and not intro.intro_message_id else None
+    if place is not None and intro_forum.is_forum(place):
+        link = await intro_forum.post(bot, place, intro, display)
+    elif place is not None:
+        msg = await place.send(embed=card_embed(intro, display, own, months, pe),
+                               view=card_view(uid, bool(months)), allowed_mentions=NO_MENTIONS)
         refs.update(intro_channel_id=intro_ch, intro_message_id=msg.id)
         link = msg.jump_url
     await bot.repos.intros.set_refs(gid, uid, now, **refs)
@@ -270,6 +283,9 @@ async def refresh_cards(bot: MomentumBot, intro: Intro, display: str) -> None:
         if not (ch_id and msg_id):                                    # (the old channel's card is skipped)
             continue
         try:
+            if prefix == "intro" and intro_forum.in_forum(intro):
+                await intro_forum.update(bot, intro, card_name(intro, display))
+                continue
             await (await _channel(bot, ch_id)).get_partial_message(msg_id).edit(
                 content=None, embed=card_embed(intro, card_name(intro, display), own, months, pe),
                 view=card_view(intro.user_id, bool(months)))
@@ -289,6 +305,9 @@ async def delete_cards(bot: MomentumBot, intro: Intro | None) -> None:
                           (intro.intro_channel_id, intro.intro_message_id)):
         if ch_id and msg_id:
             try:
+                if ch_id == msg_id:                   # their post in the introductions forum
+                    await intro_forum.remove(bot, intro)
+                    continue
                 await (await _channel(bot, ch_id)).get_partial_message(msg_id).delete()
             except (discord.HTTPException, KeyError) as exc:
                 log.info("Intro card %s not deleted: %s", msg_id, exc)
@@ -411,10 +430,49 @@ async def intro_edit_submit(bot, interaction, args) -> None:
     gid = _gid(bot, interaction)
     if await bot.repos.intros.get(gid, uid) is None:
         raise UserFacingError(txt.NO_INTRO_YET)
+    await interaction.response.defer(ephemeral=True, thinking=True)      # the forum post can take a few seconds
     intro = await bot.repos.intros.save(gid, uid, bot.clock.now(), **f)
     await refresh_cards(bot, intro, _display(interaction))
     # Re-posts a card that was deleted, or re-pins it if their channel was replaced.
     await post_cards(bot, await bot.repos.intros.get(gid, uid), _display(interaction), welcome=False)
+    await reply(interaction, txt.EDIT_SAVED)
+
+
+def interests_modal(intro: Intro) -> discord.ui.Modal:
+    m = discord.ui.Modal(title=txt.INTERESTS_TITLE, custom_id=c.cid("in", "intm", intro.user_id),
+                         timeout=c.EPHEMERAL_TIMEOUT)
+    m.add_item(discord.ui.Label(text=txt.INTERESTS_LABEL, description=txt.INTERESTS_HELP, component=discord.ui.Select(
+        custom_id="interests", required=False, min_values=0, max_values=INTERESTS_MAX,
+        options=[discord.SelectOption(label=name, value=key, emoji=emoji, default=key in intro.interests)
+                 for key, (emoji, name) in INTERESTS.items()])))
+    m.add_item(c.text_input(txt.LOVES_LABEL, "loves", default=intro.loves, required=False, max_length=LOVES_MAX,
+                            placeholder=txt.LOVES_PLACEHOLDER))
+    return m
+
+
+async def _own_intro(bot: MomentumBot, interaction: discord.Interaction, uid: int) -> Intro:
+    if uid != interaction.user.id:
+        raise UserFacingError(txt.NOT_YOURS)
+    intro = await bot.repos.intros.get(_gid(bot, interaction), uid)
+    if intro is None:
+        raise UserFacingError(txt.NO_INTRO_YET)
+    return intro
+
+
+@route("in", "int")
+async def interests_open(bot, interaction, args) -> None:
+    await interaction.response.send_modal(interests_modal(await _own_intro(bot, interaction, int(args[0]))))
+
+
+@route("in", "intm")
+async def interests_submit(bot, interaction, args) -> None:
+    intro = await _own_intro(bot, interaction, int(args[0]))
+    v = c.modal_values(interaction)
+    picked = tuple(k for k in dict.fromkeys(v.get("interests", "").split(",")) if k in INTERESTS)[:INTERESTS_MAX]
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    await bot.repos.intros.set_interests(intro.guild_id, intro.user_id, bot.clock.now(), picked,
+                                         _clean(v.get("loves", "")).replace("\n", " ")[:LOVES_MAX])
+    await refresh_cards(bot, await bot.repos.intros.get(intro.guild_id, intro.user_id), _display(interaction))
     await reply(interaction, txt.EDIT_SAVED)
 
 
@@ -423,6 +481,7 @@ async def intro_add_submit(bot, interaction, args) -> None:
     """/intro for a member who already has a channel: post the cards (no main-board welcome: not new)."""
     f = form(interaction)
     gid, uid, now = _gid(bot, interaction), interaction.user.id, bot.clock.now()
+    await interaction.response.defer(ephemeral=True, thinking=True)
     await bot.repos.members.ensure(gid, uid, now)
     intro = await bot.repos.intros.save(gid, uid, now, **f)
     await post_cards(bot, intro, _display(interaction), welcome=False)

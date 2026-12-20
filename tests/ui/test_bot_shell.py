@@ -74,7 +74,8 @@ async def test_commands_registered_to_guild_only(bot):
                      "pause", "resume", "mydata", "buddy", "intro", "Use as Proof"}   # back 2026-12-13
     assert bot.tree.get_commands() == []  # nothing global
     admin = bot.tree.get_command("admin", guild=bot.guild_obj)
-    assert {c.name for c in admin.commands} == {"configure", "setting", "bind-member", "status", "post-setup-panel",
+    assert {c.name for c in admin.commands} == {"configure", "setting", "intro-forum", "bind-member", "status",
+                                                "post-setup-panel",
                                                 "rebuild-tracker", "post-pause-panel", "pause-review", "reconcile",
                                                 "preview-board", "preview-weekly", "dry-run", "emoji-block",
                                                 "backup-status",

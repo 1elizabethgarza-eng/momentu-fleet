@@ -23,6 +23,17 @@ HOPES: dict[str, str] = {
 }
 HOPES_MAX = 3
 
+# Optional interests (owner 2026-12-20): the tags of the introductions forum, so people find others like them. Discord
+# allows 20 tags in a forum and 5 on a post. Keys are stored; the emoji and name are the tag.
+INTERESTS: dict[str, tuple[str, str]] = {
+    "fitness": ("💪", "Fitness"), "reading": ("📚", "Reading"), "music": ("🎵", "Music"), "art": ("🎨", "Art"),
+    "cooking": ("🍳", "Cooking"), "travel": ("✈️", "Travel"), "nature": ("🌿", "Nature"), "pets": ("🐾", "Pets"),
+    "gaming": ("🎮", "Gaming"), "movies": ("🎬", "Movies"), "business": ("💼", "Business"), "tech": ("💻", "Tech"),
+    "faith": ("🙏", "Faith"), "parenting": ("👶", "Parenting"), "languages": ("🗣️", "Languages"),
+}
+INTERESTS_MAX = 5
+LOVES_MAX = 200
+
 # Card header when no country is given: one friendly emoji per member (the same every time their card is redrawn).
 FALLBACK_EMOJI = ("⭐", "🚀", "🌟", "🔥", "🌈", "⚡", "🌻", "🦋", "🎯", "🌊", "🍀", "🌙")
 
@@ -35,6 +46,16 @@ def header_emoji(location: str, user_id: int) -> str:
 
 def hope_labels(keys) -> str:
     return ", ".join(HOPES[k] for k in keys if k in HOPES)
+
+
+def interest_labels(keys) -> str:
+    return ", ".join(" ".join(INTERESTS[k]) for k in keys if k in INTERESTS)
+
+
+def city(location: str) -> str:
+    """The first part of "Toronto, Canada, 29", for a short title; never just an age."""
+    first = next((p.strip() for p in (location or "").split(",") if p.strip()), "")
+    return "" if first.isdigit() else first
 
 
 def channel_slug(text: str, fallback: str = "my-goals") -> str:
