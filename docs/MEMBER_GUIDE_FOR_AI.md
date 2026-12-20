@@ -80,12 +80,12 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **⛵ My Boat** shows your boat-mates' goals and big why, just for you.
 - **⚓ Set Up Next Week** appears on Sunday (until Monday noon) if you haven't joined the next week yet.
 - Your **personal emoji** sits at the top left of your card (⚓ until you pick one).
-- The **#who-checked-in** board, "Daily Check-ins · Whole Crew" (posted silently at midnight Central, updated through the day) lists everyone for that
-  date, late joiners included: ✅ checked in, ⏳ still has time, 👀 one per missed check-in, ➖ rest day, 🛟 out of
+- The **#who-checked-in** board, titled by day (like "Thursday Check-ins · 5/5"; posted silently at midnight Central, updated through the day),
+  lists everyone with a goals card that week, on a boat or solo (a late joiner's "just for me" week): ✅ checked in, ⏳ still has time, 👀 one per missed check-in, ➖ rest day, 🛟 out of
   the challenge, ⭐ out but made every missed day up. Each late check-in takes one 👀 off
   (it stays marked late, and being out stays out). The count in its title (like 5/8) is everyone who checked in
   out of everyone due that day.
-- Two more posts in #who-checked-in each week, the **⛵ Same Boat Challenge**: **Saturday** (once every Friday check-in deadline has passed: the Mon–Fri
+- Two more posts in #who-checked-in each week, the **⛵ Boat Challenge**: **Saturday** (once every Friday check-in deadline has passed: the Mon–Fri
   crew is done) and **Monday** (final): ⛵ made it, ⏳ still going (weekend check-ins), 🛟/⭐ out, 🏝️ on pause, and
   how many crew members aren't in the challenge (no names). No separate notice when someone is out.
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).

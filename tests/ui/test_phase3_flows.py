@@ -169,8 +169,9 @@ async def test_dry_run_posts_nothing_public_and_takes_no_one_out(dry):
 async def test_board_posted_then_debounced_edit(live):
     eid = await enroll_via_ui(live)
     await tick_at(live, chi(2027, 1, 4, 0, 5))
-    boards = [m for m in posts(live, STATUS_CH) if m.content and "Daily Check-ins · Whole Crew ·" in m.content]
-    assert len(boards) == 1 and "Mon, Jan 4" in boards[0].content and "⏳ <#500>" in boards[0].content
+    boards = [m for m in posts(live, STATUS_CH) if m.content and "on a boat or solo" in m.content]
+    assert len(boards) == 1 and "⏳ <#500>" in boards[0].content
+    assert boards[0].content.startswith("## Monday Check-ins · 0/1\n-# Jan 4 ·")     # the day first (owner 12-19)
     assert boards[0].silent                              # posted at midnight: no sound for anyone
     await report(live, eid, W1.monday, chi(2027, 1, 4, 0, 5, 10))
     await tick_at(live, chi(2027, 1, 4, 0, 5, 20))
@@ -179,7 +180,7 @@ async def test_board_posted_then_debounced_edit(live):
     assert len(boards[0].edits) == 1 and "✅ <#500>" in boards[0].content and "· 1/1" in boards[0].content
     await tick_at(live, chi(2027, 1, 4, 0, 8))
     assert len(boards[0].edits) == 1                     # unchanged: no edit
-    assert len([m for m in posts(live, STATUS_CH) if m.content and "Daily Check-ins · Whole Crew ·" in m.content]) == 1
+    assert len([m for m in posts(live, STATUS_CH) if m.content and "on a boat or solo" in m.content]) == 1
 
 
 async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(live):

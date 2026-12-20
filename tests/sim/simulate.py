@@ -413,12 +413,12 @@ class Sim:
                     prob.append(f"non-joiner {p.uid} got no registration reminder")
         # public channels
         status_ch, board_ch = self.chans[CHANNELS["daily_status"]], self.chans[CHANNELS["weekly_leaderboard"]]
-        title = "📋 **Daily Check-ins · Whole Crew ·"
-        boards = [m for m in status_ch.messages.values() if m.content and m.content.startswith(title)]
-        boat = "⛵ **Same Boat Challenge"
+        note = "on a boat or solo"      # the small line under "## Monday Check-ins · 5/6"
+        boards = [m for m in status_ch.messages.values() if m.content and note in m.content]
+        boat = "## ⛵ Boat Challenge"
         challenge = [m for m in status_ch.messages.values() if m.content and m.content.startswith(boat)]
         warnings = [m for m in status_ch.messages.values() if m.content and m not in challenge
-                    and not m.content.startswith(title)]
+                    and note not in m.content]
         # Monday: two posts per week, each "## Week N" + one picture (owner 2026-12-14); count the crew one per week.
         leaderboards = [m for m in board_ch.messages.values() if m.content and "Momentum Crew Progress" in m.content]
         boat_posts = [m for m in board_ch.messages.values() if m.content and "Your Boat Placement" in m.content]
@@ -428,7 +428,7 @@ class Sim:
             if boards or warnings or leaderboards:
                 prob.append("DRY_RUN posted public accountability messages")
         else:
-            dates = [m.content.split("·")[2].split("**")[0].strip() for m in boards]
+            dates = [m.content.splitlines()[1].split("·")[0].strip() for m in boards]
             if len(dates) != len(set(dates)):
                 prob.append("duplicate status boards for a date")
             weeks = [m.content.splitlines()[0] for m in leaderboards]

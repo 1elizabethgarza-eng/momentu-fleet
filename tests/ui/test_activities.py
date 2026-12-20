@@ -22,9 +22,12 @@ def day(n):
     return W1.monday.replace(day=n)
 
 
+NOTE = "-# How everyone in this week's challenge is doing"
+
+
 async def board(bot, d, now):
     rows = await bot.accountability.board_rows(d, now)
-    return render_board(d, rows, board_tz_label="America/Chicago")[0].splitlines()[1:]
+    return render_board(d, rows, board_tz_label="America/Chicago")[0].splitlines()[2:]
 
 
 async def test_eyes_per_miss_and_each_late_check_in_takes_one_off(live):
@@ -62,7 +65,7 @@ async def test_one_life_ring_once_out_then_a_star_but_still_out(live):
 
 
 def challenge_posts(bot):
-    return [m.content for m in posts(bot, STATUS_CH) if (m.content or "").startswith("⛵ **Same Boat Challenge")]
+    return [m.content for m in posts(bot, STATUS_CH) if (m.content or "").startswith("## ⛵ Boat Challenge")]
 
 
 async def test_saturday_and_monday_challenge_posts(live):
@@ -73,11 +76,11 @@ async def test_saturday_and_monday_challenge_posts(live):
     assert challenge_posts(live) == []                 # Friday's check-ins are due until Saturday noon
     await tick_at(live, chi(2027, 1, 9, 12))
     assert challenge_posts(live) == [
-        f"⛵ **Same Boat Challenge · Week 1 · So far**\n-# Done with their week:\n⛵ <#{PERSONAL}>"]
+        f"## ⛵ Boat Challenge · Week 1 · So far\n{NOTE}\n-# Done with their week:\n⛵ <#{PERSONAL}>"]
     await tick_at(live, chi(2027, 1, 9, 18))
     assert len(challenge_posts(live)) == 1             # once
     await tick_at(live, chi(2027, 1, 11, 12))
-    assert challenge_posts(live)[-1] == f"⛵ **Same Boat Challenge · Week 1 · Final**\n-# Made it:\n⛵ <#{PERSONAL}>"
+    assert challenge_posts(live)[-1] == f"## ⛵ Boat Challenge · Week 1 · Final\n{NOTE}\n-# Made it:\n⛵ <#{PERSONAL}>"
 
 
 def test_medals_by_level_and_out_members_drawn():

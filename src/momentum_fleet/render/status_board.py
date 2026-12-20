@@ -1,4 +1,4 @@
-"""Daily Check-ins · Whole Crew board in #activities (master spec §8.3; title owner 2026-12-12): one editable
+"""Daily check-in board in #who-checked-in (master spec §8.3; the day first and biggest: owner 2026-12-19): one editable
 message per shared reporting date, for everyone checking in, in the challenge or not."""
 
 from __future__ import annotations
@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from datetime import date
 from enum import StrEnum
 
-from ..domain.calendar import format_date
 from ..texts.messages import STRICT_BADGE
 from .layout import CONTENT_MAX, mention, split_text
 
@@ -70,11 +69,14 @@ def _name(r: BoardRow) -> str:
     return f"{who} {STRICT_BADGE}" if r.strict else who
 
 
+BOARD_NOTE = "Everyone with a goals card this week, on a boat or solo"
+
+
 def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limit: int = CONTENT_MAX) -> list[str]:
     """Return one or more message bodies. Mentions are rendered but callers must send with no pings."""
     done = sum(1 for r in rows if r.status == BoardStatus.CHECKED_IN)
     due = sum(1 for r in rows if r.status in DUE)
-    lines = [f"📋 **Daily Check-ins · Whole Crew · {format_date(d)}**" + (f" · {done}/{due}" if due else "")]
+    lines = [f"## {d:%A} Check-ins" + (f" · {done}/{due}" if due else ""), f"-# {d:%b} {d.day} · {BOARD_NOTE}"]
     for statuses in SECTIONS:
         members = sorted((r for r in rows if r.status in statuses), key=lambda r: (-r.misses, r.user_id))
         lines += [f"{marks(r.status, r.misses)} {_name(r)}" for r in members]   # one person per line (2026-12-09)
@@ -99,16 +101,19 @@ class ChallengeView:
     not_in: int = 0
 
 
+CHALLENGE_NOTE = "How everyone in this week's challenge is doing"
+
+
 def render_challenge(v: ChallengeView, limit: int = CONTENT_MAX) -> list[str]:
     title = "Final" if v.final else "So far"
-    lines = [f"⛵ **Same Boat Challenge · Week {v.week} · {title}**"]   # name: owner 2026-12-12
+    lines = [f"## ⛵ Boat Challenge · Week {v.week} · {title}", f"-# {CHALLENGE_NOTE}"]   # owner 2026-12-19
     if v.made:
         lines += ["-# Made it:" if v.final else "-# Done with their week:"] + [f"⛵ {n}" for n in v.made]
     if v.going:
         lines += ["-# Still going (weekend check-ins):"] + [f"⏳ {n}" for n in v.going]
     lines += [f"{m} {n}" for m, n in v.out]
     lines += [f"🏝️ {n}" for n in v.paused]
-    if len(lines) == 1:
+    if len(lines) == 2:
         lines.append("Nobody in the challenge this week.")
     if v.not_in:
         lines.append(f"-# ➕ {v.not_in} crew member{'s' if v.not_in != 1 else ''} not in this week's challenge")
