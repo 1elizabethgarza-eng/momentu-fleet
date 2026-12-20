@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import discord
 import pytest
 from test_flows import GUILD, USER, ids
-from test_phase3_flows import SUN_9AM, posts
+from test_phase3_flows import SUN_9AM, posts, tick_at
 from test_quick_cards import QUICK, add, bot, cards, press  # noqa: F401
 
 from momentum_fleet.ui import crew_pings, quick_ui
@@ -117,3 +117,18 @@ async def test_everyone_gets_the_role(bot, role):  # noqa: F811
     m2.refuse = True
     await crew_pings.give(bot, GUILD, m2)                       # no permission: just logged
     assert m2.roles == []
+
+
+async def test_the_panel_moves_down_only_when_someone_uses_quick_goals(bot):  # noqa: F811
+    from momentum_fleet.ui.reminder_ui import post_panel
+    s = await bot.repos.guilds.get(GUILD)
+    s.channels["quick_goals"] = QUICK
+    await bot.repos.guilds.save(s, SUN_9AM)
+    await post_panel(bot, bot.channels[QUICK], silent=True)
+    for hour in range(0, 48, 3):                                # two days and mornings: the bot posts nothing by itself
+        await tick_at(bot, SUN_9AM + timedelta(hours=hour))
+    assert len(posts(bot, QUICK)) == 1
+    await add(bot, "Workout")
+    last = posts(bot, QUICK)
+    assert ids(last[-1].view) == ["mf:qg:new", "mf:qg:ping"] and last[-1].silent    # the panel, at the bottom
+    assert last[-2].embed is not None and len([m for m in last if m.view and "mf:qg:new" in ids(m.view)]) == 1

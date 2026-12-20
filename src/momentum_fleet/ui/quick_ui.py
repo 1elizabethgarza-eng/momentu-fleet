@@ -131,6 +131,13 @@ async def repost(bot: MomentumBot, card: QuickCard, channel_id: int | None = Non
                                                        allowed_mentions=NO_MENTIONS)
     card.channel_id, card.message_id = msg.channel.id, msg.id
     await bot.repos.quick_cards.save(card, now)
+    # the 🎯 panel follows, so its button stays at the bottom; this only happens when someone uses quick goals, so the
+    # channel never lights up just for the bot (owner 2026-12-20: no more 6 AM repost)
+    from .reminder_ui import repost_panel
+    try:
+        await repost_panel(bot)
+    except (discord.HTTPException, KeyError) as exc:
+        log.info("Quick-goals panel not moved down: %s", exc)
 
 
 async def refresh(bot: MomentumBot, card: QuickCard) -> None:

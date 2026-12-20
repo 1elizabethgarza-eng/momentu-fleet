@@ -158,23 +158,24 @@ class QuickChannel(MentionChannel):
         return max(self.messages, default=None)
 
 
-async def test_panel_comes_back_to_the_bottom_each_morning_silently(tmp_path):
+async def test_no_morning_repost_the_panel_follows_quick_goals_instead(tmp_path):
+    """Owner 2026-12-20: even a silent post lit quick-goals up as unread at 6 AM; now only people's activity does."""
     from momentum_fleet.domain.calendar import get_zone, local_instant
     b = await make_bot(tmp_path, dry_run=True, extra_channels={"quick_goals": QUICK})
     try:
         ch = b.channels[QUICK] = QuickChannel(QUICK, "quick-goals")
         await post_panel(b, ch)
+        await ch.send("my goals today: gym, read")                          # the channel moves on
         monday_6am = local_instant(datetime(2027, 1, 4).date(), datetime.min.time().replace(hour=6), get_zone(
             "America/Chicago"))
-        await tick_at(b, monday_6am + timedelta(minutes=1))
-        assert len(posts(b, QUICK)) == 1                                   # nobody wrote since: left alone
-
-        await ch.send("my goals today: gym, read")                          # the channel moves on
-        await tick_at(b, monday_6am + timedelta(days=1, minutes=1))
+        for day in range(3):
+            await tick_at(b, monday_6am + timedelta(days=day, minutes=1))
+        assert len(posts(b, QUICK)) == 2                                   # the bot posted nothing by itself
+        i = FakeInteraction("mf:qg:newm", modal=True, fields={"what": "Workout", "when": ""})
+        i.channel_id, i.channel = QUICK, ch
+        assert await dispatch(b, i)
         msgs = posts(b, QUICK)
-        assert [m.content for m in msgs][-1] == txt.PANEL and msgs[-1].silent and msgs[-1].pinned
+        assert msgs[-1].content == txt.PANEL and msgs[-1].silent and msgs[-1].pinned     # now it moves down
         assert sum(m.content == txt.PANEL for m in msgs) == 1              # the old panel was deleted
-        await tick_at(b, monday_6am + timedelta(days=1, minutes=5))
-        assert len(posts(b, QUICK)) == 2                                   # once a day
     finally:
         await b.db.close()
