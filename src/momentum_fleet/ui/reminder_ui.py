@@ -40,6 +40,7 @@ def panel_view() -> discord.ui.View:
     # Owner 2026-12-08: one button; goals now live on each member's own quick-goals card (ui/quick_ui.py).
     # The old "rem" routes stay so goals set before the change still get their question.
     c.button(v, txt.SET_BUTTON, c.cid("qg", "new"), style=discord.ButtonStyle.primary, emoji="🎯")
+    c.button(v, "Pings", c.cid("qg", "ping"), emoji="🔕")      # ⚡ Crew pings off/on (owner 2026-12-20)
     return v
 
 
@@ -53,6 +54,10 @@ async def repost_panel(bot: MomentumBot) -> int | None:
         return None
     channel = bot.get_channel(channel_id) or await bot.fetch_channel(channel_id)
     if ref and ref[0] == channel.id and getattr(channel, "last_message_id", None) == ref[1]:
+        try:                                       # still at the bottom: just bring its buttons up to date
+            await channel.get_partial_message(ref[1]).edit(view=panel_view())
+        except (discord.HTTPException, KeyError):
+            pass
         return None
     if ref:
         try:

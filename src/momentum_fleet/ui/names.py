@@ -42,6 +42,8 @@ async def refresh_names(bot: MomentumBot, now: datetime) -> None:
             continue                        # try again next tick
         else:
             NAMES[m.user_id] = member.display_name
+            from .crew_pings import give
+            await give(bot, gid, member)                            # ⚡ Crew pings, unless they turned it off
             AVATARS[m.user_id] = (await bot.repos.members.picture(gid, m.user_id)      # 🖼️ their picture just for here
                                   or member.display_avatar.replace(size=128).url)
         _checked[m.user_id] = now

@@ -56,7 +56,7 @@ async def set_reminder(bot, when, what, user=USER):
 async def test_panel_set_several_announce_then_tag(bot):
     await post_panel(bot, bot.channels[QUICK])          # what /admin configure role:quick_goals does
     (panel,) = posts(bot, QUICK)
-    assert panel.pinned and ids(panel.view) == ["mf:qg:new"]   # cards since 2026-12-08; old routes still answer
+    assert panel.pinned and ids(panel.view) == ["mf:qg:new", "mf:qg:ping"]   # cards since 2026-12-08
     i = await press(bot, "mf:rem:new")
     assert i.response.calls[0][0] == "modal"
 

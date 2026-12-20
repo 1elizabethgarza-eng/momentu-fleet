@@ -42,6 +42,11 @@ async def add(bot, what, when="", user=USER):
     return await press(bot, "mf:qg:newm", user=user, modal=True, fields={"what": what, "when": when})
 
 
+def results(bot):
+    """Posts without a card, other than the ⚡ start line (tests/ui/test_crew_pings.py)."""
+    return [m for m in posts(bot, QUICK) if m.embed is None and not (m.content or "").startswith("⚡")]
+
+
 def cards(bot):
     return [m for m in posts(bot, QUICK) if m.embed is not None]
 
@@ -64,16 +69,16 @@ async def test_one_card_grows_moves_down_and_only_the_win_notifies(bot):
     await press(bot, f"mf:qg:tick:{cid}", values=["1"])
     (card,) = cards(bot)
     assert "✅ ~~Workout~~" in card.embed.description and "1/2 done" in card.embed.description
-    assert all(m.silent for m in posts(bot, QUICK))            # nothing has buzzed yet
+    assert all(m.silent for m in posts(bot, QUICK) if not m.content or not m.content.startswith("⚡"))   # only ⚡ start
 
     await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
-    win = [m for m in posts(bot, QUICK) if m.embed is None]
+    win = results(bot)
     assert len(win) == 1 and "🏆" in win[0].content and "· 2/2 quick goals · 100%" in win[0].content and not win[0].silent
     assert posts(bot, QUICK)[-1].embed is not None              # the finished card stays, at the bottom
 
     await press(bot, f"mf:qg:tick:{cid}", values=["2"])         # untick, then tick again: no second 🏆
     await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
-    assert len([m for m in posts(bot, QUICK) if m.embed is None]) == 1
+    assert len(results(bot)) == 1
 
 
 async def test_time_up_marks_the_card_and_pings_only_the_owner_briefly(bot):
@@ -82,11 +87,11 @@ async def test_time_up_marks_the_card_and_pings_only_the_owner_briefly(bot):
     (card,) = cards(bot)
     assert "⏰ Call mom" in card.embed.description and card.silent
     assert not bot.dms                                          # no DMs (owner 2026-12-12)
-    (ping,) = [m for m in posts(bot, QUICK) if m.embed is None]
+    (ping,) = results(bot)
     assert ping.content == f"⏰ <@{USER}> · Call mom" and not ping.silent   # rings the owner's phone
     assert [u.id for u in ping.allowed_mentions.users] == [USER] and not ping.allowed_mentions.everyone
     await tick_at(bot, SUN_9AM + timedelta(minutes=27))           # 15 minutes later it's gone
-    assert not [m for m in posts(bot, QUICK) if m.embed is None]
+    assert not results(bot)
 
 
 async def test_rounds_a_finished_card_makes_way_for_a_fresh_one(bot):
@@ -102,7 +107,7 @@ async def test_rounds_a_finished_card_makes_way_for_a_fresh_one(bot):
     (sel, _) = i.response.calls[-1][1]["view"].children
     assert [o.label for o in sel.options] == ["Groceries"]       # only this round in the tick list
     await press(bot, f"mf:qg:tick:{cid}", values=["3"])
-    wins = [m.content for m in posts(bot, QUICK) if m.embed is None]
+    wins = [m.content for m in results(bot)]
     assert len(wins) == 2 and "· 3/3 quick goals · 100%" in wins[-1]   # the day's total
 
 
@@ -146,7 +151,7 @@ async def test_day_end_result_posted_once_with_percent(bot):
     bot.clock.set(SUN_9AM + timedelta(hours=23))               # 8 AM next morning
     assert await quick_ui.day_end(bot) == 1
     assert await quick_ui.day_end(bot) == 0                    # once only
-    (res,) = [m for m in posts(bot, QUICK) if m.embed is None]
+    (res,) = results(bot)
     assert res.content.endswith("· 3/5 quick goals · 60%") and res.content.startswith("🎯") and not res.silent
 
 
@@ -156,10 +161,10 @@ async def test_finish_my_day_posts_result_now_and_closes_the_card(bot):
     cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
     await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
     i = await press(bot, f"mf:qg:fin:{cid}")
-    assert "2/3 · 67%" in i.last() and not [m for m in posts(bot, QUICK) if m.embed is None]   # asks first
+    assert "2/3 · 67%" in i.last() and not results(bot)   # asks first
     i = await press(bot, f"mf:qg:fiy:{cid}")
-    (res,) = [m for m in posts(bot, QUICK) if m.embed is None]
-    assert res.content.endswith("· 2/3 quick goals · 67%") and not res.silent
+    (res,) = results(bot)
+    assert "· 2/3 quick goals · 67%!" in res.content and not res.silent
     (card,) = cards(bot)
     assert card.view is None and card.embed.title.endswith("🏁")                         # closed
     i = await add(bot, "D")

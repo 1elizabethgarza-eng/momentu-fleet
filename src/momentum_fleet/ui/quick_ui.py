@@ -9,7 +9,10 @@
   channel, silently.
 * When a goal's time is up: the card shows ⏰ (silent edit) and a short line pings only the owner (it deletes
   itself after 15 minutes). No DM (owner 2026-12-12).
-* The ONLY post that notifies the channel: "🏆 Liz finished all 3 quick goals today! 🎉" (no @), once per card.
+* ⚡ Crew pings (owner 2026-12-20, ui/crew_pings): "⚡ Liz started 3 quick goals today 👀" pings the role once, with
+  the first goal of their day (the count updates silently as they add more), and the finish pings it once: all done
+  ("🏆 … 100%! Cheer your crew mate 🎉") or 🏁 Finish my day. The automatic day-end result doesn't ping: no person did it.
+* The other posts that notify the channel: "🏆 Liz · 3/3 quick goals · 100%" once per card round and the day result.
   Finished cards stay up. Unfinished cards are deleted 3 days later. A new day's card offers to bring over the
   goals left open on the member's last card.
 * "Today" is the member's own time zone. Writing plain text in quick-goals still works: the card is optional.
@@ -19,7 +22,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import discord
 
@@ -28,7 +31,7 @@ from ..domain.calendar import local_date
 from ..domain.reminders import WHAT_MAX, WhenError, parse_when
 from ..render.layout import AVATARS
 from . import components as c
-from . import notify
+from . import crew_pings, notify
 from .publisher import NO_MENTIONS
 from .reminder_ui import _member_zone
 from .router import UserFacingError, reply, route
@@ -59,6 +62,9 @@ CARRY = "You had **{n}** unfinished goal(s) from {day}. Bring them over?"
 CARRY_BUTTON = "Bring them over"
 CARRIED = "✅ Brought over {n} goal(s)."
 WIN = "🏆 **{name}** · {done}/{n} quick goals · 100% 🎉"
+START = "⚡ **{name}** started **{n} quick goal{s}** today 👀"          # pings ⚡ Crew pings (owner 2026-12-20)
+FINISH = "{icon} **{name}** · {done}/{n} quick goals · {pct}%! Cheer your crew mate 🎉"
+START_KIND, FINISH_KIND = "qg_start", "qg_finish"                    # message_ref, scope = card id
 DAY_END = "🎯 **{name}** · {done}/{n} quick goals · {pct}%"   # owner 2026-12-09: notifies too, shows who used it
 CLOSED = "You finished your day. 🏁 See you tomorrow!"
 FINISH_ASK = "Finish your day with **{done}/{n} · {pct}%**? Your card closes and your result is posted."
@@ -139,13 +145,46 @@ async def refresh(bot: MomentumBot, card: QuickCard) -> None:
 
 
 async def _after_change(bot: MomentumBot, card: QuickCard, channel_id: int | None = None) -> None:
-    """Celebrate once when everything is done (the one post that notifies), then move the card to the bottom."""
+    """Celebrate once when everything is done (it notifies), then move the card to the bottom."""
     if card.all_done and card.finished_at is None:
         card.finished_at = bot.clock.now().isoformat()
         channel = await _channel(bot, channel_id or card.channel_id)
-        await channel.send(WIN.format(name=card.name, done=card.done_count, n=len(card.goals)),
-                           allowed_mentions=NO_MENTIONS)
+        if not await _pinged_finish(bot, card, channel, "🏆"):
+            await channel.send(WIN.format(name=card.name, done=card.done_count, n=len(card.goals)),
+                               allowed_mentions=NO_MENTIONS)
     await repost(bot, card, channel_id)
+
+
+def _start_text(card: QuickCard) -> str:
+    n = len(card.goals)
+    return START.format(name=card.name, n=n, s="" if n == 1 else "s")
+
+
+async def _ping_start(bot: MomentumBot, card: QuickCard, channel: Any) -> None:
+    """The first goal of their day: tell the crew (pings ⚡ Crew pings); later goals only update the count."""
+    line, mentions = crew_pings.tag(bot, card.guild_id)
+    ref = await bot.repos.messages.get(card.guild_id, START_KIND, str(card.id))
+    try:
+        if ref is None:
+            msg = await channel.send(_start_text(card) + line, allowed_mentions=mentions)
+            await bot.repos.messages.put(card.guild_id, START_KIND, str(card.id), msg.channel.id, msg.id,
+                                         bot.clock.now())
+        else:                                          # an edit never pings again
+            await (await _channel(bot, ref[0])).get_partial_message(ref[1]).edit(content=_start_text(card) + line,
+                                                                               allowed_mentions=mentions)
+    except (discord.HTTPException, KeyError) as exc:
+        log.info("Quick goals start line for card %s: %s", card.id, exc)
+
+
+async def _pinged_finish(bot: MomentumBot, card: QuickCard, channel: Any, icon: str) -> bool:
+    """Their finish, once a day (pings ⚡ Crew pings). False when it was already sent today."""
+    if await bot.repos.messages.get(card.guild_id, FINISH_KIND, str(card.id)) is not None:
+        return False
+    line, mentions = crew_pings.tag(bot, card.guild_id)
+    msg = await channel.send(FINISH.format(icon=icon, name=card.name, done=card.done_count, n=len(card.goals),
+                                           pct=card.percent) + line, allowed_mentions=mentions)
+    await bot.repos.messages.put(card.guild_id, FINISH_KIND, str(card.id), msg.channel.id, msg.id, bot.clock.now())
+    return True
 
 
 # ------------------------------------------------------------------ due-time DMs (outbox)
@@ -214,12 +253,14 @@ async def day_end(bot: MomentumBot) -> int:
     return sent
 
 
-async def post_result(bot: MomentumBot, card: QuickCard) -> None:
-    """Post "🎯 Name · 7/10 quick goals · 70%" (notifies) and mark the card closed."""
+async def post_result(bot: MomentumBot, card: QuickCard, *, by_member: bool = False) -> None:
+    """Post "🎯 Name · 7/10 quick goals · 70%" (notifies) and mark the card closed. ``by_member``: they tapped
+    🏁 Finish my day, so it's their finish and pings the crew."""
     now = bot.clock.now()
-    await (await _channel(bot, card.channel_id)).send(
-        DAY_END.format(name=card.name, done=card.done_count, n=len(card.goals), pct=card.percent),
-        allowed_mentions=NO_MENTIONS)
+    channel = await _channel(bot, card.channel_id)
+    if not (by_member and await _pinged_finish(bot, card, channel, "🏁")):
+        await channel.send(DAY_END.format(name=card.name, done=card.done_count, n=len(card.goals), pct=card.percent),
+                           allowed_mentions=NO_MENTIONS)
     card.summary_at = now.isoformat()
     await bot.repos.quick_cards.save(card, now)
     for g in card.open_goals:
@@ -310,6 +351,8 @@ async def submit(bot, interaction, args) -> None:
     card.goals.append(g)
     await interaction.response.defer(ephemeral=True, thinking=True)
     await _schedule_due(bot, card, g)
+    if new_card or await bot.repos.messages.get(gid, START_KIND, str(card.id)) is not None:
+        await _ping_start(bot, card, await _channel(bot, card.channel_id or interaction.channel_id))
     await repost(bot, card, card.channel_id or interaction.channel_id)
     note = f"✅ Added to your card: **{what}**"
     view = None
@@ -405,5 +448,5 @@ async def finish(bot, interaction, args) -> None:
     card = await _own_card(bot, interaction, args)
     await interaction.response.edit_message(
         content=FINISHED.format(done=card.done_count, n=len(card.goals), pct=card.percent), view=None)
-    await post_result(bot, card)
+    await post_result(bot, card, by_member=True)
     await repost(bot, card)

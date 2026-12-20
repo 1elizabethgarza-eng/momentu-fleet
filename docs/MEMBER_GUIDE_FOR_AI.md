@@ -164,8 +164,11 @@ join it (up to 20). Times show a live countdown.
 - **🏁 Finish my day**: done for today with some goals left? Tap it (and confirm) to post your result right away
   ("🎯 Name · 7/10 quick goals · 70%"). Your card closes; tomorrow you start a new one.
 - When a goal's time is up, the card shows ⏰.
-- The channel is notified once a day per member: when you finish **all** your goals ("🏆 Name · 3/3 quick goals ·
-  100% 🎉"), or, if some are left, at 8 AM the next morning, your time ("🎯 Name · 3/5 quick goals · 60%").
+- **⚡ Crew pings:** the crew gets a ping when someone starts their quick goals for the day ("⚡ Name started 3
+  quick goals today 👀") and when they finish (all done, or 🏁 **Finish my day**: "🏁 Name · 4/5 quick goals · 80%!
+  Cheer your crew mate 🎉"). If goals are left at the end of the day, the result is posted at 8 AM the next morning,
+  your time, without a ping. Too many pings? Tap **🔕 Pings** on the quick-goals panel to turn them off (tap again
+  to turn them back on).
 - A new day's card offers to bring over goals you didn't finish. Unfinished cards disappear after 3 days.
 - Plain messages in quick-goals are still welcome; the card is optional.
 

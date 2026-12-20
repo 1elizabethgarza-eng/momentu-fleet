@@ -104,6 +104,18 @@ class MemberRepo:
             await self.db.execute("UPDATE members SET picture_url = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
                                   (url, ts(now), guild_id, user_id))
 
+    async def pings_off(self, guild_id: int, user_id: int) -> bool:
+        """They turned ⚡ Crew pings off (owner 2026-12-20)."""
+        row = await self.db.fetchone("SELECT crew_pings_off FROM members WHERE guild_id = ? AND user_id = ?",
+                                     (guild_id, user_id))
+        return bool(row and row["crew_pings_off"])
+
+    async def set_pings_off(self, guild_id: int, user_id: int, off: bool, now: datetime) -> None:
+        await self.ensure(guild_id, user_id, now)
+        async with self.db.transaction():
+            await self.db.execute("UPDATE members SET crew_pings_off = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
+                                  (int(off), ts(now), guild_id, user_id))
+
     async def personal_emoji(self, guild_id: int, user_id: int) -> str | None:
         """The member's own emoji (owner 2026-12-12); None = the default ⚓."""
         row = await self.db.fetchone("SELECT personal_emoji FROM members WHERE guild_id = ? AND user_id = ?",
