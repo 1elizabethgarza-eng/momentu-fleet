@@ -54,8 +54,8 @@ class PrivacyService:
 
     async def export(self, user_id: int, now: datetime) -> dict[str, Any]:
         g, u = self.guild_id, user_id
-        member = await self._rows("SELECT user_id, personal_channel_id, personal_emoji, created_at FROM members "
-                                  "WHERE guild_id = ? AND user_id = ?", (g, u))
+        member = await self._rows("SELECT user_id, personal_channel_id, personal_emoji, picture_url, created_at "
+                                  "FROM members WHERE guild_id = ? AND user_id = ?", (g, u))
         weeks = []
         for e in await self._rows("SELECT * FROM enrollment WHERE guild_id = ? AND user_id = ? ORDER BY iso_week",
                                   (g, u)):
@@ -109,8 +109,8 @@ class PrivacyService:
                                             (g, u)),
             "buddy_reports_made": await self._rows("SELECT iso_week, note, status, created_at FROM buddy_report "
                                                    "WHERE guild_id = ? AND reporter_id = ?", (g, u)),
-            "not_stored": "Mindset Reset use, pause reasons, chat messages, photos and which cheers you sent are "
-                          "never stored by the bot.",
+            "not_stored": "Mindset Reset use, pause reasons, chat messages, goal photos and which cheers you sent "
+                          "are never stored by the bot.",
         }
 
     # ------------------------------------------------------------------ requests

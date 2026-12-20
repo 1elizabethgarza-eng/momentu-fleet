@@ -31,8 +31,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - Your goals card appears in your channel as soon as you confirm. Check-ins open Monday.
 - **Change your goals** until Monday noon (only before your first check-in): in **new-week-goals** tap
   **⚓ Set Up My Week** again, then **✏️ Edit Goals**. Fix a goal, or tap **🧹 Clean up** to remove several goals
-  or groups at once (or **Clear all goals** to start fresh; removing a group keeps its goals). When done, tap
-  **✅ Review & Confirm** again. **Discard Draft** throws away changes you haven't confirmed.
+  or categories at once (or **Clear all goals** to start fresh; removing a category keeps its goals). When done, tap
+  **✅ Review & Confirm** again. **➕ Category** makes a heading (like Morning Routine) to sort your goals under. **Discard Draft** throws away changes you haven't confirmed.
 - **Who's In**: the weekly-leaderboard channel lists everyone who joined, each with their personal emoji and a
   link to their goals channel, plus the **⛵ potential boats this week** (for example "2 boats of 2 people").
   It's an estimate: boats are set Monday around 1 PM.
@@ -205,6 +205,10 @@ If you didn't get it, it shows up Sunday at 6 PM your time. (The podcast was ret
 - **/intro**: write or edit your intro card.
 - **😀 My Emoji** on your intro card: pick your personal emoji (about 20 to choose from, type your own, or back to
   ⚓). It shows on your intro card, your check-in card and the Monday images. Change it any time.
+- **🎨 My look** on your goals card: pick the color of your squares, or tap 🖼️ **My picture** to upload a picture just
+  for this server. The bot uses it on your goals card, check-ins, intro and reviews. Your Discord picture doesn't
+  change: your own messages and the member list still show it. Everyone who can see those channels can see the new
+  one. To go back, tap **Use my Discord picture** in the same place.
 - **/timezone**: change your time zone (applies from your next week).
 - **/mydata**: export your data or ask for it to be deleted.
 

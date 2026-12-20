@@ -120,6 +120,7 @@ class MomentumBot(commands.Bot):
             monthly_ui,
             panels,
             pause_ui,
+            picture_ui,
             plan_ui,
             podcast_ui,
             quick_ui,

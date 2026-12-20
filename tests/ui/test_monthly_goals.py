@@ -207,7 +207,7 @@ async def test_goals_card_has_a_badge_with_the_picture_above_the_goals(bot):  # 
         rows = {}
         for b in view.children:
             rows.setdefault(b.row, []).append(b.label)
-        assert rows[0] == ["Check in", "Numbers only"] and rows[1] == ["My intro", "Color"]
+        assert rows[0] == ["Check in", "Numbers only"] and rows[1] == ["My intro", "My look"]
         assert rows[2] == ["Goal Details", "History"]
     finally:
         layout.AVATARS.pop(USER)

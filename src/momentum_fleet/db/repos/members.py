@@ -92,6 +92,18 @@ class MemberRepo:
             await self.db.execute("UPDATE members SET card_color = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
                                   (square, ts(now), guild_id, user_id))
 
+    async def picture(self, guild_id: int, user_id: int) -> str | None:
+        """The address of their picture just for this server (owner 2026-12-20); None = their Discord picture."""
+        row = await self.db.fetchone("SELECT picture_url FROM members WHERE guild_id = ? AND user_id = ?",
+                                     (guild_id, user_id))
+        return row["picture_url"] if row else None
+
+    async def set_picture(self, guild_id: int, user_id: int, url: str | None, now: datetime) -> None:
+        await self.ensure(guild_id, user_id, now)
+        async with self.db.transaction():
+            await self.db.execute("UPDATE members SET picture_url = ?, updated_at = ? WHERE guild_id = ? AND user_id = ?",
+                                  (url, ts(now), guild_id, user_id))
+
     async def personal_emoji(self, guild_id: int, user_id: int) -> str | None:
         """The member's own emoji (owner 2026-12-12); None = the default ⚓."""
         row = await self.db.fetchone("SELECT personal_emoji FROM members WHERE guild_id = ? AND user_id = ?",

@@ -19,7 +19,17 @@ def error(kind, status):
 class Hook:
     def __init__(self, channel, name):
         self.id, self.channel, self.name, self.user, self.token = 9000 + len(channel.hooks), channel, name, None, "t"
-        self.refuse, self.gone = False, False
+        self.refuse, self.gone, self.avatar = False, False, None
+
+    async def edit(self, *, avatar, reason=None):
+        if self.gone:
+            raise error(discord.NotFound, 404)
+        if self.refuse:
+            raise error(discord.HTTPException, 400)
+        self.image = avatar
+        url = f"https://cdn/avatars/{self.id}/{len(avatar)}.png" if avatar else None
+        self.avatar = SimpleNamespace(replace=lambda size: SimpleNamespace(url=url)) if avatar else None
+        return self
 
     async def send(self, content, *, username, avatar_url, wait, **kw):
         if self.gone:

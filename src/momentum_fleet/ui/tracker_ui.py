@@ -12,6 +12,7 @@ from ..render.details import render_details
 from ..render.layout import CONTENT_MAX, clamp_page, truncate
 from ..texts.messages import NOT_YOUR_TRACKER
 from . import components as c
+from . import picture_ui
 from .router import UserFacingError, route
 
 if TYPE_CHECKING:
@@ -75,7 +76,9 @@ async def color(bot: MomentumBot, interaction: discord.Interaction, args: list[s
     for i, (square, name) in enumerate(CARD_COLORS):
         c.button(v, name, c.cid("trk", "colset", e.id, i), emoji=square, row=i // 4)
     c.button(v, "Week's color", c.cid("trk", "colset", e.id, WEEK_COLOR), emoji="🔄", row=2)
-    await interaction.response.send_message("🎨 Pick a color for your squares:", view=v, ephemeral=True)
+    c.button(v, picture_ui.BUTTON, c.cid("pic", "open"), style=discord.ButtonStyle.primary, emoji="🖼️", row=3)
+    await interaction.response.send_message("🎨 **My look**\nPick a color for your squares, or change your picture:",
+                                            view=v, ephemeral=True)
 
 
 @route("trk", "colset")

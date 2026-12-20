@@ -56,7 +56,7 @@ def render_setup(
     used = {g.group.strip() for g in goals}
     empty = [gr for gr in groups if gr not in used]
     if empty:
-        lines.append("Empty groups: " + ", ".join(f"__{gr}__" for gr in empty))
+        lines.append("Empty categories: " + ", ".join(f"__{gr}__" for gr in empty))
     if len(goal_pages) > 1:
         lines.append(f"*Page {page + 1}/{len(goal_pages)} · {len(goals)} goals*")
     lines += ["", f"**Active check-in days:** {format_days(active_days) if active_days else '—'}"]

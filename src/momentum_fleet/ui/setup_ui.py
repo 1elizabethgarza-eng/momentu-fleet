@@ -133,7 +133,7 @@ async def show_builder(bot: MomentumBot, interaction: discord.Interaction, ctx: 
         for g in chunk], placeholder="Edit / remove / reorder a goal…", row=0)
     c.button(v, "Add Goal", c.cid("su", "add"), style=P, emoji="➕", row=1,
              disabled=len(draft.goals) >= ctx.max_goals)
-    c.button(v, "Add Goal Group", c.cid("su", "grp"), emoji="🗂️", row=1)
+    c.button(v, "Category", c.cid("su", "grp"), emoji="➕", row=1)   # short: phones cut it (owner 2026-12-20)
     if pages > 1:
         c.button(v, "◀", c.cid("su", "pg", max(0, page - 1)), row=1, disabled=page == 0)
         c.button(v, "▶", c.cid("su", "pg", min(pages - 1, page + 1)), row=1, disabled=page >= pages - 1)
@@ -170,7 +170,7 @@ async def repeat(bot, interaction, args) -> None:
     ctx = await _ctx(bot, interaction)
     draft = await bot.setup_svc.repeat_last_week(ctx, bot.clock.now())
     await show_builder(bot, interaction, ctx, draft,
-                       notice="Copied last week's goals, groups and schedule (no progress). Review, then confirm.")
+                       notice="Copied last week's goals, categories and schedule (no progress). Review, then confirm.")
 
 
 @route("su", "solo")
@@ -243,11 +243,11 @@ def _group_field(current: str, groups: Sequence[str]):
     """No groups yet: a text box (typing a name creates the group). Otherwise a dropdown of the member's groups,
     so the second goal never needs the name typed again (owner request 2026-12-06)."""
     if not groups:
-        return c.text_input("Group (optional)", "group", default=current, required=False, max_length=40,
-                            placeholder="e.g. Health (typing a name creates the group)")
-    options = [(f"🗂️ {name}", name) for name in groups[:24]] + [("No group", NO_GROUP)]
-    return c.modal_select("Group (optional)", "group", options, default=current or NO_GROUP,
-                          description="New group? Tap Add Goal Group on your setup card first.")
+        return c.text_input("Category (optional)", "group", default=current, required=False, max_length=40,
+                            placeholder="e.g. Health (typing a name creates the category)")
+    options = [(f"🗂️ {name}", name) for name in groups[:24]] + [("No category", NO_GROUP)]
+    return c.modal_select("Category (optional)", "group", options, default=current or NO_GROUP,
+                          description="New category? Tap ➕ Category on your setup card first.")
 
 
 def goal_modal(goal_type: GoalType, custom_id: str, form: GoalForm | None = None, title: str = "Add goal",
@@ -311,7 +311,7 @@ async def show_goal_menu(bot, interaction, key: str, notice: str = "") -> None:
     g = draft.goals[draft.find(key)]
     lines = [f"**{g.emoji} {g.title}**".replace("** ", "**"), f"{TYPE_LABELS[g.type]} · {form_of(g).spec or 'no due day'}"]
     if g.group:
-        lines.append(f"Group: {g.group}")
+        lines.append(f"Category: {g.group}")
     if g.description:
         lines.append(f"> {g.description}")
     tip = (await bot.setup_svc.tips(ctx)).get(key)
@@ -389,8 +389,8 @@ async def remove_confirm(bot, interaction, args) -> None:
 # the button id as positions in the draft plus the list size, so a draft that changed meanwhile is caught, not guessed at.
 
 CLEAN_TEXT = ("🧹 **Clean up**\n"
-              "Pick the goals or groups to remove, or clear them all. You'll be asked to confirm first.\n"
-              "Removing a group keeps its goals: they just lose the group.")
+              "Pick the goals or categories to remove, or clear them all. You'll be asked to confirm first.\n"
+              "Removing a category keeps its goals: they just lose the category.")
 CHANGED = "Your goals changed meanwhile. Nothing was removed: open 🧹 **Clean up** again."
 
 
@@ -416,11 +416,11 @@ async def clean(bot, interaction, args) -> None:
     if draft.groups:
         c.select(v, c.cid("su", "clsel", "r", len(draft.groups)),
                  [(n, str(i), "Its goals stay") for i, n in enumerate(draft.groups[:25])],
-                 placeholder="Remove some groups… (their goals stay)", multi=True, row=1)
+                 placeholder="Remove some categories… (their goals stay)", multi=True, row=1)
     if draft.goals:
         c.button(v, "Clear all goals", c.cid("su", "clask", "g", len(draft.goals), "all"), style=D, emoji="🧹", row=2)
     if draft.groups:
-        c.button(v, "Clear all groups", c.cid("su", "clask", "r", len(draft.groups), "all"), style=D, row=2)
+        c.button(v, "Clear all categories", c.cid("su", "clask", "r", len(draft.groups), "all"), style=D, row=2)
     c.button(v, "Back to goals", c.cid("su", "back"), row=2)
     await interaction.response.edit_message(embed=_embed(ctx, CLEAN_TEXT), view=v)
 
@@ -436,10 +436,11 @@ async def _clean_ask(bot, interaction, args: list[str]) -> None:
         await show_builder(bot, interaction, ctx, draft, notice=CHANGED)
         return
     names = [draft.goals[i].title if kind == "g" else draft.groups[i] for i in idx]
-    n, what = len(idx), ("goal" if kind == "g" else "group")
-    lines = [f"🧹 Remove {'all ' if n == len(items) and n > 1 else ''}**{n} {what}{'' if n == 1 else 's'}**?",
+    n = len(idx)
+    what = ("goal" if n == 1 else "goals") if kind == "g" else ("category" if n == 1 else "categories")
+    lines = [f"🧹 Remove {'all ' if n == len(items) and n > 1 else ''}**{n} {what}**?",
              ", ".join(f"**{x}**" for x in names[:25]) + (" …" if n > 25 else "")]
-    lines.append("Their goals stay, without a group." if kind == "r" else "You can add new goals right after.")
+    lines.append("Their goals stay, without a category." if kind == "r" else "You can add new goals right after.")
     picks = "all" if n == len(items) else ".".join(str(i) for i in idx)
     v = c.view()
     c.button(v, f"Yes, remove {n}", c.cid("su", "clyes", kind, len(items), picks), style=D)
@@ -473,7 +474,7 @@ async def clean_confirm(bot, interaction, args) -> None:
         note = f"🧹 Removed {n} goal{'' if n == 1 else 's'}. Tap **Add Goal** to add new ones."
     else:
         draft = await bot.setup_svc.remove_groups(ctx, draft, {draft.groups[i] for i in idx}, now)
-        note = f"🧹 Removed {n} group{'' if n == 1 else 's'}. Their goals are still here."
+        note = f"🧹 Removed {n} categor{'y' if n == 1 else 'ies'}. Their goals are still here."
     await show_builder(bot, interaction, ctx, draft, notice=note)
 
 
@@ -482,8 +483,8 @@ async def clean_confirm(bot, interaction, args) -> None:
 
 @route("su", "grp")
 async def group(bot, interaction, args) -> None:
-    await interaction.response.send_modal(c.modal("Add goal group", c.cid("su", "grpm"), [
-        c.text_input("Group name", "name", max_length=40, placeholder="e.g. Morning Routine")]))
+    await interaction.response.send_modal(c.modal("New category", c.cid("su", "grpm"), [
+        c.text_input("Category name", "name", max_length=40, placeholder="e.g. Morning Routine")]))
 
 
 @route("su", "grpm")
@@ -492,7 +493,7 @@ async def group_submit(bot, interaction, args) -> None:
     name = c.modal_values(interaction).get("name", "")
     draft = await bot.setup_svc.add_group(ctx, await _draft(bot, ctx), name, bot.clock.now())
     await show_builder(bot, interaction, ctx, draft,
-                       notice=f"Group **{name.strip()}** created. Tap **Add Goal**: it's already picked in the Group list.")
+                       notice=f"Category **{name.strip()}** created. Tap **Add Goal**: it's already picked there.")
 
 
 @route("su", "days")

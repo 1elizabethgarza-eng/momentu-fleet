@@ -285,6 +285,9 @@ async def data_confirm(bot, interaction, args) -> None:
     req = await bot.privacy_svc.get(rid)
     intro = await bot.repos.intros.get(req.guild_id, req.user_id) if req and action != "deny" else None
     voice_files = await bot.repos.voice_notes.paths_for(req.guild_id, req.user_id) if req and action != "deny" else []
+    if req and req.status == "pending" and action != "deny" and await bot.repos.members.picture(req.guild_id, req.user_id):
+        from .picture_ui import forget
+        await forget(bot, req.guild_id, req.user_id)      # while their channel is still known
     try:
         uid = await bot.privacy_svc.decide(rid, action, interaction.user.id, now)
     except PrivacyError as exc:

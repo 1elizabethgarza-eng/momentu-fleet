@@ -34,7 +34,7 @@ def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = Fals
                  intro_user: int | None = None, boat_week: str | None = None,
                  next_week: bool = False) -> discord.ui.View:
     # Rows of two or three short buttons so phones don't leave one alone on a line (owner 2026-12-09):
-    # Check in · Numbers only / Monthly · My intro · Color / Goal Details · History.
+    # Check in · Numbers only / Monthly · My intro · My look / Goal Details · History.
     v = c.view(timeout=None)
     c.button(v, "Check in", c.cid("trk", "upd", eid), style=discord.ButtonStyle.primary, emoji="✅", row=0)
     # Card style switch (owner request 2026-12-07): a button, not a command, so everyone finds it.
@@ -44,7 +44,7 @@ def tracker_view(eid: int, page: int, page_count: int, numbers_only: bool = Fals
         c.button(v, progress_label, c.cid("mo", "view", monthly_user), row=1, emoji="📊")
     if intro_user:   # their intro card, privately, closed with Dismiss (owner 2026-12-09)
         c.button(v, "My intro", c.cid("in", "show", intro_user), row=1, emoji="🪪")
-    c.button(v, "Color", c.cid("trk", "color", eid), row=1, emoji="🎨")   # owner only (owner 2026-12-09)
+    c.button(v, "My look", c.cid("trk", "color", eid), row=1, emoji="🎨")   # color and picture, owner only (12-20)
     c.button(v, "Goal Details", c.cid("trk", "det", eid, 0), row=2, emoji="🔎")
     c.button(v, "History", c.cid("trk", "his", eid), row=2, emoji="🗓️")
     if boat_week and intro_user:   # the boat-mates' goals and big why, privately (owner 2026-12-12)

@@ -14,7 +14,6 @@ Like the old server's "weekly totals and review" channel:
 
 from __future__ import annotations
 
-import asyncio
 import io
 import logging
 from datetime import timedelta
@@ -30,7 +29,7 @@ from ..domain.goals import format_amount
 from ..domain.scoring import format_percent, score_week
 from ..render.layout import AVATARS, NAMES, mention
 from . import components as c
-from . import notify
+from . import notify, photos
 from .publisher import NO_MENTIONS
 from .router import UserFacingError, reply, route
 
@@ -59,7 +58,6 @@ QUESTIONS = (("went_well", "What went well?", "🌟 What went well?"),
 PHOTO_LABEL = "Add a photo (optional)"
 PHOTO_HELP = "Small, in the corner of your review. Your crew will see it."
 PHOTO_NAME = "moment.jpg"
-PHOTO_MAX_BYTES = 25 * 1024 * 1024
 PHOTO_SIDE = 1600
 SAVED = "✅ Your review is posted: {link}"
 PHOTO_FAILED = "\nI couldn't add that photo, so it's posted without it. JPG and PNG work best."
@@ -207,36 +205,6 @@ def answers_card(answers: dict[str, str], color: discord.Color | None) -> discor
     return discord.Embed(description="\n".join(parts), color=color)
 
 
-def small_photo(data: bytes) -> bytes:
-    """Any photo as a modest JPEG, turned the right way up, without its hidden data (location, phone model)."""
-    from PIL import Image, ImageOps
-    with Image.open(io.BytesIO(data)) as raw:
-        im = ImageOps.exif_transpose(raw)
-        im.thumbnail((PHOTO_SIDE, PHOTO_SIDE))
-        im = im.convert("RGBA")
-        flat = Image.new("RGB", im.size, "white")
-        flat.paste(im, mask=im.getchannel("A"))
-    out = io.BytesIO()
-    flat.save(out, "JPEG", quality=85)
-    return out.getvalue()
-
-
-async def _photo(interaction: discord.Interaction) -> tuple[bytes | None, bool]:
-    """(the photo ready to post or None, whether one was sent but can't be used)."""
-    from . import podcast_ui
-    att = podcast_ui.uploaded(interaction, "photo")
-    if att is None:
-        return None, False
-    if int(att.get("size", 0)) > PHOTO_MAX_BYTES:
-        return None, True
-    try:
-        data = await podcast_ui.fetch_attachment(interaction, att)
-        return await asyncio.to_thread(small_photo, data), False
-    except Exception as exc:      # not a picture, broken or too big: the review still counts
-        log.info("Review photo not usable: %s", exc)
-        return None, True
-
-
 async def refresh_totals(bot: MomentumBot, e: Enrollment) -> None:
     """A check-in after the review was written (say, Sunday's) updates the totals on the posted card, silently."""
     ref = await bot.repos.messages.get(e.guild_id, POST, str(e.id))
@@ -272,7 +240,7 @@ async def save(bot, interaction, args) -> None:
         await interaction.response.defer()
     else:
         await interaction.response.defer(ephemeral=True, thinking=True)
-    photo, photo_failed = await _photo(interaction)
+    photo, photo_failed = await photos.from_form(interaction, "photo", PHOTO_SIDE)
     first = await totals_card(bot, e)
     second = answers_card(answers, first.color)
     files = []

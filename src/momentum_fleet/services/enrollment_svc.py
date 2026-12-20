@@ -291,11 +291,11 @@ class EnrollmentService:
     async def add_group(self, ctx: SetupContext, draft: SetupDraft, name: str, now: datetime) -> SetupDraft:
         name = " ".join(name.split())
         if not name:
-            raise SetupError("Give the group a name.")
+            raise SetupError("Give the category a name.")
         if len(name) > GROUP_MAX:
-            raise SetupError(f"Group names are limited to {GROUP_MAX} characters.")
+            raise SetupError(f"Category names are limited to {GROUP_MAX} characters.")
         if name.casefold() in (g.casefold() for g in draft.groups):
-            raise SetupError("You already have a group with that name.")
+            raise SetupError("You already have a category with that name.")
         draft.groups.append(name)
         return await self.save(ctx, draft, now)
 
@@ -326,7 +326,7 @@ class EnrollmentService:
         for g in draft.goals:
             if g.lineage_key != ignore_key and (g.group.casefold(), g.title.strip().casefold()) == (
                     goal.group.casefold(), goal.title.strip().casefold()):
-                raise SetupError(f"You already have {goal.title!r} in that group.")
+                raise SetupError(f"You already have {goal.title!r} in that category.")
 
     # ------------------------------------------------------------------ review & confirm
 

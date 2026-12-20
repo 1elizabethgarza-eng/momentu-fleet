@@ -61,6 +61,30 @@ async def send(bot: MomentumBot, channel: Any, guild_id: int, user_id: int, *, c
     return None
 
 
+async def set_picture(bot: MomentumBot, channel: Any, image: bytes) -> str | None:
+    """Make ``image`` the webhook's own avatar and return its address (it doesn't expire), or None if Discord says no."""
+    for _ in range(2):
+        hook = await _hook(bot, channel, create=True)
+        if hook is None:
+            return None
+        try:
+            avatar = (await hook.edit(avatar=image, reason="Member's picture for this server")).avatar
+        except discord.NotFound:
+            _hooks.pop(channel.id, None)
+            continue
+        except discord.HTTPException as exc:
+            log.warning("Picture not saved in channel %s: %s", channel.id, exc)
+            return None
+        return avatar.replace(size=256).url if avatar else None
+    return None
+
+
+async def clear_picture(bot: MomentumBot, channel: Any) -> None:
+    hook = await _hook(bot, channel, create=False)
+    if hook is not None:
+        await hook.edit(avatar=None, reason="Member's picture removed")
+
+
 async def is_member_post(bot: MomentumBot, guild_id: int, message_id: int) -> bool:
     return await bot.repos.messages.get(guild_id, KIND, str(message_id)) is not None
 

@@ -262,10 +262,10 @@ async def test_clean_up_removes_many_goals_or_groups_at_once(bot):
     assert {"mf:su:clask:g:4:all", "mf:su:clask:r:2:all", "mf:su:back"} <= set(ids(i.view()))
     # pick some groups: asks first, their goals stay without a group
     i = await press(bot, "mf:su:clsel:r:2", values=["0"])
-    assert "Remove **1 group**?" in i.last() and "**Health**" in i.last()
+    assert "Remove **1 category**?" in i.last() and "**Health**" in i.last()
     assert (await draft()).groups == ["Health", "Mind"]                 # nothing removed before Yes
     i = await press(bot, "mf:su:clyes:r:2:0")
-    assert "Removed 1 group" in i.last()
+    assert "Removed 1 category" in i.last()
     d = await draft()
     assert d.groups == ["Mind"] and len(d.goals) == 4 and all(g.group == "" for g in d.goals)
     # pick some goals
