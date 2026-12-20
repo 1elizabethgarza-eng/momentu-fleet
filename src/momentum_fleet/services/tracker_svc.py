@@ -21,7 +21,7 @@ from ..domain.scoring import WeeklyScore, format_percent, score_week
 from ..domain.themes import Theme, progress_bar
 from ..render import tracker as tracker_render
 from ..render.layout import mention
-from ..render.receipt import ProofLink, render_receipt
+from ..render.receipt import render_receipt
 from ..texts.messages import AVERAGES_NOTE, CREW_COMING, CREW_COMING_SOON
 from .enrollment_svc import EnrollmentService
 
@@ -253,12 +253,9 @@ class TrackerService:
 
     def receipt_text(self, wd: WeekData, day: date, member_mention: str, corrected: bool) -> str:
         report = next(r for r in wd.reports if r.local_date == day)
-        by_id = {g.goal_id: g.lineage_key for g in wd.goals}
-        proofs = [ProofLink(by_id[ev.goal_id], ev.jump_url(wd.enrollment.guild_id), ev.unavailable)
-                  for ev in wd.evidence if ev.local_date == day]
         return render_receipt(member_mention=member_mention, week=wd.enrollment.week, day=day, required=report.required,
                               on_time=report.on_time, theme=wd.theme, goals=wd.goals, all_entries=wd.entries,
-                              proofs=proofs, corrected=corrected, strict=wd.enrollment.strict)
+                              corrected=corrected, strict=wd.enrollment.strict)
 
     async def history(self, guild_id: int, user_id: int, now: datetime, limit: int = 12) -> list[WeekData]:
         weeks = await self.r.enrollments.for_member(guild_id, user_id, limit)

@@ -189,7 +189,6 @@ async def test_goals_card_stays_in_the_channel_without_a_pin_notice(bot):
     for u in (A, 42):
         e = await bot.repos.enrollments.for_member_week(GUILD, u, W1)
         await bot.publisher.publish_tracker(e.id)
-        await bot.publisher.move_tracker_to_bottom(e.id)
 
     def notices(u):
         return [m for m in home(bot, u).messages.values() if m.type is discord.MessageType.pins_add]

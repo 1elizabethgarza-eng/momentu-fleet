@@ -89,7 +89,7 @@ class Msg:
         self.channel.calls.hit("edit", self.channel.id)
         self.edits += 1
         self.content = kw.get("content", self.content)
-        self.embed = kw["embeds"][-1] if kw.get("embeds") else kw.get("embed", self.embed)
+        self.embed = (kw["embeds"] or [None])[-1] if "embeds" in kw else kw.get("embed", self.embed)
 
     async def delete(self):
         self.channel.calls.hit("delete", self.channel.id)
@@ -316,8 +316,11 @@ class Sim:
             self.res.problems.append(f"blocked check-in {p.uid} {d}: {b.checkin_svc.blockers(ed)}")
             return
         result = await b.checkin_svc.publish(ed)
-        await b.publisher.post_receipt(eid, d, corrected=not result.created)
-        await b.publisher.refresh_tracker(eid)
+        if result.created:
+            await b.publisher.post_checkin(eid, d)
+        else:
+            await b.publisher.post_receipt(eid, d, corrected=True)
+            await b.publisher.refresh_tracker(eid)
         self.res.checkins += 1
         self.res.late += 0 if result.report.on_time or not result.report.required else 1
 

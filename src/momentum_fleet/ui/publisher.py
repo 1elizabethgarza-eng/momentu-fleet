@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
-from datetime import date
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 import discord
@@ -13,11 +13,12 @@ from ..domain.enrollment import EnrollmentStatus
 from ..render import tracker as tracker_render
 from ..render.layout import AVATARS, mention
 from ..services.tracker_svc import WeekData
+from . import as_member, private_thread
 from . import components as c
-from . import private_thread
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
+    from ..db.repos.enrollments import Enrollment
 
 log = logging.getLogger(__name__)
 
@@ -125,13 +126,7 @@ class Publisher:
         channel = await self.personal_channel(e.guild_id, e.user_id)
         embeds, v, _ = self.render(wd)
         msg = await channel.send(embeds=embeds, view=v, allowed_mentions=NO_MENTIONS)
-        await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now)
-        try:
-            await msg.pin(reason=f"Momentum Crew tracker {e.week}")
-            await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now, pinned=True)
-        except discord.HTTPException as exc:
-            log.warning("Could not pin tracker %s: %s", e.id, exc)
-        await private_thread.remove_pin_notice(self.bot, e.user_id, msg)
+        await self._store_and_pin(e, channel, msg, now)
         await self._unpin_previous(e.guild_id, e.user_id, e.week)
         from .intro_ui import delete_goals_nudge
         await delete_goals_nudge(self.bot, e.guild_id, e.user_id)     # goals are set: the new-member button goes
@@ -150,34 +145,59 @@ class Publisher:
         except discord.HTTPException as exc:
             log.info("Previous tracker %s not unpinned: %s", prev.id, exc)
 
-    async def move_tracker_to_bottom(self, enrollment_id: int) -> bool:
-        """After a check-in, re-post the tracker at the bottom of the member's channel (owner decision 2026-12-06),
-        so it isn't buried under photos and daily summaries. The new post is pinned first, then the old one is
-        deleted. Only the member's current week moves; an older week's tracker is just refreshed in place."""
-        wd = await self.bot.tracker_svc.week_data(enrollment_id, self.bot.clock.now())
+    async def _store_and_pin(self, e: Enrollment, channel, msg, now: datetime) -> None:
+        put = self.bot.repos.messages.put
+        await put(e.guild_id, "tracker", str(e.id), channel.id, msg.id, now)
+        try:
+            await msg.pin(reason=f"Momentum Crew tracker {e.week}")
+            await put(e.guild_id, "tracker", str(e.id), channel.id, msg.id, now, pinned=True)
+        except discord.HTTPException as exc:
+            log.warning("Could not pin tracker %s: %s", e.id, exc)
+        await private_thread.remove_pin_notice(self.bot, e.user_id, msg)
+
+    async def post_checkin(self, enrollment_id: int, day: date) -> str | None:
+        """A new check-in is one post at the bottom of the member's channel (owner 2026-12-20; two posts before):
+        the summary line, which is what notifications show, with the goals card under it. The earlier post is deleted,
+        so a channel only ever shows the newest; every day stays in History and on the who-checked-in board.
+        A late check-in for an older week is only a line; that week's card is refreshed in place."""
+        now = self.bot.clock.now()
+        wd = await self.bot.tracker_svc.week_data(enrollment_id, now)
         e = wd.enrollment
         latest = await self.bot.repos.enrollments.for_member(e.guild_id, e.user_id, limit=1)
         ref = await self.bot.repos.messages.get(e.guild_id, "tracker", str(e.id))
         if ref is None or not latest or latest[0].id != e.id:
-            return await self.refresh_tracker(enrollment_id)
+            url = await self.post_receipt(enrollment_id, day, corrected=False)
+            await self.refresh_tracker(enrollment_id)
+            return url
+        report = next(r for r in wd.reports if r.local_date == day)
         channel = await self.personal_channel(e.guild_id, e.user_id)
         embeds, v, _ = self.render(wd)
-        now = self.bot.clock.now()
-        # silent: the check-in summary just above is the one notification (owner 2026-12-07)
-        msg = await channel.send(embeds=embeds, view=v, allowed_mentions=NO_MENTIONS, silent=True)
-        await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now)
+        msg = await self._send_summary(channel, wd, day, embeds=embeds, view=v)
+        await self.bot.repos.checkins.set_receipt(report.id, msg.id)
+        await self._store_and_pin(e, channel, msg, now)
+        await self._retire_card(wd, *ref)
+        return c.jump(e.guild_id, channel.id, msg.id)
+
+    async def _send_summary(self, channel, wd: WeekData, day: date, **card):
+        """The check-in, with the member's own name and picture when that's on, else from the bot."""
+        e, text = wd.enrollment, self.bot.tracker_svc.receipt_text
+        msg = await as_member.send(self.bot, channel, e.guild_id, e.user_id, content=text(wd, day, "", False),
+                                   allowed_mentions=NO_MENTIONS, **card)
+        if msg is None:
+            return await channel.send(text(wd, day, mention(e.user_id), False), allowed_mentions=NO_MENTIONS, **card)
+        return channel.get_partial_message(msg.id)       # pins go through the bot, not the webhook
+
+    async def _retire_card(self, wd: WeekData, channel_id: int, message_id: int) -> None:
+        guild_id = wd.enrollment.guild_id
         try:
-            await msg.pin(reason=f"Momentum Crew tracker {e.week}")
-            await self.bot.repos.messages.put(e.guild_id, "tracker", str(e.id), msg.channel.id, msg.id, now, pinned=True)
+            channel = self.bot.get_channel(channel_id) or await self.bot.fetch_channel(channel_id)
+            for r in wd.reports:
+                if r.receipt_message_id == message_id:       # History must not link to a deleted post
+                    await self.bot.repos.checkins.set_receipt(r.id, None)
+            if not await as_member.delete(self.bot, channel, guild_id, message_id):
+                await channel.get_partial_message(message_id).unpin(reason="Newer check-in")  # type: ignore[union-attr]
         except discord.HTTPException as exc:
-            log.warning("Could not pin tracker %s: %s", e.id, exc)
-        await private_thread.remove_pin_notice(self.bot, e.user_id, msg)
-        try:
-            old = self.bot.get_channel(ref[0]) or await self.bot.fetch_channel(ref[0])
-            await old.get_partial_message(ref[1]).delete()  # type: ignore[union-attr]
-        except discord.HTTPException as exc:
-            log.info("Old tracker message %s not deleted: %s", ref[1], exc)
-        return True
+            log.info("Old tracker message %s not cleared: %s", message_id, exc)
 
     async def refresh_tracker(self, enrollment_id: int, page: int = 0) -> bool:
         wd = await self.bot.tracker_svc.week_data(enrollment_id, self.bot.clock.now())
@@ -187,8 +207,7 @@ class Publisher:
         embeds, v, _ = self.render(wd, page)
         try:
             channel = self.bot.get_channel(ref[0]) or await self.bot.fetch_channel(ref[0])
-            await channel.get_partial_message(ref[1]).edit(embeds=embeds, view=v)  # type: ignore[union-attr]
-            return True
+            return await as_member.edit(self.bot, channel, wd.enrollment.guild_id, ref[1], embeds=embeds, view=v)
         except discord.NotFound:
             log.warning("Tracker message for enrollment %s is gone; /admin rebuild-tracker can recreate it", enrollment_id)
             return False
@@ -221,20 +240,24 @@ class Publisher:
         return edited
 
     async def post_receipt(self, enrollment_id: int, day: date, corrected: bool) -> str | None:
-        """New daily summary on first publish; corrections edit the same message. Returns its jump URL."""
-        now = self.bot.clock.now()
-        wd = await self.bot.tracker_svc.week_data(enrollment_id, now)
+        """The summary line by itself; returns its jump URL. A correction edits the day's post if it's still there,
+        else it posts nothing new and links to the goals card, which shows the corrected day."""
+        wd = await self.bot.tracker_svc.week_data(enrollment_id, self.bot.clock.now())
         e = wd.enrollment
         report = next(r for r in wd.reports if r.local_date == day)
-        text = self.bot.tracker_svc.receipt_text(wd, day, mention(e.user_id), corrected)
         channel = await self.personal_channel(e.guild_id, e.user_id)
-        if report.receipt_message_id:
+        old = report.receipt_message_id
+        if old:
+            who = "" if await as_member.is_member_post(self.bot, e.guild_id, old) else mention(e.user_id)
+            text = self.bot.tracker_svc.receipt_text(wd, day, who, corrected)
             try:
-                await channel.get_partial_message(report.receipt_message_id).edit(  # type: ignore[union-attr]
-                    content=text, allowed_mentions=NO_MENTIONS)
-                return c.jump(e.guild_id, channel.id, report.receipt_message_id)  # type: ignore[union-attr]
+                await as_member.edit(self.bot, channel, e.guild_id, old, content=text, allowed_mentions=NO_MENTIONS)
+                return c.jump(e.guild_id, channel.id, old)  # type: ignore[union-attr]
             except discord.NotFound:
-                log.info("Receipt %s was deleted; posting a new one", report.receipt_message_id)
-        msg = await channel.send(text, allowed_mentions=NO_MENTIONS)
+                log.info("Check-in post %s was deleted", old)
+        if corrected:
+            ref = await self.bot.repos.messages.get(e.guild_id, "tracker", str(e.id))
+            return c.jump(e.guild_id, *ref) if ref else None
+        msg = await self._send_summary(channel, wd, day)
         await self.bot.repos.checkins.set_receipt(report.id, msg.id)
-        return msg.jump_url
+        return c.jump(e.guild_id, channel.id, msg.id)  # type: ignore[union-attr]

@@ -76,7 +76,7 @@ class CheckinRepo:
         assert row is not None
         return _report(row), created
 
-    async def set_receipt(self, report_id: int, message_id: int) -> None:
+    async def set_receipt(self, report_id: int, message_id: int | None) -> None:
         async with self.db.transaction():
             await self.db.execute("UPDATE daily_report SET receipt_message_id = ? WHERE id = ?", (message_id, report_id))
 

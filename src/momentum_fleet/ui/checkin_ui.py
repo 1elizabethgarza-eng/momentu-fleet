@@ -495,14 +495,14 @@ async def publish(bot, interaction, args) -> None:
     result = await bot.checkin_svc.publish(ed)
     receipt_url = None
     try:
-        receipt_url = await bot.publisher.post_receipt(ed.enrollment.id, ed.day, corrected=not result.created)
-        if result.created:   # new check-in: the tracker moves below the day's photos and summary
-            await bot.publisher.move_tracker_to_bottom(ed.enrollment.id)
+        if result.created:   # new check-in: one post below the day's photos, the summary and the goals card
+            receipt_url = await bot.publisher.post_checkin(ed.enrollment.id, ed.day)
             await clear_missed_notices(bot, ed.enrollment, ed.day)
             from . import review_ui
             if review_ui.is_last_day(ed.enrollment, ed.day):   # week done: silent "Write my review" offer
                 await review_ui.offer(bot, ed.enrollment)
         else:
+            receipt_url = await bot.publisher.post_receipt(ed.enrollment.id, ed.day, corrected=True)
             await bot.publisher.refresh_tracker(ed.enrollment.id)
         await plan_ui.after_publish(bot, ed.enrollment, ed.day, result.created)   # orange plan card under 100%
     except Exception:

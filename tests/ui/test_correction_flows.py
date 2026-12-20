@@ -62,8 +62,10 @@ async def test_set_result_creates_late_report_audits_and_tells_member(bot):
     assert told and "Photo was valid" in told[-1] and not bot.fake_users[USER].dms   # in their channel, no DM
     audit = await bot.db.fetchone("SELECT * FROM audit_log WHERE action = 'correct-report.set'")
     assert audit["actor_id"] == ADMIN and audit["reason"] == "Photo was valid, bot rejected it"
-    assert any(m.content and m.content.startswith(f"⏰ <@{USER}> · Late · ")
-               for m in bot.channels[PERSONAL].messages.values())
+    # no extra "Late" line (owner 2026-12-20: less bot text): the goals card shows the corrected day
+    assert not any("· Late ·" in (m.content or "") for m in bot.channels[PERSONAL].messages.values())
+    (card,) = [m for m in bot.channels[PERSONAL].messages.values() if m.embed is not None and m.pinned]
+    assert card.edits and "50/300" in card.embed.description
     # the confirmation can't be replayed
     assert "already applied" in (await press(bot, f"mf:cr:ok:{token(i)}", user=ADMIN)).last()
 

@@ -10,7 +10,7 @@ from momentum_fleet.domain.goals import ALL_DAYS, WEEKDAYS, flexible, habit, num
 from momentum_fleet.domain.themes import load_library
 from momentum_fleet.render import layout, tracker
 from momentum_fleet.render.details import render_details
-from momentum_fleet.render.receipt import ProofLink, render_receipt
+from momentum_fleet.render.receipt import render_receipt
 from momentum_fleet.render.setup_summary import render_setup
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -106,21 +106,19 @@ def test_goal_profiles_fit_discord_limits(n):
     assert layout.discord_len(text) <= layout.EMBED_DESCRIPTION_MAX and pages >= 1
 
 
-def test_receipt_states_date_timing_and_links():
+def test_receipt_states_date_and_timing():
     goals, entries = mockup()
     text = render_receipt(member_mention="<@1>", week=W, day=D[2], required=True, on_time=False, theme=THEME,
-                          goals=goals, all_entries=entries,
-                          proofs=[ProofLink("gym", "https://discord.com/channels/1/2/3"),
-                                  ProofLink("pages", "https://discord.com/channels/1/2/3")])
-    assert text == "⏰ <@1> · Late · 5/5 goals · Wed, Dec 9\n📷 [Photo post](https://discord.com/channels/1/2/3)"
+                          goals=goals, all_entries=entries)
+    assert text == "⏰ <@1> · Late · 5/5 goals · Wed, Dec 9"
     rest = render_receipt(member_mention="<@1>", week=W, day=D[5], required=False, on_time=True, theme=THEME,
-                          goals=goals, all_entries=[], proofs=[])
+                          goals=goals, all_entries=[])
     assert rest == "🌿 <@1> · Rest day · 0/0 goals"
     on_time = render_receipt(member_mention="<@1>", week=W, day=D[2], required=True, on_time=True, theme=THEME,
-                             goals=goals, all_entries=entries, proofs=[])
+                             goals=goals, all_entries=entries)
     assert on_time == "✅ <@1> · On time · 5/5 goals"
     fixed = render_receipt(member_mention="<@1>", week=W, day=D[2], required=True, on_time=True, theme=THEME,
-                           goals=goals, all_entries=entries, proofs=[], corrected=True)
+                           goals=goals, all_entries=entries, corrected=True)
     assert fixed == "✅ <@1> · On time · 5/5 goals · ✏️ corrected"
 
 

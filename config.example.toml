@@ -46,3 +46,7 @@ voice_thread = false
 # 🔒 My reminders: the bot's reminders and cheers go to a private thread in the member's own channel.
 # A list of member IDs (pilot), or true for everyone. Needs Create Private Threads and Send Messages in Threads.
 reminder_threads = []
+
+# Check-ins are posted with the member's own name and picture (through a webhook) instead of the bot's.
+# Needs Manage Webhooks; without it the bot posts as itself.
+checkins_as_member = false

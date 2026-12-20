@@ -61,7 +61,7 @@ class FakeMessage:
             if k in kw:
                 setattr(self, k, kw[k])
         if "embeds" in kw:                       # the goals card: badge + goals; .embed is the goals part
-            self.embeds, self.embed = list(kw["embeds"]), kw["embeds"][-1]
+            self.embeds, self.embed = list(kw["embeds"]), (kw["embeds"] or [None])[-1]
         if "attachments" in kw:
             self.files = list(kw["attachments"])
 
@@ -350,13 +350,12 @@ async def test_full_week_flow(bot):
     i = await press(bot, f"mf:ci:pub:{eid}:{d}")
     assert "Check-in published" in i.last() and "on time" in i.last()
     receipt = [m for m in personal.messages.values() if m.content and m.content.startswith(f"✅ <@{USER}> · ")][0]
-    first, photo = receipt.content.split("\n")
-    assert first.startswith(f"✅ <@{USER}> · On time · ") and photo.startswith("📷 [Photo post]")
-    # the tracker moved to the bottom: a new pinned post below the summary; the old one is deleted
+    assert receipt.content.startswith(f"✅ <@{USER}> · On time · ") and "\n" not in receipt.content    # one line
+    # one post: the summary line with the goals card under it, pinned at the bottom; the old card is deleted
     assert tracker.id not in personal.messages
     bottom = list(personal.messages.values())[-1]
     assert bottom.embed is not None and bottom.pinned and "🟧" in bottom.embed.description
-    assert bottom.id > receipt.id and bottom.silent      # only the summary buzzes
+    assert bottom is receipt and not bottom.silent and len(personal.messages) == 1
     assert (await bot.repos.messages.get(GUILD, "tracker", str(eid)))[1] == bottom.id
 
     # correction edits the same receipt instead of posting a new one

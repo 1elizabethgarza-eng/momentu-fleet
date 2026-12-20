@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import date
 
 from ..domain.calendar import WeekId, format_date
@@ -11,13 +10,6 @@ from ..domain.checkin import Entry, EntryStatus
 from ..domain.goals import GoalDef, format_amount
 from ..domain.themes import Theme
 from .layout import CONTENT_MAX, truncate
-
-
-@dataclass(frozen=True)
-class ProofLink:
-    goal_key: str
-    jump_url: str
-    unavailable: bool = False
 
 
 def timing_label(required: bool, on_time: bool) -> str:
@@ -37,7 +29,8 @@ def headline(member_mention: str, done: int, reported: int, required: bool, on_t
         icon, when = ("✅", "On time") if on_time else ("⏰", "Late")
         if strict and reported:   # every goal skipped (nothing due today): keep On time / Late, not a fake 100%
             when = f"{round(100 * done / reported)}%"
-    return f"{icon} {member_mention} · {when} · {done}/{reported} goals"
+    who = f"{member_mention} · " if member_mention else ""     # posted with their own name: no need to repeat it
+    return f"{icon} {who}{when} · {done}/{reported} goals"
 
 
 def day_counts(goals: Sequence[GoalDef], all_entries: Sequence[Entry], day: date) -> tuple[int, int]:
@@ -64,23 +57,15 @@ def status_text(goal: GoalDef, entry: Entry) -> str:
 
 def render_receipt(
     *, member_mention: str, week: WeekId, day: date, required: bool, on_time: bool, theme: Theme,
-    goals: Sequence[GoalDef], all_entries: Sequence[Entry], proofs: Sequence[ProofLink], corrected: bool = False,
+    goals: Sequence[GoalDef], all_entries: Sequence[Entry], corrected: bool = False,
     strict: bool = False,
 ) -> str:
     done_today, reported = day_counts(goals, all_entries, day)
-    # One line (owner 2026-12-07): everything else is on the goals card posted just below. Extras only when they
-    # matter: the date for a late report, a correction mark, the photo link.
+    # One line (owner 2026-12-07): everything else is on the goals card under it. Extras only when they matter: the
+    # date for a late report, a correction mark. No photo link: the photos are just above (owner 2026-12-20).
     first = headline(member_mention, done_today, reported, required, on_time, strict)
     if required and not on_time:
         first += f" · {format_date(day)}"
     if corrected:
         first += " · ✏️ corrected"
-    lines = [first]
-    links = []
-    for p in proofs:
-        link = "Proof unavailable" if p.unavailable else f"[Photo post]({p.jump_url})"
-        if link not in links:
-            links.append(link)
-    if links:
-        lines.append("📷 " + " · ".join(links))
-    return truncate("\n".join(lines), CONTENT_MAX)
+    return truncate(first, CONTENT_MAX)

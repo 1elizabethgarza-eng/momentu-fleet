@@ -55,8 +55,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - You can tap **Check in** again the same day to update it.
 - Proof members: post today's photos in your channel first, all in **one post**, then tap **✅ Check in**.
   Check-ins never ask for a photo; 📷 marks the goals that get one.
-- After you check in, the bot posts a one-line summary (for example "✅ @Name · On time · 2/3 goals") and moves
-  your goals card to the bottom of your channel.
+- After you check in, one post appears at the bottom of your channel with your name and picture: a short line (for
+  example "✅ On time · 2/3 goals") with your goals card under it. It replaces your earlier one; past days are in **History**.
 - Rest days never count against you.
 - **Three missed check-ins in a row** end your challenge for that week (one miss in Strict mode).
 - One reminder per day, in **🔒 My reminders**, 2 hours before the deadline: **10 AM** the next day (Strict: **10 PM**

@@ -36,6 +36,7 @@ class AppConfig:
     server_members: bool = False      # 👀 Watching from the Dock; needs the Server Members intent (owner 2026-12-12)
     reminder_threads: frozenset[int] = frozenset()   # 🔒 My reminders: members in the pilot (owner 2026-12-19)
     reminder_threads_all: bool = False               # ... or everyone
+    checkins_as_member: bool = False  # check-ins show the member's name and picture; needs Manage Webhooks (12-20)
 
     @property
     def is_production(self) -> bool:
@@ -203,4 +204,4 @@ def load(base_dir: Path | None = None, environ: dict[str, str] | None = None) ->
         themes_path = base / themes_path
     return AppConfig(token, env, db_path, dry_run, guild, tuple(warnings), proof_latest_post, themes_path,
                      voice_thread, server_members, frozenset() if isinstance(threads, bool) else frozenset(threads),
-                     threads is True)
+                     threads is True, features.get("checkins_as_member", False) is True)
