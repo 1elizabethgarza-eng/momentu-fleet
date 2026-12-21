@@ -10,7 +10,8 @@ from test_phase3_flows import SUN_9AM, posts
 from test_picture import photo
 from test_quick_cards import OTHER, QUICK, add, bot, mine, named, press, tick_goals  # noqa: F401
 
-from momentum_fleet.ui import podcast_ui, quick_photos
+from momentum_fleet.ui import podcast_ui, quick_photos, quick_ui
+from momentum_fleet.ui.quick_board import tick as tick_board
 from momentum_fleet.ui.router import dispatch
 
 
@@ -134,3 +135,56 @@ async def test_the_card_with_names_counts_photos_too(named, send):  # noqa: F811
     (m,) = posts(named, QUICK)
     assert "**Liz** · 0/2 · 📷 1" in m.embed.description and m.username == "Liz"
     assert io.BytesIO((quick_photos.folder(named) / "1-1.jpg").read_bytes()).read(2) == b"\xff\xd8"
+
+
+async def test_photo_proof_no_photo_no_check_mark(bot, send):  # noqa: F811
+    """Owner 2026-12-21: if it isn't checked off, the others see it at a glance."""
+    label, clears = (await press(bot, "mf:qg:new")).response.calls[0][1]["modal"].children
+    assert "(photo)" in label.description and len(label.description) <= 100      # stays above the box while typing
+    assert "4 AM your time" in clears.content
+    i = await add(bot, "Gym 3 pm (photo)\nRead")
+    assert "⬜ Gym · <t:" in i.last() and i.last().count("📷 photo coming") == 1
+    assert "**Liz** · 0/2 · 📷 0/1" in posts(bot, QUICK)[0].embed.description
+    i = await tick_goals(bot, 1, 2)
+    assert "**Gym** needs its photo first" in i.edited[-1]["content"] and "✅ ~~Read~~" in i.last()
+    (m,) = posts(bot, QUICK)                                                      # the card stays open
+    assert "**Liz** · 1/2 · 📷 0/1" in m.embed.description
+    assert i.edited[-1]["view"].children[0].options[0].description == quick_ui.OWED
+    modal = (await press(bot, "mf:qg:ph:1")).response.calls[0][1]["modal"]
+    assert [o.label for o in modal.children[0].component.options if o.default] == ["Gym"]
+    i = await send(1)
+    assert i.edited[-1]["content"] == "📷 Photo added. **Gym** is checked off! ✅"
+    m = posts(bot, QUICK)[0]
+    assert "finished 2 goals" in m.embed.description and m.embed.description.endswith("📷 1/1")
+    assert "✅ ~~Gym~~ 📷" in (await press(bot, "mf:qg:see:1", user=OTHER)).last()
+    await press(bot, "mf:qg:phrm:1", values=["1"])                                # took the picture back: it shows
+    assert "✅ ~~Gym~~ · 📷 no photo" in (await press(bot, "mf:qg:see:1", user=OTHER)).last()
+    assert posts(bot, QUICK)[0].embed.description.endswith("📷 0/1")
+
+
+async def test_a_missing_photo_shows_after_the_day_and_the_goal_comes_back(bot):  # noqa: F811
+    await add(bot, "Gym 📷\nRead")
+    await tick_goals(bot, 1, 2)
+    bot.clock.set(SUN_9AM + timedelta(days=1))
+    await tick_board(bot)
+    assert "finished 1 goal ·" in (d := posts(bot, QUICK)[0].embed.description) and "📷 0/1" in d
+    assert "⬜ Gym · 📷 no photo" in (await press(bot, "mf:qg:see:1", user=OTHER)).last()
+    i = await press(bot, "mf:qg:my")
+    i = await press(bot, ids(i.followups[-1]["view"])[0])                         # ↪️ Bring back
+    assert "⬜ Gym · 📷 photo coming" in i.last()
+
+
+async def test_cannot_take_the_photo_after_all(bot):  # noqa: F811
+    await add(bot, "Gym 📷")
+    await press(bot, "mf:qg:rm:1", values=["1"])
+    await add(bot, "Gym")
+    await tick_goals(bot, (await mine(bot)).goals[-1].id)
+    assert "finished 1 goal ·" in (d := posts(bot, QUICK)[0].embed.description) and "📷" not in d
+
+
+async def test_an_expired_proof_photo_is_not_called_missing(bot, send):  # noqa: F811
+    await add(bot, "Gym 📷")
+    await send(1)
+    bot.clock.set(SUN_9AM + timedelta(days=9))
+    assert await quick_photos.sweep(bot) == 1
+    assert "no photo" not in (await press(bot, "mf:qg:see:1", user=OTHER)).last()

@@ -2,13 +2,14 @@
 
 One goal per line, with an optional time at the end of the line: "Laundry 3 pm", "Call Mom in 30 min", "Email Neil by
 5", "Dishes tonight", "Gym". A length without "in" stays part of the goal ("Read 20 min"). The member's day runs until
-4 AM, so night owls aren't cut off.
+4 AM, so night owls aren't cut off. Photo proof (owner 2026-12-21): a 📷 or "(photo)" anywhere on the
+line, or "photo" as the last word before or after the time ("Gym 3 pm photo", but not "Edit photo album").
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -19,6 +20,10 @@ _BULLET = re.compile(r"^\s*(?:[-*•·▪◦–]\s+|\d{1,2}[.)]\s+)?(?:\[[ xX]?\
 _CLOCK = re.compile(r"(?:^|\s)(?P<pre>by|at|before|due|@)?\s*(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*"
                     r"(?P<ap>am|pm|a\.m\.?|p\.m\.?)?$", re.I)
 _IN = re.compile(r"(?:^|\s)in\s+((?:\d+(?:\.\d+)?\s*[a-z]+[\s,]*(?:and\s+)?)+)$", re.I)
+_CAMERA = re.compile(r"[📷📸]\ufe0f?|\(\s*(?:photo|foto|pic|picture)(?:\s+proof)?\s*\)", re.I)
+_PHOTO_END = re.compile(r"(?P<before>\S+)[\s,·-]+photo(?:\s+proof)?$", re.I)
+_A_PHOTO = frozenset("a an the my our your this that one new old and or of for with to take send post edit print upload "
+                     "get find share crop frame email text family group profile".split())     # "Send a photo": a goal
 _WORDS = (("by noon", 12), ("before noon", 12), ("at noon", 12), ("this morning", 12), ("in the morning", 12),
           ("this afternoon", 17), ("in the afternoon", 17), ("this evening", 20), ("in the evening", 20),
           ("tonight", 21), ("by midnight", 24), ("before midnight", 24), ("at midnight", 24))
@@ -29,6 +34,7 @@ class Item:
     what: str
     due: datetime | None = None
     late: bool = False       # a time was given, but it isn't left in their day: no timer
+    photo: bool = False      # photo proof: it needs a picture
 
 
 def day_of(now: datetime, tz: ZoneInfo) -> date:
@@ -60,6 +66,24 @@ def _clock(m: re.Match, now: datetime, tz: ZoneInfo) -> datetime | None:
 
 
 def read_line(line: str, now: datetime, tz: ZoneInfo) -> Item | None:
+    text, proof = _CAMERA.sub(" ", line), bool(_CAMERA.search(line))
+    text, last = _photo_end(text)                   # "Gym 3 pm photo"
+    item = _read(text, now, tz)
+    if item is None:
+        return None
+    what, before = _photo_end(item.what)            # "Gym photo 3 pm"
+    return replace(item, what=what, photo=proof or last or before)
+
+
+def _photo_end(text: str) -> tuple[str, bool]:
+    text = text.strip()
+    m = _PHOTO_END.search(text)
+    if m is None or m["before"].lower() in _A_PHOTO or m["before"] in "-*•":
+        return text, False
+    return text[:m.end("before")], True
+
+
+def _read(line: str, now: datetime, tz: ZoneInfo) -> Item | None:
     text = " ".join(_BULLET.sub("", line, count=1).split()).replace("*", "").replace("~", "")
     if not text:
         return None

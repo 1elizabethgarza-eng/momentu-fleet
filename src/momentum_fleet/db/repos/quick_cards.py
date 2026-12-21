@@ -19,6 +19,12 @@ class QuickGoal:
     pinged: bool = False        # its ⏰ already rang (alone, or with others or a sprint's end)
     round: int = 0              # rounds in one day (owner 2026-12-12): finish them all, add more, a fresh card
     photo: bool = False         # it has a 📷 (ui/quick_photos.py)
+    coming: bool = False        # photo proof: no check mark until the photo is there (owner 2026-12-21)
+
+
+    @property
+    def owed(self) -> bool:
+        return self.coming and not self.photo
 
 
 @dataclass
@@ -121,7 +127,8 @@ class QuickCardRepo:
 
     async def save(self, card: QuickCard, now: datetime) -> None:
         goals = json.dumps([{"id": g.id, "what": g.what, "due": g.due, "done": g.done, "pinged": g.pinged,
-                             "round": g.round, **({"photo": True} if g.photo else {})}
+                             "round": g.round, **({"photo": True} if g.photo else {}),
+                             **({"coming": True} if g.coming else {})}
                             for g in card.goals])
         async with self.db.transaction():
             await self.db.execute(

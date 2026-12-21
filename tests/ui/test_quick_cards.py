@@ -69,6 +69,7 @@ async def test_one_shared_card_updates_in_place(bot):
     i = await add(bot, "Workout in 30 min\nRead")
     (card,) = posts(bot, QUICK)                                  # the old panel made way for the card
     assert card.embed.title == "🎯 Quick goals" and "🟩" not in card.embed.description
+    assert card.embed.description.endswith("\n-# 👋 Anyone can join")
     assert "⬛⬛⬛⬛⬛ **Liz** · 0/2" in card.embed.description and "Workout" not in card.embed.description
     assert ids(card.view) == ["mf:qg:new", "mf:qg:my", "mf:qg:sp:1", "mf:qg:see:1"]
     assert "⬜ Workout · <t:" in i.last() and "⬜ Read" in i.last()   # the private list

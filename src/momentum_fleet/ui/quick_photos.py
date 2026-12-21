@@ -36,6 +36,7 @@ HELP = f"The crew can open it from 👀 See goals. Gone after {KEEP_DAYS} days."
 PICK = "Pick the goal the photo is for. 🙂"
 BAD = "I couldn't use that photo. JPG and PNG work best."
 SAVED = "📷 Photo added to **{what}**."
+PROOF = "📷 Photo added. **{what}** is checked off! ✅"
 NONE = f"No photos here. They're kept for {KEEP_DAYS} days. 🙂"
 REMOVE = "🗑️ Remove one of my photos…"
 REMOVED = "🗑️ Photo removed."
@@ -66,7 +67,7 @@ async def add(bot, interaction, args) -> None:
     from .quick_ui import _own_card
     card = await _own_card(bot, interaction, args)
     goals = card.shown
-    first = next((g for g in goals if g.done and not g.photo), None) or next((g for g in goals if not g.photo), goals[0])
+    first = min(goals, key=lambda g: (g.photo, not g.owed, not g.done))     # promised with a 📷 first, then done ones
     m = c.modal(ADD, c.cid("qg", "phup", card.id), [])
     m.add_item(c.modal_select(WHICH, "goal", [(g.what, str(g.id)) for g in goals], default=str(first.id)))
     m.add_item(discord.ui.Label(text=YOURS, description=HELP,
@@ -91,9 +92,10 @@ async def upload(bot, interaction, args) -> None:
             raise UserFacingError(PICK)
         folder(bot).mkdir(parents=True, exist_ok=True)
         path_of(bot, card, goal).write_bytes(photo)
-        goal.photo = True
+        proof, goal.photo = goal.owed, True
+        goal.done = goal.done or proof                         # the photo was all that was missing
         await _save(bot, card, interaction.channel_id)
-    await _show(bot, interaction, card, SAVED.format(what=goal.what))
+    await _show(bot, interaction, card, (PROOF if proof else SAVED).format(what=goal.what))
 
 
 async def _save(bot: MomentumBot, card: QuickCard, channel_id: int) -> None:
@@ -182,6 +184,7 @@ async def sweep(bot: MomentumBot) -> int:
                 continue
             if goal is not None and goal.photo:
                 drop(bot, card, goal)
+                goal.coming = False                           # it was there: don't call it missing now
                 await bot.repos.quick_cards.save(card, bot.clock.now())
             else:
                 try:

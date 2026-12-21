@@ -36,3 +36,25 @@ def test_lists_and_the_4_am_day():
     assert day_of(late, TZ) == NOW.date() and day_end(late, TZ) == datetime(2027, 1, 4, 4, 0, tzinfo=TZ)
     assert day_of(late.replace(hour=4), TZ) == late.date()
     assert day_of(NOW, TZ) == NOW.date()
+
+
+@pytest.mark.parametrize(("line", "what", "due"), [
+    ("Gym 📷", "Gym", None), ("📷 Gym", "Gym", None), ("Gym 📷 3 pm", "Gym", 15), ("Gym 3 pm 📷", "Gym", 15),
+    ("- Gym📸", "Gym", None), ("Gym (photo)", "Gym", None), ("Gym 3 pm (Photo)", "Gym", 15), ("Gym (photo) 3 pm", "Gym", 15),
+    ("Gym photo", "Gym", None), ("Gym 3 pm photo", "Gym", 15), ("Gym photo 3 pm", "Gym", 15),
+    ("Clean kitchen photo proof", "Clean kitchen", None), ("Gym (photo proof) by 5", "Gym", 17), ("Gym, photo", "Gym", None),
+])
+def test_photo_proof_in_any_order(line, what, due):
+    i = read_line(line, NOW, TZ)
+    assert (i.what, i.due and i.due.hour, i.photo) == (what, due, True)
+
+
+@pytest.mark.parametrize("line", ["Edit photo album", "Take photos", "Send a photo", "Take photo", "Photo",
+                                  "Print family photo"])
+def test_a_goal_about_photos_is_not_photo_proof(line):
+    i = read_line(line, NOW, TZ)
+    assert (i.what, i.photo) == (line, False)
+
+
+def test_only_a_camera_is_no_goal():
+    assert read_line("📷", NOW, TZ) is None and read_line("(photo)", NOW, TZ) is None

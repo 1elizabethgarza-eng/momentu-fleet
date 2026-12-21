@@ -100,8 +100,10 @@ def bar(done: int, total: int) -> str:
 
 
 def _photos(people: list[QuickCard]) -> str:
-    n = sum(p.photo_count for p in people)
-    return f" · 📷 {n}" if n else ""
+    """How many photos, or "0/1" with photo proof: at a glance, who still owes a picture (owner 2026-12-21)."""
+    goals = [g for p in people for g in p.goals if g.photo or g.coming]
+    n = sum(g.photo for g in goals)
+    return f" · 📷 {n}/{len(goals)}" if any(g.coming for g in goals) else f" · 📷 {n}" if n else ""
 
 
 def _row(bot: MomentumBot, board: QuickBoard, card: QuickCard, now: datetime) -> str:
@@ -265,7 +267,8 @@ async def refresh(bot: MomentumBot, board: QuickBoard, *, quiet: bool = False) -
 
 async def _summarize(bot: MomentumBot, board: QuickBoard) -> bool:
     """Write the finished card's one line. False when nobody finished anything."""
-    did = [p for p in await bot.repos.quick_cards.on_board(board.id) if p.done_count]
+    everyone = await bot.repos.quick_cards.on_board(board.id)
+    did = [p for p in everyone if p.done_count]
     n, users = sum(p.done_count for p in did), {p.user_id for p in did}
     last = max((datetime.fromisoformat(p.active_at) for p in did if p.active_at), default=bot.clock.now())
     when = f"<t:{int(last.timestamp())}:R>"
@@ -274,7 +277,7 @@ async def _summarize(bot: MomentumBot, board: QuickBoard) -> bool:
                                           s="" if n == 1 else "s", when=when)
     else:
         board.summary = CLOSED_MANY.format(people=len(users), goals=n, when=when) if did else ""
-    board.summary += _photos(did)
+    board.summary += _photos(everyone) if did else ""
     return bool(did)
 
 

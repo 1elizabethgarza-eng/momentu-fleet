@@ -34,7 +34,11 @@ SEE_MAX = 10            # 👀 See goals: goals listed per person
 
 ADD_TITLE = "Quick goals"
 LIST_LABEL = "Your goals, one per line"
-LIST_PLACEHOLDER = "Examples (add a time to get a ping):\nLaundry 3 pm\nDishes in 30 min\nGym"
+# Above the box, so it stays while they type (owner 2026-12-21); Discord allows 100 characters.
+LIST_HELP = "Want a ping? Add a time. Posting photo proof? Add 📷 or (photo). Example: Gym 3 pm (photo)"
+# In the box, not on the card (owner 2026-12-21).
+CLEARS = "-# 🕓 Goals clear at 4 AM your time. You can bring back the unfinished ones."
+LIST_PLACEHOLDER = "Examples:\nLaundry 3 pm\nDishes in 30 min\nGym 📷"
 # Only for lists opened before 2026-12-20: the ❔ button is gone, its examples looked like someone's goals (owner).
 TIMES = ("❔ **Examples of how to add a time (or add none):**\n"
          "`Laundry 3 pm` · `Laundry 15:30`\n"
@@ -47,6 +51,8 @@ NO_TIMER = "-# No timer (that time isn't left today): {what}"
 NO_WHAT = "Tell me what the goal is. 🙂"
 DONE_PLACEHOLDER = "✅ Tick what you finished…"
 REMOVE_PLACEHOLDER = "🗑️ Remove a goal…"
+OWED = "📷 Needs its photo first"
+PHOTO_FIRST = "📷 **{what}** needs its photo first. Tap **📷 Add photo** below and it's checked off."
 NOT_YOURS = "Those goals belong to someone else. 🙂"
 NOT_ON = "You're not on the card yet. Tap **🎯 Add your goals and join**. 🙂"
 CLOSED = "You finished your day. 🏁 See you tomorrow!"
@@ -102,8 +108,8 @@ async def _on_board(bot, interaction, board) -> QuickCard:
     return mine
 
 
-def _goal_line(g: QuickGoal, now_ts: float) -> str:
-    cam = " 📷" if g.photo else ""
+def _goal_line(g: QuickGoal, now_ts: float, today: bool = True) -> str:
+    cam = " 📷" if g.photo else "" if not g.owed else " · 📷 photo coming" if today and not g.done else " · 📷 no photo"
     if g.done:
         return f"✅ ~~{g.what}~~{cam}"
     if g.due is None:
@@ -118,7 +124,7 @@ def my_goals(bot: MomentumBot, card: QuickCard, prev: QuickCard | None) -> dict:
     lines += [_goal_line(g, now_ts) for g in card.shown]
     v = c.view()
     if card.summary_at is None:
-        opts = [(g.what, str(g.id), "") for g in card.shown]
+        opts = [(g.what, str(g.id), OWED if g.owed and not g.done else "") for g in card.shown]
         c.select(v, c.cid("qg", "tick", card.id), opts, placeholder=DONE_PLACEHOLDER, multi=True, row=0,
                  defaults=[str(g.id) for g in card.shown if g.done])
         c.select(v, c.cid("qg", "rm", card.id), opts, placeholder=REMOVE_PLACEHOLDER, row=1)
@@ -150,8 +156,11 @@ async def _changed(bot: MomentumBot, card: QuickCard, channel_id: int):
 
 
 def _form(custom_id: str) -> discord.ui.Modal:
-    return c.modal(ADD_TITLE, custom_id, [c.text_input(LIST_LABEL, "list", placeholder=LIST_PLACEHOLDER,
-                                                       max_length=2000, long=True)])
+    m = c.modal(ADD_TITLE, custom_id, [])
+    m.add_item(discord.ui.Label(text=LIST_LABEL, description=LIST_HELP, component=discord.ui.TextInput(
+        custom_id="list", placeholder=LIST_PLACEHOLDER, max_length=2000, style=discord.TextStyle.paragraph)))
+    m.add_item(discord.ui.TextDisplay(CLEARS))
+    return m
 
 
 # ------------------------------------------------------------------ join and add
@@ -192,7 +201,8 @@ async def _add(bot, interaction) -> tuple[QuickCard, str | None]:
             rnd += 1                                          # a full list, all done: a fresh one
         room = MAX_GOALS - sum(g.round == rnd for g in card.goals)
         for i in items[:room]:
-            card.goals.append(QuickGoal(card.next_id(), i.what, int(i.due.timestamp()) if i.due else None, round=rnd))
+            card.goals.append(QuickGoal(card.next_id(), i.what, int(i.due.timestamp()) if i.due else None, round=rnd,
+                                        coming=i.photo))
         await _changed(bot, card, interaction.channel_id)
     notes = [NO_TIMER.format(what=i.what) for i in items[:room] if i.late]
     if len(items) > room:
@@ -234,7 +244,7 @@ async def carry(bot, interaction, args) -> None:
             have = {g.what for g in card.goals}
             room = MAX_GOALS - len(card.shown)
             for g in [g for g in prev.open_goals if g.what not in have][:room]:
-                card.goals.append(QuickGoal(card.next_id(), g.what, round=card.round))
+                card.goals.append(QuickGoal(card.next_id(), g.what, round=card.round, coming=g.coming))
             card.carried = True
             await _changed(bot, card, interaction.channel_id)
     await _show(bot, interaction, card)
@@ -284,11 +294,14 @@ async def tick(bot, interaction, args) -> None:
     await interaction.response.defer()
     async with bot.quick_lock:
         card = await _own_card(bot, interaction, args)
-        chosen = {int(x) for x in c.select_values(interaction)}
+        chosen, missing = {int(x) for x in c.select_values(interaction)}, []
         for g in card.shown:         # earlier rounds stay done
-            g.done = g.id in chosen
+            if g.id in chosen and g.owed and not g.done:
+                missing.append(g.what)                        # photo proof: no photo, no check mark
+            else:
+                g.done = g.id in chosen
         await _changed(bot, card, interaction.channel_id)
-    await _show(bot, interaction, card)
+    await _show(bot, interaction, card, PHOTO_FIRST.format(what=", ".join(missing)[:1500]) if missing else None)
 
 
 @route("qg", "rm")
@@ -332,7 +345,7 @@ async def see(bot, interaction, args) -> None:
     board = await bot.repos.quick_boards.get(int(args[0]))
     if board is None:
         raise UserFacingError(GONE)
-    now_ts, blocks = bot.clock.now().timestamp(), []
+    now, blocks = bot.clock.now(), []
     if board.closed_at is None:
         people = await qb.people_on(bot, board)
     else:                                                     # finished: what everyone got done
@@ -342,9 +355,10 @@ async def see(bot, interaction, args) -> None:
     for p in people:
         lines = [f"**{discord.utils.escape_markdown(p.name)}** · {p.done_count}/{len(p.goals)}"
                  f"{' 🎉' if p.all_done else ''}"]
-        goals = p.goals if board.closed_at is None else [g for g in p.goals if g.done]
-        first = sorted(goals, key=lambda g: (g.done, not g.photo, -g.id))[:SEE_MAX]     # open, 📷, newest
-        lines += [_goal_line(g, now_ts) for g in goals if g in first]
+        goals = p.goals if board.closed_at is None else [g for g in p.goals if g.done or g.owed]
+        first = sorted(goals, key=lambda g: (g.done, not (g.photo or g.coming), -g.id))[:SEE_MAX]     # open, 📷, newest
+        today = day_of(now, await qb.zone_of(bot, p.guild_id, p.user_id)) == p.local_date     # else it's not coming
+        lines += [_goal_line(g, now.timestamp(), today) for g in goals if g in first]
         if len(goals) > len(first):
             lines.append(f"-# + {len(goals) - len(first)} more")
         blocks.append("\n".join(lines))
