@@ -74,10 +74,10 @@ def register(bot: MomentumBot) -> None:
             await interaction.response.send_message(str(exc), ephemeral=True)
             return
         extra = ""
-        if role.value == "quick_goals":          # the Reminders panel goes up (and is pinned) right away
+        if role.value == "quick_goals":          # the Add a goal buttons go up right away
             from .reminder_ui import post_panel
             await post_panel(bot, channel)
-            extra = " The ⏰ Reminders panel is posted and pinned there."
+            extra = " The 🎯 Add a goal buttons are posted there."
         await interaction.response.send_message(f"Saved: **{role.value}** → {channel.mention}.{extra}", ephemeral=True)
 
     @group.command(name="intro-forum", description="Move everyone's introductions into a forum, silently")

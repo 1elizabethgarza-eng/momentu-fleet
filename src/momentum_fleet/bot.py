@@ -32,13 +32,15 @@ OUTAGE_THRESHOLD = timedelta(minutes=10)
 
 
 def make_intents(proof_latest_post: bool = False, voice_thread: bool = False,
-                 server_members: bool = False) -> discord.Intents:
+                 server_members: bool = False, online_dots: bool = False) -> discord.Intents:
     """Minimal intents. No privileged intents unless the owner turned on proof option A or the podcast thread
-    (both need Message Content), or the Watching from the Dock list (Server Members). Each must be switched on in
+    (both need Message Content), the Watching from the Dock list (Server Members), or the 🟢 dots on the quick-goals
+    card (Presence and Server Members). Each must be switched on in
     the Discord Developer Portal first, or Discord refuses the connection."""
     intents = discord.Intents.none()
     intents.guilds = True
-    intents.members = server_members
+    intents.members = server_members or online_dots
+    intents.presences = online_dots
     if proof_latest_post or voice_thread:
         intents.guild_messages = True
         intents.message_content = True
@@ -49,7 +51,7 @@ class MomentumBot(commands.Bot):
     def __init__(self, cfg: AppConfig, clock: Clock | None = None) -> None:
         super().__init__(
             command_prefix=commands.when_mentioned,
-            intents=make_intents(cfg.proof_latest_post, cfg.voice_thread, cfg.server_members),
+            intents=make_intents(cfg.proof_latest_post, cfg.voice_thread, cfg.server_members, cfg.online_dots),
             allowed_mentions=discord.AllowedMentions.none(),
             help_command=None,
         )
@@ -57,6 +59,9 @@ class MomentumBot(commands.Bot):
         self.clock: Clock = clock or SystemClock()
         self.db: Database | None = None
         self.reminder_thread_lock = asyncio.Lock()
+        self.quick_lock = asyncio.Lock()         # one change at a time on the shared quick-goals card
+        self.quick_dots: dict[int, bool] = {}    # who's online, looked up every 5 minutes (ui/quick_board.py)
+        self.quick_dots_at = None
         self.repos: Repos
         self.members_svc: MemberService
         self.admin_svc: AdminService

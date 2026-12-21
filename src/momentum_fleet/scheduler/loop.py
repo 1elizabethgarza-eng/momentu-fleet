@@ -125,6 +125,11 @@ class Worker:
             await acc.queue_board(now, s.board_timezone)
             await acc.queue_challenge_posts(now)          # Saturday + Monday ⛵ posts in #activities (owner 12-12)
             await self.queue_scheduled()
+        from ..ui.quick_board import tick as quick_tick
+        try:
+            await quick_tick(bot)      # quick goals: time's-up pings, sprints, 4 AM resets, bars and dots
+        except Exception:              # it runs every minute: a problem here must not stop the check-ins
+            log.exception("Quick-goals tick failed")
         for item in await bot.repos.outbox.claim_due(now):
             await self._deliver(item)
         if s is not None and not bot.dry_run:
@@ -162,7 +167,7 @@ class Worker:
                 payload={"week": str(week)}, due=at, now=now, not_after=at + ANNOUNCEMENT_GRACE)
             # the theme is in that post only; main-board had the same text again (owner 2026-12-20)
         # quick-goals: no morning repost of the panel any more: even a silent post lights the channel up as unread at
-        # 6 AM. It moves to the bottom when someone uses quick goals instead (quick_ui.repost, owner 2026-12-20).
+        # 6 AM. The shared card moves only when someone joins it (quick_board.place, owner 2026-12-20).
         # Owner 2026-12-12: no more podcast; its channel is now weekly-totals-and-review (the review cards).
         call = voice_call_due(s.announcement_timezone, now) if PODCAST_ON and s.channel("podcast") else None
         if call:   # podcast: Thursday call for voice notes (only once a podcast channel is configured)
@@ -425,8 +430,8 @@ class Worker:
         return await deliver(self.bot, item.payload)
 
     async def _quick_due(self, item: OutboxItem) -> int:
-        from ..ui.quick_ui import deliver_due
-        return await deliver_due(self.bot, item.payload)
+        # one may still be queued from before 2026-12-20: quick_board.tick rings for due goals now
+        raise notify.SkipDelivery("goal pings come from the shared card now")
 
     async def _reminder_panel(self, item: OutboxItem) -> int:
         # one may still be queued from before 2026-12-20: the panel now moves when someone uses quick goals

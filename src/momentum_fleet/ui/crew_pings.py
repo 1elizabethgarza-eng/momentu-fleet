@@ -1,5 +1,5 @@
-"""⚡ Crew pings (owner request 2026-12-20): a role everyone has, pinged when a crew mate starts their quick goals for
-the day and when they finish, so people see others getting things done. Only for what a person does, never for the
+"""⚡ Crew pings (owner request 2026-12-20): a role everyone has, pinged once when a crew mate joins the shared
+quick-goals card for the day, so people see others getting things done. Only for what a person does, never for the
 bot's own reminders. 🔕 on the quick-goals panel turns it off (and on again); the bot remembers, so it never gives the
 role back to someone who turned it off.
 
@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 
 ROLE_WORDS = "crew pings"
 BUTTON = "Pings"
-ON = "🔔 **Crew pings are on.** You'll get a ping when a crew mate starts or finishes their quick goals."
+ON = "🔔 **Crew pings are on.** You'll get a ping when a crew mate starts working on quick goals."
 OFF = "🔕 **Crew pings are off.** Tap **🔕 Pings** again any time to turn them back on."
 NOT_READY = "Crew pings aren't set up yet. 🙂"
 FAILED = "I couldn't change that right now. Please try again later."

@@ -3,8 +3,7 @@
 A member commits to a goal and a due-by time; when the time is up the bot asks them, publicly, whether they did it.
 """
 
-PANEL = ("🎯 **Quick goals**\n"   # owner 2026-12-08: as little text as possible; the button says the rest
-         "-# Tip: mute this channel. Your own ⏰ still rings.")   # owner 2026-12-12
+PANEL = "🎯 **Quick goals**"        # owner 2026-12-20: as little text as possible; the button says the rest
 SET_BUTTON = "Add a goal"           # button names: owner choice 2026-12-06
 MINE_BUTTON = "Up next"
 

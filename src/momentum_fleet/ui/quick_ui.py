@@ -1,39 +1,25 @@
-"""Quick-goals cards (owner request 2026-12-08). Replaces the one-post-per-goal flow.
+"""Quick goals: the buttons and forms (the shared card itself is ui/quick_board.py; owner request 2026-12-20).
 
-* The quick-goals panel has one button, **🎯 Add a goal** (what + an optional time: "3pm", "45m", "1h 30m").
-  The first goal of the member's day creates THEIR card ("🎯 Liz · Quick goals · Tuesday"); later goals join it.
-  Up to 25 open goals; once all are done, the next goal starts a fresh card ("✅ Earlier today: 5 done").
-  Each shows its time on the right, with a live countdown that Discord updates by itself.
-* Under the card: **✅ Mark done** (only the owner; a private list where they tick what they finished, untick a
-  mistake, or remove a goal) and **➕** (add another goal). After every change the card moves to the bottom of the
-  channel, silently.
-* When a goal's time is up: the card shows ⏰ (silent edit) and a short line pings only the owner (it deletes
-  itself after 15 minutes). No DM (owner 2026-12-12).
-* ⚡ Crew pings (owner 2026-12-20, ui/crew_pings): "⚡ Liz started 3 quick goals today 👀" pings the role once, with
-  the first goal of their day (the count updates silently as they add more), and the finish pings it once: all done
-  ("🏆 … 100%! Cheer your crew mate 🎉") or 🏁 Finish my day. The automatic day-end result doesn't ping: no person did it.
-* The other posts that notify the channel: "🏆 Liz · 3/3 quick goals · 100%" once per card round and the day result.
-  Finished cards stay up. Unfinished cards are deleted 3 days later. A new day's card offers to bring over the
-  goals left open on the member's last card.
-* "Today" is the member's own time zone. Writing plain text in quick-goals still works: the card is optional.
+* **🤝 Join** (or 🎯 Add a goal): one box, one goal per line, with an optional time at the end ("Laundry 3 pm").
+* **✅ My goals**: the member's own list, just for them: tick what's done, remove, ➕ Add, ↪️ bring back yesterday's
+  unfinished goals, 🏁 Finish my day, 🔕 Pings, and ❔ the ways to write a time.
+* **👀 See goals**: a private peek at everyone's goals. **⏱️ Sprint**: start one, or join the one that's running.
+* Up to 25 goals at a time (Discord's tick list shows 25); the day is the member's own, from 4 AM to 4 AM.
+Writing plain text in quick-goals still works: the card is optional.
 """
 
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
-from typing import TYPE_CHECKING, Any
+from datetime import timedelta
+from typing import TYPE_CHECKING
 
 import discord
 
 from ..db.repos.quick_cards import QuickCard, QuickGoal
-from ..domain.calendar import local_date
-from ..domain.reminders import WHAT_MAX, WhenError, parse_when
-from ..render.layout import AVATARS
+from ..domain.quick_list import day_of, read_list
 from . import components as c
-from . import crew_pings, notify
-from .publisher import NO_MENTIONS
-from .reminder_ui import _member_zone
+from . import quick_board as qb
 from .router import UserFacingError, reply, route
 
 if TYPE_CHECKING:
@@ -43,272 +29,56 @@ log = logging.getLogger(__name__)
 
 MAX_GOALS = 25          # per round; Discord's tick list shows 25 at most (owner 2026-12-12)
 KEEP_UNFINISHED_DAYS = 3
-DUE_KIND = "qg_due"
-COLOR_OPEN, COLOR_DONE = 0xF0B232, 0x23A55A
+SEE_OPEN = 8            # 👀 See goals: open goals listed per person
 
-ADD_TITLE = "Add a quick goal"
-WHAT_LABEL = "What's the goal?"
-WHAT_PLACEHOLDER = "e.g. finish my workout, read 20 pages"
-WHEN_LABEL = "Due by? (optional)"
-WHEN_PLACEHOLDER = "3pm · 15:30 · 45m · 1h 30m (or leave empty)"
-NOT_YOURS = "That card belongs to someone else. 🙂 Tap **🎯 Add a goal** for your own."
-FULL = f"Your card already has {MAX_GOALS} open goals. Finish them and the next ones start a fresh card. 🙂"
+ADD_TITLE = "Quick goals"
+LIST_LABEL = "Your goals, one per line"
+LIST_PLACEHOLDER = "Laundry 3 pm\nCall Mom in 30 min\nGym"
+TIMES = ("❔ **Add a time at the end of the line, or none:**\n"
+         "`Laundry 3 pm` · `Laundry 15:30`\n"
+         "`Dishes in 30 min` · `Dishes in 1h 30m`\n"
+         "`Emails by 5` · `Emails before noon`\n"
+         "`Plan this afternoon` · `Read tonight`")
+FULL = f"You already have {MAX_GOALS} goals open. Finish a few first. 🙂"
+SOME_LEFT_OUT = "-# {n} didn't fit ({max} at a time)."
+NO_TIMER = "-# No timer (that time isn't left today): {what}"
 NO_WHAT = "Tell me what the goal is. 🙂"
 DONE_PLACEHOLDER = "✅ Tick what you finished…"
 REMOVE_PLACEHOLDER = "🗑️ Remove a goal…"
-LIST_HEAD = "**Your quick goals today.** Tick what you finished (untick to undo)."
-NOTHING = "Your card has no goals yet. Tap **➕** to add one."
-CARRY = "You had **{n}** unfinished goal(s) from {day}. Bring them over?"
-CARRY_BUTTON = "Bring them over"
-CARRIED = "✅ Brought over {n} goal(s)."
-WIN = "🏆 **{name}** · {done}/{n} quick goals · 100% 🎉"
-START = "⚡ **{name}** started **{n} quick goal{s}** today 👀"          # pings ⚡ Crew pings (owner 2026-12-20)
-FINISH = "{icon} **{name}** · {done}/{n} quick goals · {pct}%! Cheer your crew mate 🎉"
-START_KIND, FINISH_KIND = "qg_start", "qg_finish"                    # message_ref, scope = card id
-DAY_END = "🎯 **{name}** · {done}/{n} quick goals · {pct}%"   # owner 2026-12-09: notifies too, shows who used it
+NOT_YOURS = "Those goals belong to someone else. 🙂"
+NOT_ON = "You're not on the card yet. Tap **🤝 Join**. 🙂"
 CLOSED = "You finished your day. 🏁 See you tomorrow!"
-FINISH_ASK = "Finish your day with **{done}/{n} · {pct}%**? Your card closes and your result is posted."
-FINISH_YES = "Yes, finish"
-FINISHED = "🏁 Day finished: **{done}/{n} · {pct}%**"
-DUE_PING = "⏰ <@{uid}> · {what}"   # rings only the owner, then deletes itself (owner 2026-12-12)
-PING_MINUTES = 15
+GONE = "That card is finished. Tap **🎯 Add a goal** to start a new one."
+FINISH_ASK = "Finish your day with **{done}/{n}**?"
+SPRINT_ASK = "⏱️ How long?"
+SPRINT_IN = "⏱️ You're in! Ends <t:{end}:R>."
+SPRINT_LEFT = "⏱️ You left the sprint."
+SPRINT_STOPPED = "⏱️ Sprint stopped."
+SPRINT_OVER = "That sprint is over. Tap **⏱️ Sprint** for a new one. 🙂"
 
 
-# ------------------------------------------------------------------ rendering
+# ------------------------------------------------------------------ helpers
 
 
-def _line(g: QuickGoal, now_ts: int) -> str:
-    if g.done:
-        return f"✅ ~~{g.what}~~"
-    if g.due is None:
-        return f"⬜ {g.what}"
-    icon = "⏰" if g.due <= now_ts else "⬜"
-    return f"{icon} {g.what} · <t:{g.due}:t> (<t:{g.due}:R>)"
+async def _today(bot: MomentumBot, interaction) -> tuple[QuickCard | None, object]:
+    gid, uid = interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id
+    zone = await qb.zone_of(bot, gid, uid)
+    return await bot.repos.quick_cards.for_day(gid, uid, day_of(bot.clock.now(), zone)), zone
 
 
-def card_embed(card: QuickCard, now_ts: int) -> discord.Embed:
-    mark = " ✅" if card.all_done else " 🏁" if card.summary_at else ""
-    title = f"🎯 {card.name} · Quick goals · {card.local_date:%A}{mark}"
-    shown = card.shown
-    lines = [f"-# ✅ Earlier today: {card.earlier_done} done"] if card.earlier_done else []   # rounds (owner 12-12)
-    lines += [_line(g, now_ts) for g in shown] or ["_No goals yet._"]
-    lines.append(f"-# {sum(g.done for g in shown)}/{len(shown)} done")
-    e = discord.Embed(title=title, description="\n".join(lines), color=COLOR_DONE if card.all_done else COLOR_OPEN)
-    if AVATARS.get(card.user_id):   # small profile picture next to the name (owner 2026-12-09)
-        e.set_author(name=card.name, icon_url=AVATARS[card.user_id])
-        e.title = title.replace(f"{card.name} · ", "", 1)
-    return e
-
-
-def card_view(card: QuickCard) -> discord.ui.View | None:
-    if card.summary_at:                                  # day finished: the card is closed, no buttons
+async def _yesterdays(bot: MomentumBot, gid: int, uid: int, day, card: QuickCard | None) -> QuickCard | None:
+    """Their last card with goals left open, if they weren't brought back yet."""
+    if card is not None and card.carried:
         return None
-    v = c.view(timeout=None)
-    c.button(v, "Mark done", c.cid("qg", "done", card.id), style=discord.ButtonStyle.success, emoji="✅")
-    c.button(v, "Add a goal", c.cid("qg", "add", card.id), emoji="➕")
-    if not card.all_done:
-        c.button(v, "Finish my day", c.cid("qg", "fin", card.id), emoji="🏁")
-    return v
-
-
-async def _channel(bot: MomentumBot, channel_id: int):
-    return bot.get_channel(channel_id) or await bot.fetch_channel(channel_id)
-
-
-async def repost(bot: MomentumBot, card: QuickCard, channel_id: int | None = None) -> None:
-    """Delete the old card message and post it again at the bottom, silently."""
-    now = bot.clock.now()
-    channel_id = channel_id or card.channel_id
-    if card.channel_id and card.message_id:
-        try:
-            await (await _channel(bot, card.channel_id)).get_partial_message(card.message_id).delete()
-        except (discord.HTTPException, KeyError):
-            pass
-    if not channel_id:
-        return
-    msg = await (await _channel(bot, channel_id)).send(embed=card_embed(card, int(now.timestamp())),
-                                                       view=card_view(card), silent=True,
-                                                       allowed_mentions=NO_MENTIONS)
-    card.channel_id, card.message_id = msg.channel.id, msg.id
-    await bot.repos.quick_cards.save(card, now)
-    # the 🎯 panel follows, so its button stays at the bottom; this only happens when someone uses quick goals, so the
-    # channel never lights up just for the bot (owner 2026-12-20: no more 6 AM repost)
-    from .reminder_ui import repost_panel
-    try:
-        await repost_panel(bot)
-    except (discord.HTTPException, KeyError) as exc:
-        log.info("Quick-goals panel not moved down: %s", exc)
-
-
-async def refresh(bot: MomentumBot, card: QuickCard) -> None:
-    """Edit the card in place (edits never notify)."""
-    if not (card.channel_id and card.message_id):
-        return
-    try:
-        await (await _channel(bot, card.channel_id)).get_partial_message(card.message_id).edit(
-            embed=card_embed(card, int(bot.clock.now().timestamp())), view=card_view(card))
-    except (discord.HTTPException, KeyError) as exc:
-        log.info("Quick card %s not refreshed: %s", card.id, exc)
-
-
-async def _after_change(bot: MomentumBot, card: QuickCard, channel_id: int | None = None) -> None:
-    """Celebrate once when everything is done (it notifies), then move the card to the bottom."""
-    if card.all_done and card.finished_at is None:
-        card.finished_at = bot.clock.now().isoformat()
-        channel = await _channel(bot, channel_id or card.channel_id)
-        if not await _pinged_finish(bot, card, channel, "🏆"):
-            await channel.send(WIN.format(name=card.name, done=card.done_count, n=len(card.goals)),
-                               allowed_mentions=NO_MENTIONS)
-    await repost(bot, card, channel_id)
-
-
-def _start_text(card: QuickCard) -> str:
-    n = len(card.goals)
-    return START.format(name=card.name, n=n, s="" if n == 1 else "s")
-
-
-async def _ping_start(bot: MomentumBot, card: QuickCard, channel: Any) -> None:
-    """The first goal of their day: tell the crew (pings ⚡ Crew pings); later goals only update the count."""
-    line, mentions = crew_pings.tag(bot, card.guild_id)
-    ref = await bot.repos.messages.get(card.guild_id, START_KIND, str(card.id))
-    try:
-        if ref is None:
-            msg = await channel.send(_start_text(card) + line, allowed_mentions=mentions)
-            await bot.repos.messages.put(card.guild_id, START_KIND, str(card.id), msg.channel.id, msg.id,
-                                         bot.clock.now())
-        else:                                          # an edit never pings again
-            await (await _channel(bot, ref[0])).get_partial_message(ref[1]).edit(content=_start_text(card) + line,
-                                                                               allowed_mentions=mentions)
-    except (discord.HTTPException, KeyError) as exc:
-        log.info("Quick goals start line for card %s: %s", card.id, exc)
-
-
-async def _pinged_finish(bot: MomentumBot, card: QuickCard, channel: Any, icon: str) -> bool:
-    """Their finish, once a day (pings ⚡ Crew pings). False when it was already sent today."""
-    if await bot.repos.messages.get(card.guild_id, FINISH_KIND, str(card.id)) is not None:
-        return False
-    line, mentions = crew_pings.tag(bot, card.guild_id)
-    msg = await channel.send(FINISH.format(icon=icon, name=card.name, done=card.done_count, n=len(card.goals),
-                                           pct=card.percent) + line, allowed_mentions=mentions)
-    await bot.repos.messages.put(card.guild_id, FINISH_KIND, str(card.id), msg.channel.id, msg.id, bot.clock.now())
-    return True
-
-
-# ------------------------------------------------------------------ due-time DMs (outbox)
-
-
-def _due_key(card_id: int, goal_id: int) -> str:
-    return f"qgdue:{card_id}:{goal_id}"
-
-
-async def _schedule_due(bot: MomentumBot, card: QuickCard, g: QuickGoal) -> None:
-    if g.due is None:
-        return
-    await bot.repos.outbox.enqueue(dedupe_key=_due_key(card.id, g.id), kind=DUE_KIND, guild_id=card.guild_id,
-                                   due=datetime.fromtimestamp(g.due, UTC), now=bot.clock.now(),
-                                   payload={"card_id": card.id, "goal_id": g.id})
-
-
-async def _cancel_due(bot: MomentumBot, card: QuickCard, goal_id: int) -> None:
-    await bot.repos.outbox.cancel(_due_key(card.id, goal_id), bot.clock.now())
-
-
-async def deliver_due(bot: MomentumBot, payload: dict) -> int:
-    """Time's up: the card shows ⏰ (silent edit) and a short line pings only the owner, so their phone rings; it
-    deletes itself after PING_MINUTES. No DM (owner 2026-12-12: no DMs except data deletion)."""
-    card = await bot.repos.quick_cards.get(int(payload["card_id"]))
-    g = card.goal(int(payload["goal_id"])) if card and not card.deleted_at else None
-    if card is None or g is None or g.done:
-        raise notify.SkipDelivery("goal done, removed or card gone")
-    await refresh(bot, card)
-    if not card.channel_id:
-        return card.message_id or 0
-    now = bot.clock.now()
-    msg = await (await _channel(bot, card.channel_id)).send(
-        DUE_PING.format(uid=card.user_id, what=g.what),
-        allowed_mentions=discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(id=card.user_id)]))
-    await bot.repos.outbox.enqueue(dedupe_key=f"qgping:{card.id}:{g.id}:{msg.id}", kind="delete_msg",
-                                   guild_id=card.guild_id, now=now, due=now + timedelta(minutes=PING_MINUTES),
-                                   payload={"channel_id": msg.channel.id, "message_id": msg.id})
-    return msg.id
-
-
-# ------------------------------------------------------------------ cleanup
-
-
-async def day_end(bot: MomentumBot) -> int:
-    """When a member's day is over (posted 8 AM the next morning, their time) and their card still has goals left,
-    post their result once:
-    "🎯 Liz · 3/5 quick goals · 60%". It notifies, like the 🏆 (owner choice 2026-12-09)."""
-    now = bot.clock.now()
-    sent = 0
-    for card in await bot.repos.quick_cards.awaiting_summary((now - timedelta(days=2)).date()):
-        if not card.goals or not card.channel_id:
-            continue
-        local = now.astimezone(await _member_zone(bot, card.guild_id, card.user_id))
-        if local.date() <= card.local_date:
-            continue                                   # their day isn't over yet
-        if local.date() == card.local_date + timedelta(days=1) and local.hour < 8:
-            continue                                   # posted at 8 AM next morning: no pings at night (2026-12-09)
-        try:
-            await post_result(bot, card)
-        except (discord.HTTPException, KeyError) as exc:
-            log.info("Quick card %s result not posted: %s", card.id, exc)
-            continue
-        await refresh(bot, card)                       # closed: 🏁 in the title, no buttons (silent edit)
-        sent += 1
-    return sent
-
-
-async def post_result(bot: MomentumBot, card: QuickCard, *, by_member: bool = False) -> None:
-    """Post "🎯 Name · 7/10 quick goals · 70%" (notifies) and mark the card closed. ``by_member``: they tapped
-    🏁 Finish my day, so it's their finish and pings the crew."""
-    now = bot.clock.now()
-    channel = await _channel(bot, card.channel_id)
-    if not (by_member and await _pinged_finish(bot, card, channel, "🏁")):
-        await channel.send(DAY_END.format(name=card.name, done=card.done_count, n=len(card.goals), pct=card.percent),
-                           allowed_mentions=NO_MENTIONS)
-    card.summary_at = now.isoformat()
-    await bot.repos.quick_cards.save(card, now)
-    for g in card.open_goals:
-        await _cancel_due(bot, card, g.id)
-
-
-async def sweep(bot: MomentumBot) -> int:
-    """Day-end results, then: unfinished cards are deleted 3 days later (finished ones stay)."""
-    await day_end(bot)
-    now = bot.clock.now()
-    removed = 0
-    before = (now - timedelta(days=KEEP_UNFINISHED_DAYS)).date()
-    for card in await bot.repos.quick_cards.stale_unfinished(before):
-        if card.channel_id and card.message_id:
-            try:
-                await (await _channel(bot, card.channel_id)).get_partial_message(card.message_id).delete()
-            except discord.NotFound:
-                pass
-            except (discord.HTTPException, KeyError) as exc:
-                log.info("Old quick card %s not deleted: %s", card.id, exc)
-                continue
-        card.deleted_at = now.isoformat()
-        await bot.repos.quick_cards.save(card, now)
-        removed += 1
-    return removed
-
-
-# ------------------------------------------------------------------ buttons and forms
-
-
-def _add_modal(custom_id: str) -> discord.ui.Modal:
-    return c.modal(ADD_TITLE, custom_id, [
-        c.text_input(WHAT_LABEL, "what", placeholder=WHAT_PLACEHOLDER, max_length=WHAT_MAX),
-        c.text_input(WHEN_LABEL, "when", placeholder=WHEN_PLACEHOLDER, max_length=30, required=False),
-    ])
+    prev = await bot.repos.quick_cards.latest_before(gid, uid, day)
+    recent = prev is not None and prev.local_date >= day - timedelta(days=KEEP_UNFINISHED_DAYS)
+    return prev if recent and prev.open_goals else None
 
 
 async def _own_card(bot, interaction, args) -> QuickCard:
     card = await bot.repos.quick_cards.get(int(args[0]))
     if card is None or card.deleted_at:
-        raise UserFacingError("That card isn't there anymore. Tap **🎯 Add a goal** for today's card.")
+        raise UserFacingError(NOT_ON)
     if card.user_id != interaction.user.id:
         raise UserFacingError(NOT_YOURS)
     if card.summary_at:
@@ -316,129 +86,215 @@ async def _own_card(bot, interaction, args) -> QuickCard:
     return card
 
 
+async def _open_board(bot, args):
+    board = await bot.repos.quick_boards.get(int(args[0]))
+    if board is None or board.closed_at is not None:
+        raise UserFacingError(GONE)
+    return board
+
+
+async def _on_board(bot, interaction, board) -> QuickCard:
+    mine = next((p for p in await qb.people_on(bot, board) if p.user_id == interaction.user.id), None)
+    if mine is None:
+        raise UserFacingError(NOT_ON)
+    return mine
+
+
+def _goal_line(g: QuickGoal, now_ts: float) -> str:
+    if g.done:
+        return f"✅ ~~{g.what}~~"
+    if g.due is None:
+        return f"⬜ {g.what}"
+    return f"{'⏰' if g.due <= now_ts else '⬜'} {g.what} · <t:{g.due}:t>"
+
+
+def my_goals(bot: MomentumBot, card: QuickCard, prev: QuickCard | None) -> dict:
+    """The private list: {embed, view}."""
+    now_ts = bot.clock.now().timestamp()
+    lines = [f"-# ✅ Earlier today: {card.earlier_done}"] if card.earlier_done else []
+    lines += [_goal_line(g, now_ts) for g in card.shown]
+    v = c.view()
+    if card.summary_at is None:
+        opts = [(g.what, str(g.id), "") for g in card.shown]
+        c.select(v, c.cid("qg", "tick", card.id), opts, placeholder=DONE_PLACEHOLDER, multi=True, row=0,
+                 defaults=[str(g.id) for g in card.shown if g.done])
+        c.select(v, c.cid("qg", "rm", card.id), opts, placeholder=REMOVE_PLACEHOLDER, row=1)
+        c.button(v, "Add", c.cid("qg", "more"), emoji="➕", row=2)
+        if prev is not None:
+            c.button(v, f"Bring back {len(prev.open_goals)}", c.cid("qg", "carry", prev.id), emoji="↪️", row=2)
+        if not card.all_done and card.goals:
+            c.button(v, "Finish my day", c.cid("qg", "fin", card.id), emoji="🏁", row=2)
+    c.button(v, "Pings", c.cid("qg", "ping"), emoji="🔕", row=2)
+    c.button(v, "Times", c.cid("qg", "times"), emoji="❔", row=2)
+    e = discord.Embed(title="✅ My goals", description="\n".join(lines) or "_No goals yet._", color=qb.COLOR_OPEN)
+    return {"embed": e, "view": v}
+
+
+async def _show(bot, interaction, card: QuickCard, note: str | None = None) -> None:
+    """Update the member's private list in place."""
+    prev = await _yesterdays(bot, card.guild_id, card.user_id, card.local_date, card)
+    await interaction.edit_original_response(content=note, **my_goals(bot, card, prev))
+
+
+async def _changed(bot: MomentumBot, card: QuickCard, channel_id: int):
+    now = bot.clock.now()
+    card.active_at = now.isoformat()
+    card.finished_at = (card.finished_at or now.isoformat()) if card.all_done else None
+    await bot.repos.quick_cards.save(card, now)
+    return await qb.place(bot, card, channel_id)
+
+
+def _form(custom_id: str) -> discord.ui.Modal:
+    return c.modal(ADD_TITLE, custom_id, [c.text_input(LIST_LABEL, "list", placeholder=LIST_PLACEHOLDER,
+                                                       max_length=2000, long=True)])
+
+
+# ------------------------------------------------------------------ join and add
+
+
 @route("qg", "new")
 async def open_new(bot, interaction, args) -> None:
-    await interaction.response.send_modal(_add_modal(c.cid("qg", "newm")))
+    await interaction.response.send_modal(_form(c.cid("qg", "newm")))
 
 
-@route("qg", "add")
+@route("qg", "add")          # ➕ on the cards from before 2026-12-20
 async def open_add(bot, interaction, args) -> None:
-    await _own_card(bot, interaction, args)
-    await interaction.response.send_modal(_add_modal(c.cid("qg", "newm")))
+    await open_new(bot, interaction, args)
+
+
+@route("qg", "more")         # ➕ in the private list
+async def open_more(bot, interaction, args) -> None:
+    await interaction.response.send_modal(_form(c.cid("qg", "morem")))
+
+
+async def _add(bot, interaction) -> tuple[QuickCard, str | None]:
+    gid, uid, now = interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id, bot.clock.now()
+    v = c.modal_values(interaction)
+    async with bot.quick_lock:
+        card, zone = await _today(bot, interaction)
+        items = read_list(v.get("list", ""), now, zone)
+        if not items:
+            raise UserFacingError(NO_WHAT)
+        if card is None:
+            name = getattr(interaction.user, "display_name", None) or "Member"
+            card = await bot.repos.quick_cards.create(gid, uid, day_of(now, zone), name, now)
+        if card.summary_at:
+            raise UserFacingError(CLOSED)
+        rnd = card.round
+        if len(card.shown) >= MAX_GOALS:
+            if not card.all_done:
+                raise UserFacingError(FULL)
+            rnd += 1                                          # a full list, all done: a fresh one
+        room = MAX_GOALS - sum(g.round == rnd for g in card.goals)
+        for i in items[:room]:
+            card.goals.append(QuickGoal(card.next_id(), i.what, int(i.due.timestamp()) if i.due else None, round=rnd))
+        await _changed(bot, card, interaction.channel_id)
+    notes = [NO_TIMER.format(what=i.what) for i in items[:room] if i.late]
+    if len(items) > room:
+        notes.append(SOME_LEFT_OUT.format(n=len(items) - room, max=MAX_GOALS))
+    return card, "\n".join(notes)[:1900] or None
 
 
 @route("qg", "newm")
 async def submit(bot, interaction, args) -> None:
-    gid, uid, now = interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id, bot.clock.now()
-    v = c.modal_values(interaction)
-    what = " ".join(v.get("what", "").split())[:WHAT_MAX].replace("*", "").replace("~", "")
-    if not what:
-        raise UserFacingError(NO_WHAT)
-    zone = await _member_zone(bot, gid, uid)
-    due = None
-    if v.get("when", "").strip():
-        try:
-            due = int(parse_when(v["when"], now, zone).timestamp())
-        except WhenError as exc:
-            raise UserFacingError(str(exc)) from exc
-    today = local_date(now, zone)
-    card = await bot.repos.quick_cards.for_day(gid, uid, today)
-    new_card = card is None
-    if card is None:
-        name = getattr(interaction.user, "display_name", None) or "Member"
-        card = await bot.repos.quick_cards.create(gid, uid, today, name, now)
-    if card.summary_at:
-        raise UserFacingError(CLOSED)
-    rnd = card.round
-    if card.all_done:            # everything done: the new goal starts a fresh card (owner 2026-12-12)
-        rnd, card.finished_at = rnd + 1, None
-    elif len(card.shown) >= MAX_GOALS:
-        raise UserFacingError(FULL)
-    g = QuickGoal(card.next_id(), what, due, round=rnd)
-    card.goals.append(g)
     await interaction.response.defer(ephemeral=True, thinking=True)
-    await _schedule_due(bot, card, g)
-    if new_card or await bot.repos.messages.get(gid, START_KIND, str(card.id)) is not None:
-        await _ping_start(bot, card, await _channel(bot, card.channel_id or interaction.channel_id))
-    await repost(bot, card, card.channel_id or interaction.channel_id)
-    note = f"✅ Added to your card: **{what}**"
-    view = None
-    if new_card:
-        prev = await bot.repos.quick_cards.latest_before(gid, uid, today)
-        if prev and prev.open_goals and not prev.finished_at:
-            note += "\n" + CARRY.format(n=len(prev.open_goals), day=f"{prev.local_date:%A}")
-            view = c.view()
-            c.button(view, CARRY_BUTTON, c.cid("qg", "carry", card.id, prev.id), style=discord.ButtonStyle.primary,
-                     emoji="↪️")
-    if view is not None:
-        await interaction.followup.send(note, view=view, ephemeral=True)
-    else:
-        await interaction.followup.send(note, ephemeral=True)
+    card, note = await _add(bot, interaction)
+    prev = await _yesterdays(bot, card.guild_id, card.user_id, card.local_date, card)
+    await interaction.followup.send(note, ephemeral=True, **my_goals(bot, card, prev))
+
+
+@route("qg", "morem")
+async def submit_more(bot, interaction, args) -> None:
+    await interaction.response.defer()
+    card, note = await _add(bot, interaction)
+    await _show(bot, interaction, card, note)
 
 
 @route("qg", "carry")
 async def carry(bot, interaction, args) -> None:
-    card = await _own_card(bot, interaction, args)
-    prev = await bot.repos.quick_cards.get(int(args[1]))
-    if prev is None or prev.user_id != card.user_id:
-        raise UserFacingError(NOT_YOURS)
-    rnd = card.round + 1 if card.all_done else card.round
-    if rnd != card.round:
-        card.finished_at = None
-    room = MAX_GOALS - len([g for g in card.goals if g.round == rnd])
-    have = {g.what for g in card.goals if g.round == rnd}
-    moved = [g for g in prev.open_goals if g.what not in have][:room]
-    for g in moved:
-        card.goals.append(QuickGoal(card.next_id(), g.what, round=rnd))   # old times have passed: no time today
-    await interaction.response.edit_message(content=CARRIED.format(n=len(moved)), view=None)
-    await repost(bot, card)
+    """Yesterday's unfinished goals come along (without their old times)."""
+    await interaction.response.defer()
+    async with bot.quick_lock:
+        now = bot.clock.now()
+        prev = await bot.repos.quick_cards.get(int(args[0]))
+        if prev is None or prev.user_id != interaction.user.id:
+            raise UserFacingError(NOT_YOURS)
+        card, zone = await _today(bot, interaction)
+        if card is None:
+            name = getattr(interaction.user, "display_name", None) or "Member"
+            card = await bot.repos.quick_cards.create(prev.guild_id, prev.user_id, day_of(now, zone), name, now)
+        if card.summary_at:
+            raise UserFacingError(CLOSED)
+        if not card.carried and prev.id != card.id:
+            have = {g.what for g in card.goals}
+            room = MAX_GOALS - len(card.shown)
+            for g in [g for g in prev.open_goals if g.what not in have][:room]:
+                card.goals.append(QuickGoal(card.next_id(), g.what, round=card.round))
+            card.carried = True
+            await _changed(bot, card, interaction.channel_id)
+    await _show(bot, interaction, card)
 
 
-def _list_view(card: QuickCard) -> discord.ui.View:
-    v = c.view()
-    opts = [(g.what, str(g.id), "") for g in card.shown]
-    c.select(v, c.cid("qg", "tick", card.id), opts, placeholder=DONE_PLACEHOLDER, multi=True, row=0,
-             defaults=[str(g.id) for g in card.shown if g.done])
-    c.select(v, c.cid("qg", "rm", card.id), opts, placeholder=REMOVE_PLACEHOLDER, row=1)
-    return v
+# ------------------------------------------------------------------ my goals
 
 
-@route("qg", "done")
-async def open_list(bot, interaction, args) -> None:
-    card = await _own_card(bot, interaction, args)
-    if not card.goals:
-        await reply(interaction, NOTHING)
+@route("qg", "my")
+async def open_mine(bot, interaction, args) -> None:
+    await interaction.response.defer(ephemeral=True, thinking=True)
+    async with bot.quick_lock:
+        card, zone = await _today(bot, interaction)
+        now = bot.clock.now()
+        prev = await _yesterdays(bot, interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id,
+                                 day_of(now, zone), card)
+        if card is not None and card.goals:
+            card.active_at = now.isoformat()                  # they're here: not faded any more
+            await bot.repos.quick_cards.save(card, now)
+            board = await bot.repos.quick_boards.get(card.board_id)
+            if board is not None and board.closed_at is None:
+                await qb.refresh(bot, board)
+    if card is not None and card.goals:
+        await interaction.followup.send(CLOSED if card.summary_at else None, ephemeral=True,
+                                        **my_goals(bot, card, prev))
         return
-    await reply(interaction, LIST_HEAD, view=_list_view(card))
+    v = c.view()
+    if prev is not None:
+        c.button(v, f"Bring back {len(prev.open_goals)}", c.cid("qg", "carry", prev.id), emoji="↪️")
+    c.button(v, "Pings", c.cid("qg", "ping"), emoji="🔕")
+    await interaction.followup.send(NOT_ON, view=v, ephemeral=True)
+
+
+@route("qg", "done")         # buttons on the cards from before 2026-12-20
+async def open_old(bot, interaction, args) -> None:
+    await _own_card(bot, interaction, args)
+    await open_mine(bot, interaction, [])
+
+
+@route("qg", "times")
+async def times(bot, interaction, args) -> None:
+    await reply(interaction, TIMES)
 
 
 @route("qg", "tick")
 async def tick(bot, interaction, args) -> None:
-    card = await _own_card(bot, interaction, args)
-    chosen = {int(x) for x in c.select_values(interaction)}
-    for g in card.shown:         # earlier rounds stay done
-        was = g.done
-        g.done = g.id in chosen
-        if g.done and not was:
-            await _cancel_due(bot, card, g.id)
-        elif was and not g.done:
-            await _schedule_due(bot, card, g)
-    await interaction.response.edit_message(content=LIST_HEAD, view=_list_view(card))
-    await _after_change(bot, card)
+    await interaction.response.defer()
+    async with bot.quick_lock:
+        card = await _own_card(bot, interaction, args)
+        chosen = {int(x) for x in c.select_values(interaction)}
+        for g in card.shown:         # earlier rounds stay done
+            g.done = g.id in chosen
+        await _changed(bot, card, interaction.channel_id)
+    await _show(bot, interaction, card)
 
 
 @route("qg", "rm")
 async def remove(bot, interaction, args) -> None:
-    card = await _own_card(bot, interaction, args)
-    (gid,) = [int(x) for x in c.select_values(interaction)] or [0]
-    g = card.goal(gid)
-    if g is None:
-        raise UserFacingError("That goal isn't on your card anymore.")
-    card.goals.remove(g)
-    await _cancel_due(bot, card, g.id)
-    content = f"🗑️ Removed: **{g.what}**"
-    await interaction.response.edit_message(content=content, view=_list_view(card) if card.goals else None)
-    await _after_change(bot, card)
+    await interaction.response.defer()
+    async with bot.quick_lock:
+        card = await _own_card(bot, interaction, args)
+        chosen = {int(x) for x in c.select_values(interaction)}
+        card.goals = [g for g in card.goals if g.id not in chosen]
+        await _changed(bot, card, interaction.channel_id)
+    await _show(bot, interaction, card)
 
 
 @route("qg", "fin")
@@ -446,14 +302,185 @@ async def finish_ask(bot, interaction, args) -> None:
     """Done for the day with goals left: confirm first (a mis-tap can't be undone)."""
     card = await _own_card(bot, interaction, args)
     v = c.view()
-    c.button(v, FINISH_YES, c.cid("qg", "fiy", card.id), style=discord.ButtonStyle.primary, emoji="🏁")
-    await reply(interaction, FINISH_ASK.format(done=card.done_count, n=len(card.goals), pct=card.percent), view=v)
+    c.button(v, "Yes, finish", c.cid("qg", "fiy", card.id), style=discord.ButtonStyle.primary, emoji="🏁")
+    await reply(interaction, FINISH_ASK.format(done=card.done_count, n=len(card.goals)), view=v)
 
 
 @route("qg", "fiy")
 async def finish(bot, interaction, args) -> None:
-    card = await _own_card(bot, interaction, args)
-    await interaction.response.edit_message(
-        content=FINISHED.format(done=card.done_count, n=len(card.goals), pct=card.percent), view=None)
-    await post_result(bot, card, by_member=True)
-    await repost(bot, card)
+    await interaction.response.defer()
+    async with bot.quick_lock:
+        card = await _own_card(bot, interaction, args)
+        card.summary_at = bot.clock.now().isoformat()
+        await _changed(bot, card, interaction.channel_id)
+    await interaction.edit_original_response(content=CLOSED, view=None)
+
+
+# ------------------------------------------------------------------ see goals
+
+
+@route("qg", "see")
+async def see(bot, interaction, args) -> None:
+    board = await _open_board(bot, args)
+    now_ts, blocks = bot.clock.now().timestamp(), []
+    for p in await qb.people_on(bot, board):
+        lines = [f"**{discord.utils.escape_markdown(p.name)}** · {p.done_count}/{len(p.goals)}"
+                 f"{' 🎉' if p.all_done else ''}"]
+        lines += [_goal_line(g, now_ts) for g in p.open_goals[:SEE_OPEN]]
+        if len(p.open_goals) > SEE_OPEN:
+            lines.append(f"-# + {len(p.open_goals) - SEE_OPEN} more")
+        if p.all_done:
+            lines += [_goal_line(g, now_ts) for g in p.goals[-3:]]
+        blocks.append("\n".join(lines))
+    text = ""
+    for b in blocks:                                          # whole people only, within Discord's 4096
+        if len(text) + len(b) > 4000:
+            break
+        text += b + "\n\n"
+    await interaction.response.send_message(embed=discord.Embed(description=text.strip(), color=qb.COLOR_OPEN),
+                                            ephemeral=True)
+
+
+# ------------------------------------------------------------------ sprints
+
+
+@route("qg", "sp")
+async def sprint(bot, interaction, args) -> None:
+    board = await _open_board(bot, args)
+    uid = interaction.user.id
+    await _on_board(bot, interaction, board)
+    v = c.view()
+    if not board.sprinting:
+        for m in qb.SPRINTS:
+            c.button(v, f"{m} min", c.cid("qg", "spgo", board.id, m))
+        await reply(interaction, SPRINT_ASK, view=v)
+        return
+    if not board.in_sprint(uid):
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        board = await _join_sprint(bot, interaction, args)
+    c.button(v, "Leave", c.cid("qg", "spout", board.id))
+    if board.sprint.by == uid:
+        c.button(v, "Stop for everyone", c.cid("qg", "spstop", board.id), emoji="⏹️")
+    await reply(interaction, SPRINT_IN.format(end=board.sprint.end), view=v)
+
+
+async def _touch(bot, interaction, board) -> None:
+    card = await _on_board(bot, interaction, board)
+    card.active_at = bot.clock.now().isoformat()
+    await bot.repos.quick_cards.save(card, bot.clock.now())
+
+
+async def _join_sprint(bot, interaction, args, minutes: int | None = None):
+    """Join the running sprint; with ``minutes``, start one when none is running."""
+    async with bot.quick_lock:
+        board = await _open_board(bot, args)
+        await _touch(bot, interaction, board)
+        uid = interaction.user.id
+        if not board.sprinting:
+            if minutes not in qb.SPRINTS:
+                raise UserFacingError(SPRINT_OVER)
+            await qb.start_sprint(bot, board, uid, minutes)
+        elif uid not in board.sprint.members:
+            board.sprint.members.append(uid)
+            await bot.repos.quick_boards.save(board)
+            await qb.refresh(bot, board)
+        return board
+
+
+@route("qg", "spgo")
+async def sprint_go(bot, interaction, args) -> None:
+    await interaction.response.defer()
+    board = await _join_sprint(bot, interaction, args, int(args[1]))
+    await interaction.edit_original_response(content=SPRINT_IN.format(end=board.sprint.end), view=None)
+
+
+@route("qg", "spout")
+async def sprint_leave(bot, interaction, args) -> None:
+    await interaction.response.defer()
+    async with bot.quick_lock:
+        board = await _open_board(bot, args)
+        if board.in_sprint(interaction.user.id):
+            board.sprint.members.remove(interaction.user.id)
+            await bot.repos.quick_boards.save(board)
+            if board.sprint.members:
+                await qb.refresh(bot, board)
+            else:                                             # nobody left in it: it's over
+                await qb.end_sprint(bot, board, ring=False)
+    await interaction.edit_original_response(content=SPRINT_LEFT, view=None)
+
+
+@route("qg", "spstop")
+async def sprint_stop(bot, interaction, args) -> None:
+    await interaction.response.defer()
+    async with bot.quick_lock:
+        board = await _open_board(bot, args)
+        if not board.sprinting or board.sprint.by != interaction.user.id:
+            raise UserFacingError(SPRINT_OVER)
+        await qb.end_sprint(bot, board, ring=False)
+    await interaction.edit_original_response(content=SPRINT_STOPPED, view=None)
+
+
+async def _answered(bot, interaction, args) -> None:
+    """Again or Done tapped: once everyone who was pinged has answered, the message goes (else after 15 minutes)."""
+    async with bot.quick_lock:
+        board = await bot.repos.quick_boards.get(int(args[0]))
+        s = board.sprint if board else None
+        if s is None or interaction.user.id not in s.wait:
+            return
+        s.wait.remove(interaction.user.id)
+        await bot.repos.quick_boards.save(board)
+        if not s.wait:
+            try:
+                await interaction.message.delete()
+            except discord.HTTPException:
+                pass
+
+
+@route("qg", "spag")
+async def sprint_again(bot, interaction, args) -> None:
+    """Another round of the same length: the first tap starts it, the others join it."""
+    await interaction.response.defer()
+    board = await _open_board(bot, args)
+    s = board.sprint
+    if s is None:
+        raise UserFacingError(SPRINT_OVER)
+    wait = [u for u in s.wait if u != interaction.user.id]
+    board = await _join_sprint(bot, interaction, args, s.minutes)
+    async with bot.quick_lock:
+        board = await _open_board(bot, args)
+        board.sprint.wait = wait                              # the new sprint remembers who hasn't answered yet
+        await bot.repos.quick_boards.save(board)
+        if not wait:
+            try:
+                await interaction.message.delete()
+            except discord.HTTPException:
+                pass
+    await reply(interaction, SPRINT_IN.format(end=board.sprint.end))
+
+
+@route("qg", "spdn")
+async def sprint_done(bot, interaction, args) -> None:
+    await interaction.response.defer()
+    await _answered(bot, interaction, args)
+
+
+# ------------------------------------------------------------------ cleanup
+
+
+async def sweep(bot: MomentumBot) -> int:
+    """Unfinished goals are forgotten 3 days later (and their card from before 2026-12-20, if there is one)."""
+    now, removed = bot.clock.now(), 0
+    async with bot.quick_lock:
+        for card in await bot.repos.quick_cards.stale_unfinished((now - timedelta(days=KEEP_UNFINISHED_DAYS)).date()):
+            if card.channel_id and card.message_id:
+                try:
+                    await (await qb.channel_of(bot, card.channel_id)).get_partial_message(card.message_id).delete()
+                except (discord.NotFound, KeyError):
+                    pass
+                except discord.HTTPException as exc:
+                    log.info("Old quick card %s not deleted: %s", card.id, exc)
+                    continue
+            card.deleted_at = now.isoformat()
+            await bot.repos.quick_cards.save(card, now)
+            removed += 1
+    return removed

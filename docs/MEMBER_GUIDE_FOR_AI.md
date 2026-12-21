@@ -155,21 +155,24 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 ## Quick goals 🎯
 
-In **quick-goals**, tap **🎯 Add a goal**: say what you'll do and, if you like, when it's due ("3pm", "45m",
-"1h 30m"; leave it empty for no time). Your first goal of the day makes **your own card** for today; more goals
-join it (up to 20). Times show a live countdown.
-- **✅ Mark done** opens a private list: tick what you finished, untick a mistake, or remove a goal. Only you can
-  change your card.
-- **➕ Add a goal** adds another one.
-- **🏁 Finish my day**: done for today with some goals left? Tap it (and confirm) to post your result right away
-  ("🎯 Name · 7/10 quick goals · 70%"). Your card closes; tomorrow you start a new one.
-- When a goal's time is up, the card shows ⏰.
-- **⚡ Crew pings:** the crew gets a ping when someone starts their quick goals for the day ("⚡ Name started 3
-  quick goals today 👀") and when they finish (all done, or 🏁 **Finish my day**: "🏁 Name · 4/5 quick goals · 80%!
-  Cheer your crew mate 🎉"). If goals are left at the end of the day, the result is posted at 8 AM the next morning,
-  your time, without a ping. Too many pings? Tap **🔕 Pings** on the quick-goals panel to turn them off (tap again
-  to turn them back on).
-- A new day's card offers to bring over goals you didn't finish. Unfinished cards disappear after 3 days.
+Work next to your crew without a video call. In **quick-goals**, everyone who's working shares **one card** (up to 6
+people): your name, a progress bar and a count, like 2/3. Working alone is fine too.
+- **🤝 Join** (or 🎯 **Add a goal** when no card is open): type or paste your goals, **one per line**. Add a time at the
+  end if you like: "Laundry 3 pm", "Call Mom in 30 min", "Emails by 5", "Read tonight".
+- **✅ My goals**: your own list, only you see it. Tick what you finished (untick a mistake), remove a goal, **➕ Add**
+  more, or **🏁 Finish my day** if you're done with some left.
+- **👀 See goals**: a quick peek at what everyone is working on.
+- **⏱️ Sprint**: 10, 20 or 30 minutes together, one at a time. Anyone on the card can start it, the others tap **Join
+  sprint**. When it ends, only the people who joined get a ping, with **🔁 Again** and **✅ Done**.
+- **What you see:** a gold bar with 🎉 = all done · ⏱️ = in the sprint · small gray text = quiet for an hour (tap
+  **✅ My goals** and you're back) · 🟢 = online, when the dots are turned on.
+- **Your timers:** when a goal's time is up, only you get a ping. Goals due within a few minutes of each other ring
+  once, and during a sprint they wait until it ends.
+- When everyone is done, the card shrinks to one line: "🎉 4 of you finished 15 goals".
+- Your day resets at **4 AM your time**. Unfinished goals drop off quietly; **↪️ Bring back** in ✅ My goals adds them
+  again (for 3 days).
+- **⚡ Crew pings:** the crew gets one ping when someone joins for the first time that day. Too many? Tap **🔕 Pings** in
+  ✅ My goals to turn them off (tap again to turn them back on).
 - Plain messages in quick-goals are still welcome; the card is optional.
 
 ## Pause / vacation

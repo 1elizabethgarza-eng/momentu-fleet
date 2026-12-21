@@ -16,6 +16,7 @@ class QuickGoal:
     what: str
     due: int | None = None      # Unix seconds, or no time at all
     done: bool = False
+    pinged: bool = False        # its ⏰ already rang (alone, or with others or a sprint's end)
     round: int = 0              # rounds in one day (owner 2026-12-12): finish them all, add more, a fresh card
 
 
@@ -32,7 +33,12 @@ class QuickCard:
     finished_at: str | None = None
     deleted_at: str | None = None
     created_at: str = ""
-    summary_at: str | None = None   # when the day-end "3/5 · 60%" post went out
+    summary_at: str | None = None   # their day is over: 🏁 Finish my day, or the 4 AM reset
+    board_id: int | None = None     # the shared card they're on (owner 2026-12-20)
+    active_at: str | None = None
+    dropped: bool = False           # their day ended unfinished: quietly off the shared card
+    carried: bool = False
+    pinged: bool = False
 
     @property
     def done_count(self) -> int:
@@ -76,7 +82,8 @@ def _card(r) -> QuickCard:
     goals = [QuickGoal(**g) for g in json.loads(r["goals_json"])]
     return QuickCard(r["id"], r["guild_id"], r["user_id"], date.fromisoformat(r["local_date"]), r["name"], goals,
                      r["channel_id"], r["message_id"], r["finished_at"], r["deleted_at"], r["created_at"],
-                     r["summary_at"])
+                     r["summary_at"], r["board_id"], r["active_at"], bool(r["dropped"]), bool(r["carried"]),
+                     bool(r["pinged"]))
 
 
 class QuickCardRepo:
@@ -108,17 +115,26 @@ class QuickCardRepo:
         return card
 
     async def save(self, card: QuickCard, now: datetime) -> None:
-        goals = json.dumps([{"id": g.id, "what": g.what, "due": g.due, "done": g.done, "round": g.round}
+        goals = json.dumps([{"id": g.id, "what": g.what, "due": g.due, "done": g.done, "pinged": g.pinged,
+                             "round": g.round}
                             for g in card.goals])
         async with self.db.transaction():
             await self.db.execute(
                 "UPDATE quick_card SET name = ?, goals_json = ?, channel_id = ?, message_id = ?, finished_at = ?, "
-                "deleted_at = ?, summary_at = ?, updated_at = ? WHERE id = ?",
+                "deleted_at = ?, summary_at = ?, board_id = ?, active_at = ?, dropped = ?, carried = ?, pinged = ?, "
+                "updated_at = ? WHERE id = ?",
                 (card.name, goals, card.channel_id, card.message_id, card.finished_at, card.deleted_at,
-                 card.summary_at, ts(now), card.id))
+                 card.summary_at, card.board_id, card.active_at, int(card.dropped), int(card.carried),
+                 int(card.pinged), ts(now), card.id))
+
+    async def on_board(self, board_id: int) -> list[QuickCard]:
+        """Everyone who was on this shared card, in the order they joined."""
+        rows = await self.db.fetchall("SELECT * FROM quick_card WHERE board_id = ? AND deleted_at IS NULL "
+                                      "ORDER BY created_at, id", (board_id,))
+        return [_card(r) for r in rows]
 
     async def awaiting_summary(self, since: date) -> list[QuickCard]:
-        """Unfinished cards (from ``since`` on) whose day-end result hasn't been posted yet."""
+        """Unfinished cards (from ``since`` on) whose day hasn't been closed yet."""
         rows = await self.db.fetchall(
             "SELECT * FROM quick_card WHERE local_date >= ? AND finished_at IS NULL AND summary_at IS NULL "
             "AND deleted_at IS NULL", (since.isoformat(),))

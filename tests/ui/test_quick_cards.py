@@ -1,13 +1,19 @@
-"""Quick-goals cards (owner request 2026-12-08): one card per member per day, silent except the 🏆 when all are done."""
+"""The shared quick-goals card (owner 2026-12-20): one card, a bar each, private lists, sprints, few pings."""
 
 from datetime import timedelta
+from types import SimpleNamespace
 
+import discord
 import pytest
-from test_flows import USER, FakeInteraction, ids
+from test_flows import GUILD, USER, FakeInteraction, ids
 from test_phase3_flows import SUN_9AM, make_bot, posts, tick_at
 from test_reminders import QuickChannel
 
+from momentum_fleet.config import AppConfig
+from momentum_fleet.db.repos.quick_cards import QuickGoal
+from momentum_fleet.domain.quick_list import day_of
 from momentum_fleet.ui import quick_ui
+from momentum_fleet.ui.reminder_ui import post_panel
 from momentum_fleet.ui.router import dispatch
 
 QUICK = 960
@@ -18,156 +24,251 @@ OTHER = 43
 async def bot(tmp_path):
     b = await make_bot(tmp_path, dry_run=True)
     b.channels[QUICK] = QuickChannel(QUICK, "quick-goals")
-    b.dms = []
-
-    async def fetch_user(uid):
-        async def send(content=None, **kw):
-            b.dms.append((uid, content))
-            return type("M", (), {"id": 1})()
-        return type("U", (), {"send": staticmethod(send)})()
-    b.get_user = lambda uid: None
-    b.fetch_user = fetch_user
     yield b
     await b.db.close()
 
 
-async def press(bot, custom_id, user=USER, **kw):
+async def press(bot, custom_id, user=USER, message=None, **kw):
     i = FakeInteraction(custom_id, user=user, **kw)
+    i.user.display_name = {USER: "Liz", OTHER: "Soleil"}.get(user, f"M{user}")
     i.channel_id, i.channel = QUICK, bot.channels[QUICK]
+    if message is not None:
+        i.message = message
     assert await dispatch(bot, i)
     return i
 
 
-async def add(bot, what, when="", user=USER):
-    return await press(bot, "mf:qg:newm", user=user, modal=True, fields={"what": what, "when": when})
-
-
-def results(bot):
-    """Posts without a card, other than the ⚡ start line (tests/ui/test_crew_pings.py)."""
-    return [m for m in posts(bot, QUICK) if m.embed is None and not (m.content or "").startswith("⚡")]
+async def add(bot, text, user=USER):
+    return await press(bot, "mf:qg:newm", user=user, modal=True, fields={"list": text})
 
 
 def cards(bot):
     return [m for m in posts(bot, QUICK) if m.embed is not None]
 
 
-async def test_one_card_grows_moves_down_and_only_the_win_notifies(bot):
-    await add(bot, "Workout", "30m")
-    await add(bot, "Read 20 pages")
-    (card,) = cards(bot)                                       # one card, reposted at the bottom each time
-    assert card.silent and "Quick goals" in card.embed.title
-    desc = card.embed.description
-    assert "⬜ Workout · <t:" in desc and ":R>)" in desc and "⬜ Read 20 pages" in desc and "0/2 done" in desc
-    done_id, add_id, fin_id = ids(card.view)
-    assert fin_id.startswith("mf:qg:fin:")
-    assert done_id.startswith("mf:qg:done:") and add_id.startswith("mf:qg:add:")
-
-    i = await press(bot, done_id, user=OTHER)
-    assert "belongs to someone else" in i.last()               # only the owner can mark goals
-
-    cid = done_id.rsplit(":", 1)[1]
-    await press(bot, f"mf:qg:tick:{cid}", values=["1"])
-    (card,) = cards(bot)
-    assert "✅ ~~Workout~~" in card.embed.description and "1/2 done" in card.embed.description
-    assert all(m.silent for m in posts(bot, QUICK) if not m.content or not m.content.startswith("⚡"))   # only ⚡ start
-
-    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
-    win = results(bot)
-    assert len(win) == 1 and "🏆" in win[0].content and "· 2/2 quick goals · 100%" in win[0].content and not win[0].silent
-    assert posts(bot, QUICK)[-1].embed is not None              # the finished card stays, at the bottom
-
-    await press(bot, f"mf:qg:tick:{cid}", values=["2"])         # untick, then tick again: no second 🏆
-    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
-    assert len(results(bot)) == 1
+def rings(bot):
+    return [m for m in posts(bot, QUICK) if m.embed is None]
 
 
-async def test_time_up_marks_the_card_and_pings_only_the_owner_briefly(bot):
-    await add(bot, "Call mom", "10m")
-    await tick_at(bot, SUN_9AM + timedelta(minutes=11))
-    (card,) = cards(bot)
-    assert "⏰ Call mom" in card.embed.description and card.silent
-    assert not bot.dms                                          # no DMs (owner 2026-12-12)
-    (ping,) = results(bot)
-    assert ping.content == f"⏰ <@{USER}> · Call mom" and not ping.silent   # rings the owner's phone
-    assert [u.id for u in ping.allowed_mentions.users] == [USER] and not ping.allowed_mentions.everyone
-    await tick_at(bot, SUN_9AM + timedelta(minutes=27))           # 15 minutes later it's gone
-    assert not results(bot)
+async def mine(bot, user=USER):
+    zone = await quick_ui.qb.zone_of(bot, GUILD, user)
+    return await bot.repos.quick_cards.for_day(GUILD, user, day_of(bot.clock.now(), zone))
 
 
-async def test_rounds_a_finished_card_makes_way_for_a_fresh_one(bot):
+async def tick_goals(bot, *goal_ids, user=USER):
+    return await press(bot, f"mf:qg:tick:{(await mine(bot, user)).id}", user=user, values=[str(g) for g in goal_ids])
+
+
+async def test_one_shared_card_updates_in_place(bot):
+    await post_panel(bot, bot.channels[QUICK])
+    i = await add(bot, "Workout in 30 min\nRead")
+    (card,) = posts(bot, QUICK)                                  # the old panel made way for the card
+    assert card.embed.title == "🎯 Quick goals · Sunday" and "🟩" not in card.embed.description
+    assert "⬛⬛⬛⬛⬛ **Liz** · 0/2" in card.embed.description and "Workout" not in card.embed.description
+    assert ids(card.view) == ["mf:qg:new", "mf:qg:my", "mf:qg:sp:1", "mf:qg:see:1"]
+    assert "⬜ Workout · <t:" in i.last() and "⬜ Read" in i.last()   # the private list
+    await tick_goals(bot, 1)
+    (card,) = posts(bot, QUICK)
+    first = card.id
+    assert "🟩🟩⬛⬛⬛ **Liz** · 1/2" in card.embed.description
+    await add(bot, "Notes", user=OTHER)                           # someone joins: the same card, at the bottom
+    (card,) = posts(bot, QUICK)
+    assert card.id != first and card.embed.title == "🎯 Working together · Sunday"
+    assert "⚡ **Soleil** joined 👀" in card.embed.description     # inside the card, not outside
+    await tick_goals(bot, 1, user=OTHER)
+    (card,) = posts(bot, QUICK)
+    assert "🟨🟨🟨🟨🟨 **Soleil** · 1/1 🎉" in card.embed.description and card.reactions == ["👏"]
+
+
+async def test_only_your_own_list(bot):
     await add(bot, "Workout")
-    await add(bot, "Read")
-    cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
-    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])     # morning round done: 🏆
-    await add(bot, "Groceries")                                  # afternoon round
-    (card,) = cards(bot)                                         # the finished card is gone, one fresh card
-    desc = card.embed.description
-    assert "Earlier today: 2 done" in desc and "⬜ Groceries" in desc and "Workout" not in desc and "0/1 done" in desc
-    i = await press(bot, f"mf:qg:done:{cid}")
-    (sel, _) = i.response.calls[-1][1]["view"].children
-    assert [o.label for o in sel.options] == ["Groceries"]       # only this round in the tick list
-    await press(bot, f"mf:qg:tick:{cid}", values=["3"])
-    wins = [m.content for m in results(bot)]
-    assert len(wins) == 2 and "· 3/3 quick goals · 100%" in wins[-1]   # the day's total
+    i = await press(bot, f"mf:qg:tick:{(await mine(bot)).id}", user=OTHER, values=["1"])
+    assert "belong to someone else" in i.last()
+    i = await press(bot, "mf:qg:my", user=OTHER)
+    assert i.last() == quick_ui.NOT_ON and ids(i.followups[-1]["view"]) == ["mf:qg:ping"]
+    i = await press(bot, "mf:qg:see:1", user=OTHER)               # anyone can peek
+    assert "**Liz** · 0/1\n⬜ Workout" in i.last() and i.response.calls[0][1]["ephemeral"]
 
 
-async def test_remove_and_bad_time(bot):
-    i = await add(bot, "Stretch", "whenever")
-    assert "didn't understand" in i.last() and not cards(bot)
-    await add(bot, "Stretch")
-    await add(bot, "Walk")
-    cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
-    await press(bot, f"mf:qg:rm:{cid}", values=["1"])
-    desc = cards(bot)[0].embed.description
-    assert "Stretch" not in desc and "Walk" in desc
+async def test_the_card_becomes_one_line_when_everyone_is_done(bot):
+    await add(bot, "A\nB")
+    await add(bot, "C", user=OTHER)
+    await tick_goals(bot, 1, 2)
+    assert len(cards(bot)[0].view.children) == 4                  # Soleil still works
+    await tick_goals(bot, 1, user=OTHER)
+    (m,) = posts(bot, QUICK)
+    assert m.embed.description == "🎉 **2 of you finished 3 goals** · Sunday" and m.content is None
+    assert ids(m.view) == ["mf:qg:new", "mf:qg:ping"]
+    await tick_goals(bot, 1)                                      # a mis-tap undone: the card is back
+    (m,) = posts(bot, QUICK)
+    assert "**Liz** · 1/2" in m.embed.description and "**Soleil** · 1/1 🎉" in m.embed.description
+    await tick_goals(bot, 1, 2)
+    await add(bot, "D", user=77)                                  # someone new: a new card, the result keeps no buttons
+    old, new = posts(bot, QUICK)
+    assert old.view is None and "3 goals" in old.embed.description and "**M77** · 0/1" in new.embed.description
 
 
-async def test_carry_over_and_cleanup_after_three_days(bot):
-    await add(bot, "Taxes")
-    old = await bot.repos.quick_cards.for_day(1000, USER, (SUN_9AM - timedelta(hours=6)).date())
-    old_msg = old.message_id
-    bot.clock.set(SUN_9AM + timedelta(days=1))
-    i = await add(bot, "Gym")
-    btn = ids(i.followups[-1]["view"])[0]
-    assert "Bring them over" not in btn and btn.startswith("mf:qg:carry:")
-    await press(bot, btn)
-    new = cards(bot)[-1]
-    assert "Taxes" in new.embed.description and "Gym" in new.embed.description
-    await quick_ui.sweep(bot)
-    assert old_msg in bot.channels[QUICK].messages              # not yet 3 days
-    bot.clock.set(SUN_9AM + timedelta(days=4))
-    assert await quick_ui.sweep(bot) >= 1
-    assert old_msg not in bot.channels[QUICK].messages          # unfinished: deleted after 3 days
+async def test_seventh_person_gets_a_second_card(bot):
+    for u in range(100, 107):
+        await add(bot, "A", user=u)
+    a, b = cards(bot)
+    assert a.embed.description.count("0/1") == 6 and b.embed.description.count("0/1") == 1
 
 
-async def test_day_end_result_posted_once_with_percent(bot):
-    for what in ("A", "B", "C", "D", "E"):
-        await add(bot, what)
-    cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
-    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2", "3"])
-    assert await quick_ui.day_end(bot) == 0                    # still their day
-    bot.clock.set(SUN_9AM + timedelta(hours=16))               # past midnight Chicago: quiet until 8 AM
-    assert await quick_ui.day_end(bot) == 0
-    bot.clock.set(SUN_9AM + timedelta(hours=23))               # 8 AM next morning
-    assert await quick_ui.day_end(bot) == 1
-    assert await quick_ui.day_end(bot) == 0                    # once only
-    (res,) = results(bot)
-    assert res.content.endswith("· 3/5 quick goals · 60%") and res.content.startswith("🎯") and not res.silent
+async def test_time_up_rings_once_for_goals_close_together(bot):
+    await add(bot, "Call mom in 10 min\nDishes in 12 min\nRead in 40 min")
+    await tick_at(bot, SUN_9AM + timedelta(minutes=10))
+    await tick_at(bot, SUN_9AM + timedelta(minutes=13))
+    (ping,) = rings(bot)
+    assert ping.content == f"⏰ <@{USER}> · Call mom · Dishes" and [u.id for u in ping.allowed_mentions.users] == [USER]
+    await tick_at(bot, SUN_9AM + timedelta(minutes=26))
+    assert not rings(bot)                                         # gone after 15 minutes
+    await tick_goals(bot, 3)
+    await tick_at(bot, SUN_9AM + timedelta(minutes=41))
+    assert not rings(bot)                                         # already done: no ping
 
 
-async def test_finish_my_day_posts_result_now_and_closes_the_card(bot):
-    for what in ("A", "B", "C"):
-        await add(bot, what)
-    cid = ids(cards(bot)[0].view)[0].rsplit(":", 1)[1]
-    await press(bot, f"mf:qg:tick:{cid}", values=["1", "2"])
-    i = await press(bot, f"mf:qg:fin:{cid}")
-    assert "2/3 · 67%" in i.last() and not results(bot)   # asks first
-    i = await press(bot, f"mf:qg:fiy:{cid}")
-    (res,) = results(bot)
-    assert "· 2/3 quick goals · 67%!" in res.content and not res.silent
+async def test_sprint_from_start_to_again(bot):
+    await add(bot, "Laundry in 15 min\nRead")
+    await add(bot, "Notes", user=OTHER)
+    await add(bot, "Emails", user=77)
+    i = await press(bot, "mf:qg:sp:1")
+    assert ids(i.view()) == ["mf:qg:spgo:1:10", "mf:qg:spgo:1:20", "mf:qg:spgo:1:30"]
+    await press(bot, "mf:qg:spgo:1:20")
+    i = await press(bot, "mf:qg:sp:1", user=OTHER)
+    assert "You're in" in i.last() and ids(i.followups[-1]["view"]) == ["mf:qg:spout:1"]   # only Liz can stop it
     (card,) = cards(bot)
-    assert card.view is None and card.embed.title.endswith("🏁")                         # closed
-    i = await add(bot, "D")
-    assert "finished your day" in i.last()
-    bot.clock.set(SUN_9AM + timedelta(hours=16))
-    assert await quick_ui.day_end(bot) == 0                                             # no second result
+    d = card.embed.description
+    assert "🟦" * 10 in d and "**Liz** · 0/2 ⏱️" in d and "**Soleil** · 0/1 ⏱️" in d and "**M77** · 0/1\n" in d + "\n"
+    assert card.view.children[2].label == "Join sprint"
+    await press(bot, "mf:qg:spgo:1:10", user=77)                  # only one at a time: this joins the running one
+    await press(bot, "mf:qg:spout:1", user=77)
+    await tick_at(bot, SUN_9AM + timedelta(minutes=16))
+    assert not rings(bot) and "🟦🟦⬛" in cards(bot)[0].embed.description   # laundry waits for the end
+    await tick_at(bot, SUN_9AM + timedelta(minutes=20))
+    (ping,) = rings(bot)
+    assert ping.content == f"⏱️ Time's up! <@{USER}> <@{OTHER}>\n⏰ <@{USER}> · Laundry"
+    assert {u.id for u in ping.allowed_mentions.users} == {USER, OTHER}
+    assert "🟦" not in cards(bot)[0].embed.description
+    await press(bot, "mf:qg:spag:1", message=ping)
+    assert rings(bot) and "**Liz** · 0/2 ⏱️" in cards(bot)[0].embed.description
+    await press(bot, "mf:qg:spdn:1", user=OTHER, message=ping)
+    assert not rings(bot)                                         # both answered
+    board = await bot.repos.quick_boards.get(1)
+    assert board.sprint.minutes == 20 and board.sprint.members == [USER]
+
+
+async def test_sprint_stop_and_outsiders(bot):
+    await add(bot, "A in 5 min")
+    assert (await press(bot, "mf:qg:sp:1", user=OTHER)).last() == quick_ui.NOT_ON
+    await press(bot, "mf:qg:spgo:1:30")
+    await tick_goals(bot, 1)                                      # all done, but the sprint keeps the card open
+    assert "🟦" in cards(bot)[0].embed.description
+    await press(bot, "mf:qg:spstop:1")
+    assert "finished 1 goal ·" in cards(bot)[0].embed.description and not rings(bot)
+
+
+async def test_quiet_people_fade_and_come_back(bot):
+    await add(bot, "A")
+    await tick_at(bot, SUN_9AM + timedelta(minutes=59))
+    assert "-# " not in cards(bot)[0].embed.description
+    await tick_at(bot, SUN_9AM + timedelta(minutes=61))
+    assert cards(bot)[0].embed.description.startswith("-# ⬛")
+    await press(bot, "mf:qg:my")
+    assert "-# " not in cards(bot)[0].embed.description
+
+
+async def test_day_resets_at_4_am_quietly_and_goals_can_come_back(bot):
+    await add(bot, "Taxes\nGym")
+    await tick_goals(bot, 2)
+    await tick_at(bot, SUN_9AM + timedelta(hours=18, minutes=30))   # 3:30 AM: still Sunday for a night owl
+    assert len(cards(bot)[0].view.children) == 4
+    n = cards(bot)[0].id
+    await tick_at(bot, SUN_9AM + timedelta(hours=19, minutes=1))
+    (m,) = posts(bot, QUICK)
+    assert m.id == n and m.embed.description == "🎉 **Liz** finished 1 goal · Sunday"   # an edit: nothing lights up
+    bot.clock.set(SUN_9AM + timedelta(days=1))
+    i = await press(bot, "mf:qg:my")
+    btn = ids(i.followups[-1]["view"])[0]
+    assert btn.startswith("mf:qg:carry:")
+    i = await press(bot, btn)
+    assert "⬜ Taxes" in i.last() and "Gym" not in i.last()
+    assert "Bring back" not in " ".join(x.label for x in i.edited[-1]["view"].children if hasattr(x, "label"))
+    assert "Monday" in cards(bot)[-1].embed.title
+
+
+async def test_nobody_finished_anything_leaves_just_the_buttons(bot):
+    await add(bot, "Taxes")
+    await tick_at(bot, SUN_9AM + timedelta(hours=20))
+    (m,) = posts(bot, QUICK)
+    assert m.embed.description == "🎯 **Quick goals**"
+    await add(bot, "Gym")
+    assert len(posts(bot, QUICK)) == 1                            # replaced, not piled up
+
+
+async def test_finish_my_day_and_removing_goals(bot):
+    await add(bot, "A\nB\nC")
+    await press(bot, f"mf:qg:rm:{(await mine(bot)).id}", values=["3"])
+    await tick_goals(bot, 1)
+    cid = (await mine(bot)).id
+    assert "1/2" in (await press(bot, f"mf:qg:fin:{cid}")).last()
+    await press(bot, f"mf:qg:fiy:{cid}")
+    assert "finished 1 goal" in cards(bot)[0].embed.description
+    assert (await add(bot, "D")).last() == quick_ui.CLOSED
+    await add(bot, "X", user=OTHER)
+    await press(bot, f"mf:qg:rm:{(await mine(bot, OTHER)).id}", user=OTHER, values=["1"])   # nothing left on it
+    assert cards(bot)[-1].embed.description == "🎯 **Quick goals**"
+
+
+async def test_limits_and_notes(bot):
+    assert (await add(bot, "  \n ")).last() == quick_ui.NO_WHAT
+    i = await add(bot, "Gym 7am\n" + "\n".join(f"T{n}" for n in range(30)))
+    assert "No timer" in i.followups[-1]["content"] and "6 didn't fit" in i.followups[-1]["content"]
+    assert (await add(bot, "one more")).last() == quick_ui.FULL
+    assert "3 pm" in (await press(bot, "mf:qg:times")).last()
+
+
+async def test_cards_from_before_the_change_move_over(bot):
+    old = await bot.channels[QUICK].send(embed=discord.Embed(title="old"))
+    card = await bot.repos.quick_cards.create(GUILD, USER, SUN_9AM.date(), "Liz", SUN_9AM)
+    card.goals, card.channel_id, card.message_id = [QuickGoal(1, "Notes"), QuickGoal(2, "Gym")], QUICK, old.id
+    await bot.repos.quick_cards.save(card, SUN_9AM)
+    i = await press(bot, f"mf:qg:done:{card.id}")
+    assert "⬜ Notes" in i.last()
+    await tick_goals(bot, 1)
+    (m,) = posts(bot, QUICK)
+    assert "**Liz** · 1/2" in m.embed.description
+
+
+async def test_deleted_card_message_comes_back_and_sweep(bot):
+    await add(bot, "A\nB")
+    await cards(bot)[0].delete()
+    await tick_goals(bot, 1)
+    assert "1/2" in cards(bot)[0].embed.description and cards(bot)[0].silent
+    bot.clock.set(SUN_9AM + timedelta(days=4))
+    assert await quick_ui.sweep(bot) == 1
+
+
+async def test_online_dots(bot):
+    await add(bot, "A")
+    assert "🟢" not in cards(bot)[0].embed.description            # off until the owner turns the setting on
+    bot.cfg = AppConfig(**{**{f: getattr(bot.cfg, f) for f in bot.cfg.__dataclass_fields__}, "online_dots": True})
+    status = {USER: discord.Status.online}
+    bot.get_guild = lambda _g: SimpleNamespace(roles=[], get_member=lambda u: SimpleNamespace(status=status[u]))
+    await tick_at(bot, SUN_9AM + timedelta(minutes=1))
+    assert cards(bot)[0].embed.description.startswith("🟢 ⬛")
+    status[USER] = discord.Status.offline
+    await tick_at(bot, SUN_9AM + timedelta(minutes=3))
+    assert cards(bot)[0].embed.description.startswith("🟢 ⬛")     # they still feel there for a few minutes
+    await tick_at(bot, SUN_9AM + timedelta(minutes=7))
+    assert "🟢" not in cards(bot)[0].embed.description
+
+
+async def test_data_deletion_takes_them_off_the_card(bot):
+    await add(bot, "A")
+    await add(bot, "B", user=OTHER)
+    await press(bot, "mf:qg:spgo:1:10")
+    async with bot.db.transaction():
+        await bot.privacy_svc._forget_side_effects(USER)
+    await tick_at(bot, SUN_9AM + timedelta(minutes=1))
+    assert "Liz" not in cards(bot)[0].embed.description and (await bot.repos.quick_boards.get(1)).sprint.members == []

@@ -51,6 +51,9 @@ class FakeMessage:
     async def unpin(self, reason=None):
         self.pinned = False
 
+    async def add_reaction(self, emoji):
+        self.reactions = [*getattr(self, "reactions", []), emoji]
+
     async def delete(self):
         self.channel.messages.pop(self.id, None)
         self.pinned = False

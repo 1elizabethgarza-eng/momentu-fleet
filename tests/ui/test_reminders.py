@@ -56,7 +56,7 @@ async def set_reminder(bot, when, what, user=USER):
 async def test_panel_set_several_announce_then_tag(bot):
     await post_panel(bot, bot.channels[QUICK])          # what /admin configure role:quick_goals does
     (panel,) = posts(bot, QUICK)
-    assert panel.pinned and ids(panel.view) == ["mf:qg:new", "mf:qg:ping"]   # cards since 2026-12-08
+    assert not panel.pinned and ids(panel.view) == ["mf:qg:new", "mf:qg:ping"]   # cards since 2026-12-08
     i = await press(bot, "mf:rem:new")
     assert i.response.calls[0][0] == "modal"
 
@@ -158,24 +158,16 @@ class QuickChannel(MentionChannel):
         return max(self.messages, default=None)
 
 
-async def test_no_morning_repost_the_panel_follows_quick_goals_instead(tmp_path):
+async def test_the_bot_posts_nothing_by_itself_in_quick_goals(tmp_path):
     """Owner 2026-12-20: even a silent post lit quick-goals up as unread at 6 AM; now only people's activity does."""
-    from momentum_fleet.domain.calendar import get_zone, local_instant
     b = await make_bot(tmp_path, dry_run=True, extra_channels={"quick_goals": QUICK})
     try:
         ch = b.channels[QUICK] = QuickChannel(QUICK, "quick-goals")
         await post_panel(b, ch)
-        await ch.send("my goals today: gym, read")                          # the channel moves on
-        monday_6am = local_instant(datetime(2027, 1, 4).date(), datetime.min.time().replace(hour=6), get_zone(
-            "America/Chicago"))
-        for day in range(3):
-            await tick_at(b, monday_6am + timedelta(days=day, minutes=1))
-        assert len(posts(b, QUICK)) == 2                                   # the bot posted nothing by itself
-        i = FakeInteraction("mf:qg:newm", modal=True, fields={"what": "Workout", "when": ""})
-        i.channel_id, i.channel = QUICK, ch
-        assert await dispatch(b, i)
-        msgs = posts(b, QUICK)
-        assert msgs[-1].content == txt.PANEL and msgs[-1].silent and not msgs[-1].pinned  # moves down, unpinned
-        assert sum(m.content == txt.PANEL for m in msgs) == 1              # the old panel was deleted
+        (panel,) = posts(b, QUICK)
+        assert panel.embed.description == txt.PANEL and not panel.pinned     # no "pinned a message" lines
+        for hour in range(0, 72, 5):
+            await tick_at(b, SUN_9AM + timedelta(hours=hour))
+        assert len(posts(b, QUICK)) == 1
     finally:
         await b.db.close()
