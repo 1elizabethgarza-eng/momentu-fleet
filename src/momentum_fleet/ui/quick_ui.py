@@ -1,7 +1,7 @@
 """Quick goals: the buttons and forms (the shared card itself is ui/quick_board.py; owner request 2026-12-20).
 
 * **🤝 Join** (or 🎯 Add a goal): one box, one goal per line, with an optional time at the end ("Laundry 3 pm").
-* **✅ My goals**: the member's own list, just for them: tick what's done, remove, ➕ Add, ↪️ bring back yesterday's
+* **✅ My goals**: the member's own list, just for them: tick what's done, remove, 📝 Add, ↪️ bring back yesterday's
   unfinished goals, 🏁 Finish my day, 🔕 Pings, and ❔ the ways to write a time.
 * **👀 See goals**: a private peek at everyone's goals. **⏱️ Sprint**: start one, or join the one that's running.
 * Up to 25 goals at a time (Discord's tick list shows 25); the day is the member's own, from 4 AM to 4 AM.
@@ -119,13 +119,14 @@ def my_goals(bot: MomentumBot, card: QuickCard, prev: QuickCard | None) -> dict:
         c.select(v, c.cid("qg", "tick", card.id), opts, placeholder=DONE_PLACEHOLDER, multi=True, row=0,
                  defaults=[str(g.id) for g in card.shown if g.done])
         c.select(v, c.cid("qg", "rm", card.id), opts, placeholder=REMOVE_PLACEHOLDER, row=1)
-        c.button(v, "Add", c.cid("qg", "more"), emoji="➕", row=2)
+        c.button(v, "Add", c.cid("qg", "more"), emoji="📝", row=2)     # ➕ is black on black in Discord's dark theme
         if prev is not None:
-            c.button(v, f"Bring back {len(prev.open_goals)}", c.cid("qg", "carry", prev.id), emoji="↪️", row=2)
+            c.button(v, f"Bring back {len(prev.open_goals)}", c.cid("qg", "carry", prev.id), emoji="↪️", row=3)
         if not card.all_done and card.goals:
             c.button(v, "Finish my day", c.cid("qg", "fin", card.id), emoji="🏁", row=2)
-    c.button(v, "Pings", c.cid("qg", "ping"), emoji="🔕", row=2)
-    c.button(v, "Times", c.cid("qg", "times"), emoji="❔", row=2)
+    # at most 3 short buttons per row: a phone cuts longer rows off ("Ti…", owner 2026-12-20)
+    c.button(v, "Times", c.cid("qg", "times"), emoji="❔", row=3)
+    c.button(v, "Pings", c.cid("qg", "ping"), emoji="🔕", row=3)
     e = discord.Embed(title="✅ My goals", description="\n".join(lines) or "_No goals yet._", color=qb.COLOR_OPEN)
     return {"embed": e, "view": v}
 

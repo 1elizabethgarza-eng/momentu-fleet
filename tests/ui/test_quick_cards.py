@@ -272,3 +272,25 @@ async def test_data_deletion_takes_them_off_the_card(bot):
         await bot.privacy_svc._forget_side_effects(USER)
     await tick_at(bot, SUN_9AM + timedelta(minutes=1))
     assert "Liz" not in cards(bot)[0].embed.description and (await bot.repos.quick_boards.get(1)).sprint.members == []
+
+
+async def test_finishing_an_old_card_still_gets_its_line(bot):
+    """Owner 2026-12-20: they ticked everything on their card from before the change and it just disappeared."""
+    old = await bot.channels[QUICK].send(embed=discord.Embed(title="old"))
+    card = await bot.repos.quick_cards.create(GUILD, USER, SUN_9AM.date(), "Liz", SUN_9AM)
+    card.goals, card.channel_id, card.message_id = [QuickGoal(1, "A"), QuickGoal(2, "B")], QUICK, old.id
+    await bot.repos.quick_cards.save(card, SUN_9AM)
+    await tick_goals(bot, 1, 2)
+    (m,) = posts(bot, QUICK)
+    assert m.embed.description == "🎉 **Liz** finished 2 goals · Sunday" and m.silent
+    assert ids(m.view) == ["mf:qg:new", "mf:qg:ping"]
+
+
+async def test_private_list_buttons_fit_on_a_phone(bot):
+    await add(bot, "Old one")
+    bot.clock.set(SUN_9AM + timedelta(days=1))
+    i = await add(bot, "Gym")
+    rows = {}
+    for b in i.followups[-1]["view"].children[2:]:
+        rows.setdefault(b.row, []).append(b.label)
+    assert rows == {2: ["Add", "Finish my day"], 3: ["Bring back 1", "Times", "Pings"]}

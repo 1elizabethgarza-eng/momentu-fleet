@@ -159,7 +159,7 @@ Work next to your crew without a video call. In **quick-goals**, everyone who's 
 people): your name, a progress bar and a count, like 2/3. Working alone is fine too.
 - **🤝 Join** (or 🎯 **Add a goal** when no card is open): type or paste your goals, **one per line**. Add a time at the
   end if you like: "Laundry 3 pm", "Call Mom in 30 min", "Emails by 5", "Read tonight".
-- **✅ My goals**: your own list, only you see it. Tick what you finished (untick a mistake), remove a goal, **➕ Add**
+- **✅ My goals**: your own list, only you see it. Tick what you finished (untick a mistake), remove a goal, **📝 Add**
   more, or **🏁 Finish my day** if you're done with some left.
 - **👀 See goals**: a quick peek at what everyone is working on.
 - **⏱️ Sprint**: 10, 20 or 30 minutes together, one at a time. Anyone on the card can start it, the others tap **Join

@@ -260,7 +260,8 @@ async def _clear_entry_buttons(bot: MomentumBot, guild_id: int) -> None:
 async def place(bot: MomentumBot, card: QuickCard, channel_id: int) -> QuickBoard:
     """After a member's goals changed: on their card, else on today's open one with room, else a new one."""
     now, repo = bot.clock.now(), bot.repos.quick_boards
-    if card.message_id:                                       # their own card from before the shared one
+    had_old = bool(card.message_id)
+    if had_old:                                               # their own card from before the shared one
         await _delete(bot, card.channel_id, card.message_id)
         card.message_id = None
     board = await repo.get(card.board_id)
@@ -268,7 +269,8 @@ async def place(bot: MomentumBot, card: QuickCard, channel_id: int) -> QuickBoar
         await bot.repos.quick_cards.save(card, now)
         await refresh(bot, board)
         return board
-    if finished(card) or not card.goals:                      # nothing left to work on: no card needed
+    # nothing left to work on: no card needed (but finishing an old card still gets its 🎉 line)
+    if not card.goals or (finished(card) and not had_old):
         await bot.repos.quick_cards.save(card, now)
         return board
     line, target = JOINED, None
@@ -285,10 +287,12 @@ async def place(bot: MomentumBot, card: QuickCard, channel_id: int) -> QuickBoar
             target = board
         else:
             target = await repo.create(card.guild_id, card.local_date, channel_id, now)
-    ping = not card.pinged
+    ping = not card.pinged and not finished(card)
     card.board_id, card.pinged = target.id, True
     await bot.repos.quick_cards.save(card, now)
     await post(bot, target, line.format(name=discord.utils.escape_markdown(card.name)) if ping else "", ping=ping)
+    if finished(card):
+        await refresh(bot, target)
     return target
 
 
