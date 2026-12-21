@@ -71,10 +71,11 @@ async def repost_panel(bot: MomentumBot) -> int | None:
 async def post_panel(bot: MomentumBot, channel, *, silent: bool = False) -> int:
     extra = {"silent": True} if silent else {}     # silent: shows up, but no phone notification
     msg = await channel.send(txt.PANEL, view=panel_view(), allowed_mentions=NO_MENTIONS, **extra)
-    try:
-        await msg.pin(reason="Momentum Crew reminders")
-    except discord.HTTPException:
-        pass
+    if not silent:   # the moving copy isn't pinned: each pin left a "pinned a message" line (owner 2026-12-20)
+        try:
+            await msg.pin(reason="Momentum Crew reminders")
+        except discord.HTTPException:
+            pass
     await bot.repos.messages.put(bot.cfg.guild.guild_id, "reminder_panel", "main", channel.id, msg.id,
                                  bot.clock.now())
     return msg.id

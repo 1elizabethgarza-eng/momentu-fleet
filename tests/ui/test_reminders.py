@@ -175,7 +175,7 @@ async def test_no_morning_repost_the_panel_follows_quick_goals_instead(tmp_path)
         i.channel_id, i.channel = QUICK, ch
         assert await dispatch(b, i)
         msgs = posts(b, QUICK)
-        assert msgs[-1].content == txt.PANEL and msgs[-1].silent and msgs[-1].pinned     # now it moves down
+        assert msgs[-1].content == txt.PANEL and msgs[-1].silent and not msgs[-1].pinned  # moves down, unpinned
         assert sum(m.content == txt.PANEL for m in msgs) == 1              # the old panel was deleted
     finally:
         await b.db.close()
