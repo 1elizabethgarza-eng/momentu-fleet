@@ -33,8 +33,9 @@ SEE_OPEN = 8            # 👀 See goals: open goals listed per person
 
 ADD_TITLE = "Quick goals"
 LIST_LABEL = "Your goals, one per line"
-LIST_PLACEHOLDER = "Laundry 3 pm\nCall Mom in 30 min\nGym"
-TIMES = ("❔ **Add a time at the end of the line, or none:**\n"
+LIST_PLACEHOLDER = "Examples (add a time to get a ping):\nLaundry 3 pm\nDishes in 30 min\nGym"
+# Only for lists opened before 2026-12-20: the ❔ button is gone, its examples looked like someone's goals (owner).
+TIMES = ("❔ **Examples of how to add a time (or add none):**\n"
          "`Laundry 3 pm` · `Laundry 15:30`\n"
          "`Dishes in 30 min` · `Dishes in 1h 30m`\n"
          "`Emails by 5` · `Emails before noon`\n"
@@ -125,7 +126,6 @@ def my_goals(bot: MomentumBot, card: QuickCard, prev: QuickCard | None) -> dict:
         if not card.all_done and card.goals:
             c.button(v, "Finish my day", c.cid("qg", "fin", card.id), emoji="🏁", row=2)
     # at most 3 short buttons per row: a phone cuts longer rows off ("Ti…", owner 2026-12-20)
-    c.button(v, "Times", c.cid("qg", "times"), emoji="❔", row=3)
     c.button(v, "Pings", c.cid("qg", "ping"), emoji="🔕", row=3)
     e = discord.Embed(title="✅ My goals", description="\n".join(lines) or "_No goals yet._", color=qb.COLOR_OPEN)
     return {"embed": e, "view": v}
