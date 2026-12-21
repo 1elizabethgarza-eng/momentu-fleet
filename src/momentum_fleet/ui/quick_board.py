@@ -97,6 +97,11 @@ def bar(done: int, total: int) -> str:
     return ("🟨" if full else "🟩") * k + EMPTY_SQUARE * (CELLS - k)
 
 
+def _photos(people: list[QuickCard]) -> str:
+    n = sum(p.photo_count for p in people)
+    return f" · 📷 {n}" if n else ""
+
+
 def _row(bot: MomentumBot, board: QuickBoard, card: QuickCard, now: datetime) -> str:
     done, total = card.done_count, len(card.goals)
     sprint = board.in_sprint(card.user_id)
@@ -104,7 +109,7 @@ def _row(bot: MomentumBot, board: QuickBoard, card: QuickCard, now: datetime) ->
     dot = ""
     if bot.cfg.online_dots:
         dot = "🟢 " if online(bot, card.guild_id, card.user_id) else "⚫ "
-    text = f"{dot}{bar(done, total)} **{discord.utils.escape_markdown(card.name)}** · {done}/{total}{mark}"
+    text = f"{dot}{bar(done, total)} **{discord.utils.escape_markdown(card.name)}** · {done}/{total}{mark}{_photos([card])}"
     seen = datetime.fromisoformat(card.active_at) if card.active_at else now
     if not finished(card) and not sprint and now - seen >= QUIET_AFTER:
         return f"-# {text}"                                   # quiet for a while: small and gray, nobody is pinged
@@ -264,14 +269,16 @@ async def _close(bot: MomentumBot, board: QuickBoard) -> None:
                                           s="" if n == 1 else "s", day=day)
     else:
         board.summary = CLOSED_MANY.format(people=len(did), goals=n, day=day) if did else ""
+    board.summary += _photos(did)
+    buttons = panel_view(see=board.id if did else None)
     try:
         if board.message_id is None:
             raise KeyError("no message")
-        await _edit(bot, board, content=None, embed=result_embed(board), view=panel_view(),
+        await _edit(bot, board, content=None, embed=result_embed(board), view=buttons,
                     allowed_mentions=NO_MENTIONS)
     except (discord.NotFound, KeyError):
         board.message_id = None                               # deleted by hand: post the buttons again, silently
-        msg = await (await channel_of(bot, board.channel_id)).send(embed=result_embed(board), view=panel_view(),
+        msg = await (await channel_of(bot, board.channel_id)).send(embed=result_embed(board), view=buttons,
                                                                    silent=True, allowed_mentions=NO_MENTIONS)
         board.message_id = msg.id
     except discord.HTTPException as exc:

@@ -109,8 +109,8 @@ class PrivacyService:
                                             (g, u)),
             "buddy_reports_made": await self._rows("SELECT iso_week, note, status, created_at FROM buddy_report "
                                                    "WHERE guild_id = ? AND reporter_id = ?", (g, u)),
-            "not_stored": "Mindset Reset use, pause reasons, chat messages, goal photos and which cheers you sent "
-                          "are never stored by the bot.",
+            "not_stored": "Mindset Reset use, pause reasons, chat messages, check-in photos and which cheers you sent "
+                          "are never stored by the bot. Photos you add to quick goals are kept for 7 days.",
         }
 
     # ------------------------------------------------------------------ requests

@@ -102,7 +102,7 @@ async def test_the_card_becomes_one_line_when_everyone_is_done(bot):
     await tick_goals(bot, 1, user=OTHER)
     (m,) = posts(bot, QUICK)
     assert m.embed.description == "🎉 **2 of you finished 3 goals** · Sunday" and m.content is None
-    assert ids(m.view) == ["mf:qg:new", "mf:qg:ping"]
+    assert ids(m.view) == ["mf:qg:new", "mf:qg:see:1", "mf:qg:ping"]
     await tick_goals(bot, 1)                                      # a mis-tap undone: the card is back
     (m,) = posts(bot, QUICK)
     assert "**Liz** · 1/2" in m.embed.description and "**Soleil** · 1/1 🎉" in m.embed.description
@@ -287,7 +287,7 @@ async def test_finishing_an_old_card_still_gets_its_line(bot):
     await tick_goals(bot, 1, 2)
     (m,) = posts(bot, QUICK)
     assert m.embed.description == "🎉 **Liz** finished 2 goals · Sunday" and m.silent
-    assert ids(m.view) == ["mf:qg:new", "mf:qg:ping"]
+    assert ids(m.view) == ["mf:qg:new", "mf:qg:see:1", "mf:qg:ping"]
 
 
 async def test_private_list_buttons_fit_on_a_phone(bot):
@@ -297,7 +297,7 @@ async def test_private_list_buttons_fit_on_a_phone(bot):
     rows = {}
     for b in i.followups[-1]["view"].children[2:]:
         rows.setdefault(b.row, []).append(b.label)
-    assert rows == {2: ["Add", "Finish my day"], 3: ["Bring back 1", "Pings"]}
+    assert rows == {2: ["Add", "Finish my day"], 3: ["Bring back 1", "Add photo", "Pings"]}
 
 
 @pytest.fixture

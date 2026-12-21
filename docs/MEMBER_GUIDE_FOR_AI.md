@@ -162,7 +162,10 @@ It's posted with the name and picture of whoever starts it; when others join, th
   end if you like: "Laundry 3 pm", "Call Mom in 30 min", "Emails by 5", "Read tonight".
 - **✅ My goals**: your own list, only you see it. Tick what you finished (untick a mistake), remove a goal, **📝 Add**
   more, or **🏁 Finish my day** if you're done with some left.
-- **👀 See goals**: a quick peek at what everyone is working on.
+- **👀 See goals**: a quick peek at what everyone is working on, or got done.
+- **📷 Add photo** (optional, in ✅ My goals): show that you really did it. The card only shows a small count like 📷 2;
+  anyone curious taps **👀 See goals**, then **📷 Photos**, and only they see the pictures. Nobody is pinged. Photos are
+  deleted after 7 days; to remove one sooner, open your own photos and pick it.
 - **⏱️ Sprint**: 10, 20 or 30 minutes together, one at a time. Anyone on the card can start it, the others tap **Join
   sprint**. When it ends, only the people who joined get a ping, with **🔁 Again** and **✅ Done**.
 - **What you see:** a gold bar with 🎉 = all done · ⏱️ = in the sprint · small gray text = quiet for an hour (tap

@@ -2,7 +2,7 @@
 
 * **🤝 Join** (or 🎯 Add a goal): one box, one goal per line, with an optional time at the end ("Laundry 3 pm").
 * **✅ My goals**: the member's own list, just for them: tick what's done, remove, 📝 Add, ↪️ bring back yesterday's
-  unfinished goals, 🏁 Finish my day, 🔕 Pings, and ❔ the ways to write a time.
+  unfinished goals, 📷 Add photo (optional, ui/quick_photos.py), 🏁 Finish my day, 🔕 Pings.
 * **👀 See goals**: a private peek at everyone's goals. **⏱️ Sprint**: start one, or join the one that's running.
 * Up to 25 goals at a time (Discord's tick list shows 25); the day is the member's own, from 4 AM to 4 AM.
 Writing plain text in quick-goals still works: the card is optional.
@@ -20,6 +20,7 @@ from ..db.repos.quick_cards import QuickCard, QuickGoal
 from ..domain.quick_list import day_of, read_list
 from . import components as c
 from . import quick_board as qb
+from . import quick_photos
 from .router import UserFacingError, reply, route
 
 if TYPE_CHECKING:
@@ -29,7 +30,7 @@ log = logging.getLogger(__name__)
 
 MAX_GOALS = 25          # per round; Discord's tick list shows 25 at most (owner 2026-12-12)
 KEEP_UNFINISHED_DAYS = 3
-SEE_OPEN = 8            # 👀 See goals: open goals listed per person
+SEE_MAX = 10            # 👀 See goals: goals listed per person
 
 ADD_TITLE = "Quick goals"
 LIST_LABEL = "Your goals, one per line"
@@ -102,11 +103,12 @@ async def _on_board(bot, interaction, board) -> QuickCard:
 
 
 def _goal_line(g: QuickGoal, now_ts: float) -> str:
+    cam = " 📷" if g.photo else ""
     if g.done:
-        return f"✅ ~~{g.what}~~"
+        return f"✅ ~~{g.what}~~{cam}"
     if g.due is None:
-        return f"⬜ {g.what}"
-    return f"{'⏰' if g.due <= now_ts else '⬜'} {g.what} · <t:{g.due}:t>"
+        return f"⬜ {g.what}{cam}"
+    return f"{'⏰' if g.due <= now_ts else '⬜'} {g.what} · <t:{g.due}:t>{cam}"
 
 
 def my_goals(bot: MomentumBot, card: QuickCard, prev: QuickCard | None) -> dict:
@@ -125,6 +127,8 @@ def my_goals(bot: MomentumBot, card: QuickCard, prev: QuickCard | None) -> dict:
             c.button(v, f"Bring back {len(prev.open_goals)}", c.cid("qg", "carry", prev.id), emoji="↪️", row=3)
         if not card.all_done and card.goals:
             c.button(v, "Finish my day", c.cid("qg", "fin", card.id), emoji="🏁", row=2)
+        if card.shown:
+            c.button(v, quick_photos.ADD, c.cid("qg", "ph", card.id), emoji="📷", row=3)
     # at most 3 short buttons per row: a phone cuts longer rows off ("Ti…", owner 2026-12-20)
     c.button(v, "Pings", c.cid("qg", "ping"), emoji="🔕", row=3)
     e = discord.Embed(title="✅ My goals", description="\n".join(lines) or "_No goals yet._", color=qb.COLOR_OPEN)
@@ -293,6 +297,9 @@ async def remove(bot, interaction, args) -> None:
     async with bot.quick_lock:
         card = await _own_card(bot, interaction, args)
         chosen = {int(x) for x in c.select_values(interaction)}
+        for g in card.goals:
+            if g.id in chosen and g.photo:
+                quick_photos.drop(bot, card, g)
         card.goals = [g for g in card.goals if g.id not in chosen]
         await _changed(bot, card, interaction.channel_id)
     await _show(bot, interaction, card)
@@ -322,24 +329,33 @@ async def finish(bot, interaction, args) -> None:
 
 @route("qg", "see")
 async def see(bot, interaction, args) -> None:
-    board = await _open_board(bot, args)
+    board = await bot.repos.quick_boards.get(int(args[0]))
+    if board is None:
+        raise UserFacingError(GONE)
     now_ts, blocks = bot.clock.now().timestamp(), []
-    for p in await qb.people_on(bot, board):
+    if board.closed_at is None:
+        people = await qb.people_on(bot, board)
+    else:                                                     # finished: what everyone got done
+        people = [p for p in await bot.repos.quick_cards.on_board(board.id) if p.done_count]
+    if not people:
+        raise UserFacingError(GONE)
+    for p in people:
         lines = [f"**{discord.utils.escape_markdown(p.name)}** · {p.done_count}/{len(p.goals)}"
                  f"{' 🎉' if p.all_done else ''}"]
-        lines += [_goal_line(g, now_ts) for g in p.open_goals[:SEE_OPEN]]
-        if len(p.open_goals) > SEE_OPEN:
-            lines.append(f"-# + {len(p.open_goals) - SEE_OPEN} more")
-        if p.all_done:
-            lines += [_goal_line(g, now_ts) for g in p.goals[-3:]]
+        goals = p.goals if board.closed_at is None else [g for g in p.goals if g.done]
+        first = sorted(goals, key=lambda g: (g.done, not g.photo, -g.id))[:SEE_MAX]     # open, 📷, newest
+        lines += [_goal_line(g, now_ts) for g in goals if g in first]
+        if len(goals) > len(first):
+            lines.append(f"-# + {len(goals) - len(first)} more")
         blocks.append("\n".join(lines))
     text = ""
     for b in blocks:                                          # whole people only, within Discord's 4096
         if len(text) + len(b) > 4000:
             break
         text += b + "\n\n"
+    v = quick_photos.see_buttons(board.id, people)
     await interaction.response.send_message(embed=discord.Embed(description=text.strip(), color=qb.COLOR_OPEN),
-                                            ephemeral=True)
+                                            ephemeral=True, **({"view": v} if v else {}))
 
 
 # ------------------------------------------------------------------ sprints

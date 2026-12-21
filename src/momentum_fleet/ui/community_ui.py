@@ -297,6 +297,8 @@ async def data_confirm(bot, interaction, args) -> None:
     from .podcast_ui import remove_file
     for path in voice_files:         # and their recorded voice
         remove_file(path)
+    from .quick_photos import sweep
+    await sweep(bot)                 # and their quick-goals photos, now without a card
     key = f"data_request:{rid}"
     await bot.repos.outbox.enqueue(dedupe_key=key, kind="dm", guild_id=_gid(bot, interaction), now=now, due=now,
                                    payload={"user_id": uid, "content": txt.DELETION_DONE[action], "buttons": [],

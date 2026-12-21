@@ -33,11 +33,14 @@ if TYPE_CHECKING:
 KIND = "reminder"
 
 
-def panel_view() -> discord.ui.View:
+def panel_view(see: int | None = None) -> discord.ui.View:
+    """``see``: a finished card's id, so its goals and photos can still be opened."""
     v = c.view(timeout=None)
     # Owner 2026-12-08: one button; goals now live on each member's own quick-goals card (ui/quick_ui.py).
     # The old "rem" routes stay so goals set before the change still get their question.
     c.button(v, txt.SET_BUTTON, c.cid("qg", "new"), style=discord.ButtonStyle.primary, emoji="🎯")
+    if see:
+        c.button(v, "See goals", c.cid("qg", "see", see), emoji="👀")
     c.button(v, "Pings", c.cid("qg", "ping"), emoji="🔕")      # ⚡ Crew pings off/on (owner 2026-12-20)
     return v
 

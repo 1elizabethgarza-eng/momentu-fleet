@@ -1,0 +1,135 @@
+"""📷 Optional photos on quick goals: hidden from the card, open to anyone curious (owner 2026-12-20)."""
+
+import io
+from datetime import timedelta
+
+import pytest
+from PIL import Image
+from test_flows import GUILD, USER, FakeInteraction, ids
+from test_phase3_flows import SUN_9AM, posts
+from test_picture import photo
+from test_quick_cards import OTHER, QUICK, add, bot, mine, named, press, tick_goals  # noqa: F401
+
+from momentum_fleet.ui import podcast_ui, quick_photos
+from momentum_fleet.ui.router import dispatch
+
+
+@pytest.fixture
+def send(bot, monkeypatch):  # noqa: F811
+    async def upload(goal, data=None, user=USER, card_of=USER):
+        data = photo((3000, 2000)) if data is None else data
+
+        async def fetch(interaction, att):
+            return data
+        monkeypatch.setattr(podcast_ui, "fetch_attachment", fetch)
+        i = FakeInteraction(f"mf:qg:phup:{(await mine(bot, card_of)).id}", modal=True, fields={}, user=user)
+        i.channel_id, i.channel = QUICK, bot.channels[QUICK]
+        i.data["components"] = [{"type": 18, "component": {"type": 3, "custom_id": "goal", "values": [str(goal)]}},
+                                {"type": 18, "component": {"type": 19, "custom_id": "photo", "values": ["7"]}}]
+        i.data["resolved"] = {"attachments": {"7": {"id": "7", "filename": "a.png", "size": len(data)}}}
+        assert await dispatch(bot, i)
+        return i
+    return upload
+
+
+def files(bot):  # noqa: F811
+    d = quick_photos.folder(bot)
+    return sorted(f.name for f in d.glob("*")) if d.is_dir() else []
+
+
+async def test_a_photo_is_counted_on_the_card_and_opened_privately(bot, send):  # noqa: F811
+    await add(bot, "Kitchen\nLaundry\nPlan")
+    await tick_goals(bot, 2)
+    i = await press(bot, "mf:qg:ph:1")
+    modal = i.response.calls[0][1]["modal"]
+    chosen = [o.label for o in modal.children[0].component.options if o.default]
+    assert modal.custom_id == "mf:qg:phup:1" and chosen == ["Laundry"]           # the finished one without a photo
+    i = await send(2)
+    assert i.edited[-1]["content"] == "📷 Photo added to **Laundry**." and "✅ ~~Laundry~~ 📷" in i.last()
+    (m,) = posts(bot, QUICK)
+    assert "**Liz** · 1/3 · 📷 1" in m.embed.description and not m.files         # the picture isn't in the channel
+    with Image.open(quick_photos.folder(bot) / "1-2.jpg") as im:
+        assert max(im.size) == 1280 and not im.getexif()                         # smaller, no hidden data
+    i = await press(bot, "mf:qg:see:1", user=OTHER)
+    assert "✅ ~~Laundry~~ 📷" in i.last() and ids(i.view()) == ["mf:qg:phs:1:1"]
+    i = await press(bot, "mf:qg:phs:1:1", user=OTHER)
+    (sent,) = i.followups
+    assert sent["ephemeral"] and len(sent["files"]) == 1 and "view" not in sent   # just for who tapped
+    assert sent["embeds"][0].description == "✅ Laundry" and sent["embeds"][0].image.url == "attachment://photo0.jpg"
+    assert len(posts(bot, QUICK)) == 1                                            # nothing new, nobody pinged
+
+
+async def test_no_photos_no_button(bot):  # noqa: F811
+    await add(bot, "Kitchen")
+    i = await press(bot, "mf:qg:see:1", user=OTHER)
+    assert i.view() is None and "📷" not in posts(bot, QUICK)[0].embed.description
+
+
+async def test_works_when_everyone_is_done(bot, send):  # noqa: F811
+    await add(bot, "Kitchen")
+    await tick_goals(bot, 1)
+    await send(1)                                                                 # after the card became one line
+    (m,) = posts(bot, QUICK)
+    assert m.embed.description == "🎉 **Liz** finished 1 goal · Sunday · 📷 1"
+    i = await press(bot, "mf:qg:see:1", user=OTHER)
+    assert "✅ ~~Kitchen~~ 📷" in i.last() and ids(i.view()) == ["mf:qg:phs:1:1"]
+    i = await press(bot, "mf:qg:phs:1:1")                                         # their own: they can take it back
+    assert ids(i.followups[0]["view"]) == ["mf:qg:phrm:1"]
+    await press(bot, "mf:qg:phrm:1", values=["1"], user=OTHER)
+    assert files(bot) == ["1-1.jpg"]                                              # nobody else can
+    await press(bot, "mf:qg:phrm:1", values=["1"])
+    assert files(bot) == [] and "📷" not in posts(bot, QUICK)[0].embed.description
+
+
+async def test_several_people_get_a_button_each(bot, send):  # noqa: F811
+    await add(bot, "A")
+    await add(bot, "B", user=OTHER)
+    await send(1)
+    await send(1, user=OTHER, card_of=OTHER)
+    i = await press(bot, "mf:qg:see:1", user=77)
+    assert [b.label for b in i.view().children] == ["Liz", "Soleil"]
+
+
+async def test_many_photos_come_in_groups(bot, send):  # noqa: F811
+    await add(bot, "\n".join(f"G{n}" for n in range(12)))
+    for n in range(1, 13):
+        await send(n, data=photo((40, 40)))
+    i = await press(bot, "mf:qg:phs:1:1")
+    assert [len(f["files"]) for f in i.followups] == [10, 2]
+    assert "view" not in i.followups[0] and "view" in i.followups[1]
+
+
+async def test_bad_photos_and_other_peoples_goals(bot, send):  # noqa: F811
+    await add(bot, "A")
+    assert "couldn't use that photo" in (await send(1, data=b"nope")).last()
+    assert "belong to someone else" in (await send(1, user=OTHER)).last()
+    assert files(bot) == [] and not (await mine(bot)).goals[0].photo
+
+
+async def test_photos_go_with_the_goal_after_7_days_or_with_the_data(bot, send):  # noqa: F811
+    await add(bot, "A\nB\nC")
+    for n in (1, 2, 3):
+        await send(n)
+    await press(bot, "mf:qg:rm:1", values=["1"])                                  # the goal is removed
+    assert files(bot) == ["1-2.jpg", "1-3.jpg"]
+    bot.clock.set(SUN_9AM + timedelta(days=7))
+    assert await quick_photos.sweep(bot) == 0
+    bot.clock.set(SUN_9AM + timedelta(days=8))
+    assert await quick_photos.sweep(bot) == 2 and files(bot) == []
+    assert not any(g.photo for g in (await bot.repos.quick_cards.get(1)).goals)
+    i = await press(bot, "mf:qg:phs:1:1")
+    assert "kept for 7 days" in i.last()
+
+    await add(bot, "D")
+    await send(1)
+    async with bot.db.transaction():
+        await bot.db.execute("DELETE FROM quick_card WHERE guild_id = ? AND user_id = ?", (GUILD, USER))
+    assert await quick_photos.sweep(bot) == 1 and files(bot) == []
+
+
+async def test_the_card_with_names_counts_photos_too(named, send):  # noqa: F811
+    await add(named, "A\nB")
+    await send(1)
+    (m,) = posts(named, QUICK)
+    assert "**Liz** · 0/2 · 📷 1" in m.embed.description and m.username == "Liz"
+    assert io.BytesIO((quick_photos.folder(named) / "1-1.jpg").read_bytes()).read(2) == b"\xff\xd8"

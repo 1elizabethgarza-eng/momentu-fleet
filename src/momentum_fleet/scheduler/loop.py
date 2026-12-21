@@ -145,6 +145,8 @@ class Worker:
             await review_sweep(bot)    # Sunday 6 PM backup "Write my review" offers
             from ..ui.quick_ui import sweep as quick_sweep
             await quick_sweep(bot)     # unfinished quick-goals cards go after 3 days
+            from ..ui.quick_photos import sweep as photo_sweep
+            await photo_sweep(bot)     # quick-goals photos go after 7 days
             from ..ui.watchers import refresh as refresh_watchers
             await refresh_watchers(bot)   # 👀 Watching from the Dock (only when turned on)
         last = self._last_team_lines

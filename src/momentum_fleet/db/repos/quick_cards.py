@@ -18,6 +18,7 @@ class QuickGoal:
     done: bool = False
     pinged: bool = False        # its ⏰ already rang (alone, or with others or a sprint's end)
     round: int = 0              # rounds in one day (owner 2026-12-12): finish them all, add more, a fresh card
+    photo: bool = False         # it has a 📷 (ui/quick_photos.py)
 
 
 @dataclass
@@ -43,6 +44,10 @@ class QuickCard:
     @property
     def done_count(self) -> int:
         return sum(g.done for g in self.goals)
+
+    @property
+    def photo_count(self) -> int:
+        return sum(g.photo for g in self.goals)
 
     @property
     def percent(self) -> int:
@@ -116,7 +121,7 @@ class QuickCardRepo:
 
     async def save(self, card: QuickCard, now: datetime) -> None:
         goals = json.dumps([{"id": g.id, "what": g.what, "due": g.due, "done": g.done, "pinged": g.pinged,
-                             "round": g.round}
+                             "round": g.round, **({"photo": True} if g.photo else {})}
                             for g in card.goals])
         async with self.db.transaction():
             await self.db.execute(
