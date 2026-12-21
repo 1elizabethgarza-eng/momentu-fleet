@@ -41,7 +41,12 @@ async def _hook(bot: MomentumBot, channel: Any, create: bool) -> discord.Webhook
 
 async def send(bot: MomentumBot, channel: Any, guild_id: int, user_id: int, *, content: str, **kw: Any) -> Any | None:
     """Post as the member and return the message, or None when it must go out as the bot."""
-    name = NAMES.get(user_id)
+    return await send_named(bot, channel, guild_id, NAMES.get(user_id), AVATARS.get(user_id), content=content, **kw)
+
+
+async def send_named(bot: MomentumBot, channel: Any, guild_id: int, name: str | None, avatar_url: str | None, *,
+                     content: str | None, **kw: Any) -> Any | None:
+    """Post under any name. Without ``avatar_url`` it shows the webhook's own picture."""
     if not bot.cfg.checkins_as_member or not name:
         return None
     for _ in range(2):            # twice: the remembered webhook may have been deleted in Discord
@@ -49,12 +54,12 @@ async def send(bot: MomentumBot, channel: Any, guild_id: int, user_id: int, *, c
         if hook is None:
             return None
         try:
-            msg = await hook.send(content, username=name[:80], avatar_url=AVATARS.get(user_id), wait=True, **kw)
+            msg = await hook.send(content or "", username=name[:80], avatar_url=avatar_url, wait=True, **kw)
         except discord.NotFound:
             _hooks.pop(channel.id, None)
             continue
         except discord.HTTPException as exc:
-            log.warning("Check-in of %s not posted with their name, posting as the bot: %s", user_id, exc)
+            log.warning("Not posted with a member's name in channel %s, posting as the bot: %s", channel.id, exc)
             return None
         await bot.repos.messages.put(guild_id, KIND, str(msg.id), channel.id, hook.id, bot.clock.now())
         return msg
@@ -77,6 +82,14 @@ async def set_picture(bot: MomentumBot, channel: Any, image: bytes) -> str | Non
             return None
         return avatar.replace(size=256).url if avatar else None
     return None
+
+
+async def default_picture(bot: MomentumBot, channel: Any, image: bytes) -> None:
+    """Give the channel's webhook ``image`` as its own picture, once."""
+    hook = await _hook(bot, channel, create=True) if bot.cfg.checkins_as_member else None
+    if hook is not None and hook.avatar is None:
+        await set_picture(bot, channel, image)
+        _hooks.pop(channel.id, None)              # read it again next time, now with its picture
 
 
 async def clear_picture(bot: MomentumBot, channel: Any) -> None:

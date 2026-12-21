@@ -157,6 +157,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 Work next to your crew without a video call. In **quick-goals**, everyone who's working shares **one card** (up to 6
 people): your name, a progress bar and a count, like 2/3. Working alone is fine too.
+It's posted with the name and picture of whoever starts it; when others join, their names are on top too ("Liz + Soleil").
 - **🤝 Join** (or 🎯 **Add a goal** when no card is open): type or paste your goals, **one per line**. Add a time at the
   end if you like: "Laundry 3 pm", "Call Mom in 30 min", "Emails by 5", "Read tonight".
 - **✅ My goals**: your own list, only you see it. Tick what you finished (untick a mistake), remove a goal, **📝 Add**

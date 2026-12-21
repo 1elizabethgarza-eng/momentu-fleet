@@ -1,10 +1,12 @@
 """The shared quick-goals card (owner 2026-12-20): one card, a bar each, private lists, sprints, few pings."""
 
+import dataclasses
 from datetime import timedelta
 from types import SimpleNamespace
 
 import discord
 import pytest
+from test_checkin_post import HookChannel
 from test_flows import GUILD, USER, FakeInteraction, ids
 from test_phase3_flows import SUN_9AM, make_bot, posts, tick_at
 from test_reminders import QuickChannel
@@ -12,7 +14,8 @@ from test_reminders import QuickChannel
 from momentum_fleet.config import AppConfig
 from momentum_fleet.db.repos.quick_cards import QuickGoal
 from momentum_fleet.domain.quick_list import day_of
-from momentum_fleet.ui import quick_ui
+from momentum_fleet.render import layout
+from momentum_fleet.ui import as_member, quick_ui
 from momentum_fleet.ui.reminder_ui import post_panel
 from momentum_fleet.ui.router import dispatch
 
@@ -74,7 +77,8 @@ async def test_one_shared_card_updates_in_place(bot):
     await add(bot, "Notes", user=OTHER)                           # someone joins: the same card, at the bottom
     (card,) = posts(bot, QUICK)
     assert card.id != first and card.embed.title == "🎯 Working together · Sunday"
-    assert "⚡ **Soleil** joined 👀" in card.embed.description     # inside the card, not outside
+    assert card.content == "" or "joined" in card.content        # above the card, so phones show it
+    assert "joined" not in card.embed.description
     await tick_goals(bot, 1, user=OTHER)
     (card,) = posts(bot, QUICK)
     assert "🟨🟨🟨🟨🟨 **Soleil** · 1/1 🎉" in card.embed.description and card.reactions == ["👏"]
@@ -294,3 +298,77 @@ async def test_private_list_buttons_fit_on_a_phone(bot):
     for b in i.followups[-1]["view"].children[2:]:
         rows.setdefault(b.row, []).append(b.label)
     assert rows == {2: ["Add", "Finish my day"], 3: ["Bring back 1", "Pings"]}
+
+
+@pytest.fixture
+def named(bot, monkeypatch):
+    """Owner 2026-12-20: the card is posted with people's names and picture, not the bot's."""
+    for uid, name in ((USER, "Liz"), (OTHER, "Soleil"), (77, "Steffi")):
+        monkeypatch.setitem(layout.NAMES, uid, name)
+        monkeypatch.setitem(layout.AVATARS, uid, f"https://cdn/{uid}.png")
+    monkeypatch.setattr(as_member, "_hooks", {})
+    bot.cfg = dataclasses.replace(bot.cfg, checkins_as_member=True)
+    bot.channels[QUICK] = HookChannel(QUICK, "quick-goals")
+    return bot
+
+
+async def test_the_card_has_the_names_of_who_works(named):
+    await add(named, "A\nB")
+    (m,) = posts(named, QUICK)
+    assert (m.username, m.avatar_url) == ("Liz", f"https://cdn/{USER}.png")
+    assert m.content.startswith("⚡ Started quick goals, join in! 👀") and "Liz" not in m.content
+    await tick_goals(named, 1)                                    # the webhook edits its own post
+    (m,) = posts(named, QUICK)
+    assert "**Liz** · 1/2" in m.embed.description and m.username == "Liz"
+    await add(named, "C", user=OTHER)
+    (m,) = posts(named, QUICK)
+    assert (m.username, m.avatar_url) == ("Liz + Soleil", None)   # None: the webhook's own picture, the boat logo
+    assert named.channels[QUICK].hooks[0].image[:4] == b"\x89PNG" and m.content.startswith("🤝 **Soleil** joined 👀")
+    named.clock.set(SUN_9AM + timedelta(minutes=6))
+    await quick_ui.qb.tick(named)
+    assert not posts(named, QUICK)[0].content                     # the line goes after a few minutes
+    await add(named, "D", user=77)
+    (m,) = posts(named, QUICK)
+    assert m.username == "Liz + 2 more" and len(named.channels[QUICK].hooks) == 1
+
+
+async def test_named_card_closes_and_comes_back(named):
+    await add(named, "A")
+    await tick_goals(named, 1)
+    (m,) = posts(named, QUICK)
+    assert m.embed.description == "🎉 **Liz** finished 1 goal · Sunday" and m.username == "Liz" and not m.content
+    await add(named, "B")
+    (m,) = posts(named, QUICK)
+    assert "**Liz** · 1/2" in m.embed.description and m.username == "Liz" and not m.content and m.silent
+
+
+async def test_named_card_falls_back_to_the_bot(named):
+    named.channels[QUICK].allowed = False
+    await add(named, "A")
+    (m,) = posts(named, QUICK)
+    assert not hasattr(m, "username") and m.content.startswith("⚡ **Liz** started quick goals 👀")
+
+
+async def test_deleted_webhook_gets_a_new_card(named):
+    await add(named, "A\nB")
+    named.channels[QUICK].hooks[0].gone = True
+    as_member._hooks.clear()
+    await tick_goals(named, 1)
+    assert any("**Liz** · 1/2" in m.embed.description for m in posts(named, QUICK))
+
+
+async def test_a_forgotten_member_leaves_the_top_of_the_card(named):
+    await add(named, "A")
+    await add(named, "B", user=OTHER)
+    async with named.db.transaction():
+        await named.db.execute("DELETE FROM quick_card WHERE user_id = ?", (OTHER,))
+        await named.repos.quick_boards.forget(GUILD, OTHER)
+    await quick_ui.qb.tick(named)
+    (m,) = posts(named, QUICK)
+    assert m.username == "Liz" and "Soleil" not in m.embed.description
+    async with named.db.transaction():
+        await named.db.execute("DELETE FROM quick_card WHERE user_id = ?", (USER,))
+        await named.repos.quick_boards.forget(GUILD, USER)
+    await quick_ui.qb.tick(named)
+    (m,) = posts(named, QUICK)
+    assert not hasattr(m, "username") and m.embed.description == quick_ui.qb.ENTRY

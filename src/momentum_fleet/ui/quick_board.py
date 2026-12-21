@@ -3,7 +3,8 @@
 * One card for up to MAX_PEOPLE members: a bar and a count each, gold with 🎉 when they're done, 🟢 when they're online
   (looked up every 5 minutes, only with the ``online_dots`` feature), small and gray after an hour without activity.
 * It's edited in place, silently. It's posted again at the bottom only when someone joins; that post pings ⚡ Crew
-  pings once per member per day. All text lives inside the card (owner 2026-12-20): outside it there's only the ping
+  pings once per member per day. It's posted with the name and picture of who started it, or "Liz + Soleil" and the
+  boat logo. All text lives inside the card (owner 2026-12-20): above it there's only who started or joined + the ping
   itself, because Discord doesn't ring for a mention inside a card, and it goes away after a few minutes.
 * ⏱️ Sprint: one at a time, 10/20/30 minutes. Only the members who joined it are pinged at the end, with Again / Done.
 * When a goal's time is up its owner is pinged; goals due within a few minutes of each other ring once, and during a
@@ -19,16 +20,18 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import discord
 
-from ..db.repos.quick_boards import QuickBoard, Sprint
+from ..db.repos.quick_boards import REPOST, QuickBoard, Sprint
 from ..db.repos.quick_cards import QuickCard
 from ..domain.quick_list import day_of
 from ..domain.themes import EMPTY_SQUARE
+from ..render.layout import AVATARS, NAMES
+from . import as_member, crew_pings
 from . import components as c
-from . import crew_pings
 from .publisher import NO_MENTIONS
 
 if TYPE_CHECKING:
@@ -40,7 +43,8 @@ MAX_PEOPLE = 6
 CELLS, SPRINT_CELLS = 5, 10
 SPRINTS = (10, 20, 30)
 QUIET_AFTER = timedelta(hours=1)
-LINE_FOR = timedelta(minutes=5)          # how long "Liz joined" and the ping stay
+LINE_FOR = timedelta(minutes=5)          # how long "Soleil joined" and the ping stay
+CREW_LOGO = Path(__file__).resolve().parent.parent / "assets" / "crew_round.png"   # on top when 2 or more work
 DOTS_EVERY = timedelta(minutes=5)
 BUNDLE = timedelta(minutes=3)            # goals due this close together ring once
 TOO_LATE = timedelta(hours=1)            # after an outage: don't ring for something long past
@@ -51,7 +55,8 @@ ENTRY = "🎯 **Quick goals**"
 TITLE = "🎯 Working together · {day}"
 TITLE_ALONE = "🎯 Quick goals · {day}"
 STARTED = "⚡ **{name}** started quick goals 👀"
-JOINED = "⚡ **{name}** joined 👀"
+STARTED_NAMED = "⚡ Started quick goals, join in! 👀"      # their name is already on top
+JOINED = "🤝 **{name}** joined 👀"
 CLOSED_MANY = "🎉 **{people} of you finished {goals} goals** · {day}"
 CLOSED_ONE = "🎉 **{name}** finished {goals} goal{s} · {day}"
 DUE_PING = "⏰ <@{uid}> · {what}"
@@ -114,8 +119,6 @@ def embed(bot: MomentumBot, board: QuickBoard, people: list[QuickCard], now: dat
         k = min(SPRINT_CELLS, -(-left * SPRINT_CELLS // (s.minutes * 60)))
         lines += [f"⏱️ {'🟦' * k}{EMPTY_SQUARE * (SPRINT_CELLS - k)} <t:{s.end}:R>", ""]
     lines += [_row(bot, board, p, now) for p in people]
-    if note := _line(board, now)[0]:
-        lines += ["", f"-# {note}"]
     title = (TITLE if len(people) > 1 else TITLE_ALONE).format(day=f"{board.local_date:%A}")
     return discord.Embed(title=title, description="\n".join(lines),
                          color=COLOR_SPRINT if board.sprinting else COLOR_OPEN)
@@ -135,12 +138,23 @@ async def people_on(bot: MomentumBot, board: QuickBoard) -> list[QuickCard]:
     return [p for p in await bot.repos.quick_cards.on_board(board.id) if not p.dropped and p.goals]
 
 
-def _line(board: QuickBoard, now: datetime) -> tuple[str, str | None]:
-    """(what just happened, for inside the card; the crew ping, outside it), for the first few minutes."""
+def _line(board: QuickBoard, now: datetime) -> str | None:
+    """Who started or joined, and the crew ping, for the first few minutes. It's above the card because a phone's
+    notification doesn't show what's inside one (owner 2026-12-20)."""
     if not board.line or not board.posted_at or now - datetime.fromisoformat(board.posted_at) >= LINE_FOR:
-        return "", None
-    note, _, tag = board.line.partition("\n")
-    return note, tag or None
+        return None
+    return board.line
+
+
+def heading(people: list[QuickCard]) -> tuple[str, str | None]:
+    """(name, picture) the card is posted with (owner 2026-12-20, "more human"): one person's own, or "Liz + Soleil" /
+    "Liz + 2 more" with the crew's boat logo (no picture here = the webhook's own)."""
+    names = [NAMES.get(p.user_id) or p.name for p in people]
+    if len(people) == 1:
+        return names[0], AVATARS.get(people[0].user_id)
+    if len(people) == 2 and len(both := " + ".join(names)) <= 80:
+        return both, None
+    return (f"{names[0][:60]} + {len(people) - 1} more", None) if people else ("", None)
 
 
 def result_embed(board: QuickBoard) -> discord.Embed:
@@ -157,21 +171,42 @@ def _state(line: str | None, e: discord.Embed, board: QuickBoard) -> str:
 async def _delete(bot: MomentumBot, channel_id: int | None, message_id: int | None) -> None:
     if channel_id and message_id:
         try:
-            await (await channel_of(bot, channel_id)).get_partial_message(message_id).delete()
+            channel = await channel_of(bot, channel_id)
+            try:
+                gone = await as_member.delete(bot, channel, bot.cfg.guild.guild_id, message_id)
+            except discord.NotFound:
+                gone = False                                  # the post or its webhook: try as the bot
+            if not gone:
+                await channel.get_partial_message(message_id).delete()
         except (discord.HTTPException, KeyError):
             pass                                              # already gone
 
 
-async def post(bot: MomentumBot, board: QuickBoard, line: str = "", *, ping: bool = False) -> None:
-    """Put the card at the bottom of the channel; with ``ping`` the crew role rings, else it's silent."""
+async def _edit(bot: MomentumBot, board: QuickBoard, **kw: Any) -> None:
+    """Edit the card, whoever it's posted as. KeyError or NotFound when it can't be edited any more."""
+    if not await as_member.edit(bot, await channel_of(bot, board.channel_id), board.guild_id, board.message_id, **kw):
+        raise KeyError(board.message_id)                      # its webhook was deleted
+
+
+async def post(bot: MomentumBot, board: QuickBoard, line: str = "", *, named_line: str = "",
+               ping: bool = False) -> None:
+    """Put the card at the bottom of the channel, under the names of the people on it (as the bot when Discord says
+    no; ``named_line`` replaces ``line`` when a name is on top). With ``ping`` the crew role rings, else it's silent."""
     now = bot.clock.now()
     tag, mentions = crew_pings.tag(bot, board.guild_id) if ping else ("", NO_MENTIONS)
-    board.line, board.posted_at = line + tag if line else "", now.isoformat()
-    old = board.message_id
+    board.line, board.posted_at = (named_line or line) + tag if line else "", now.isoformat()
+    old, channel = board.message_id, await channel_of(bot, board.channel_id)
     people = await people_on(bot, board)
-    e, shown = embed(bot, board, people, now), _line(board, now)[1]
-    msg = await (await channel_of(bot, board.channel_id)).send(shown, embed=e, view=view(board), silent=not ping,
-                                                               allowed_mentions=mentions)
+    name, picture = heading(people)
+    if picture is None and name:
+        await as_member.default_picture(bot, channel, CREW_LOGO.read_bytes())
+    e, shown = embed(bot, board, people, now), _line(board, now)
+    kw = {"embed": e, "view": view(board), "silent": not ping, "allowed_mentions": mentions}
+    msg = await as_member.send_named(bot, channel, board.guild_id, name, picture, content=shown, **kw)
+    if msg is None:
+        board.line = line + tag if line else ""
+        shown = _line(board, now)
+        msg = await channel.send(shown, **kw)
     board.message_id, board.render_state = msg.id, _state(shown, e, board)
     await bot.repos.quick_boards.save(board)
     await _delete(bot, board.channel_id, old)
@@ -192,15 +227,20 @@ async def refresh(bot: MomentumBot, board: QuickBoard) -> None:
     now = bot.clock.now()
     people = await people_on(bot, board)
     if not board.sprinting and all(finished(p) for p in people):
+        if board.render_state == REPOST:
+            await _delete(bot, board.channel_id, board.message_id)
+            board.message_id = None
         await _close(bot, board)
         return
-    e, shown = embed(bot, board, people, now), _line(board, now)[1]
+    if board.render_state == REPOST:                          # someone deleted their data: their name leaves the top
+        await post(bot, board)
+        return
+    e, shown = embed(bot, board, people, now), _line(board, now)
     state = _state(shown, e, board)
     if state == board.render_state:
         return
     try:
-        msg = (await channel_of(bot, board.channel_id)).get_partial_message(board.message_id)
-        await msg.edit(content=shown, embed=e, view=view(board), allowed_mentions=NO_MENTIONS)
+        await _edit(bot, board, content=shown, embed=e, view=view(board), allowed_mentions=NO_MENTIONS)
     except (discord.NotFound, KeyError):                      # someone deleted it: put it back, silently
         board.message_id = None
         await post(bot, board)
@@ -225,8 +265,10 @@ async def _close(bot: MomentumBot, board: QuickBoard) -> None:
     else:
         board.summary = CLOSED_MANY.format(people=len(did), goals=n, day=day) if did else ""
     try:
-        await (await channel_of(bot, board.channel_id)).get_partial_message(board.message_id).edit(
-            content=None, embed=result_embed(board), view=panel_view(), allowed_mentions=NO_MENTIONS)
+        if board.message_id is None:
+            raise KeyError("no message")
+        await _edit(bot, board, content=None, embed=result_embed(board), view=panel_view(),
+                    allowed_mentions=NO_MENTIONS)
     except (discord.NotFound, KeyError):
         board.message_id = None                               # deleted by hand: post the buttons again, silently
         msg = await (await channel_of(bot, board.channel_id)).send(embed=result_embed(board), view=panel_view(),
@@ -248,7 +290,7 @@ async def _clear_entry_buttons(bot: MomentumBot, guild_id: int) -> None:
     for old in await bot.repos.quick_boards.with_buttons(guild_id):
         if old.summary:
             try:
-                await (await channel_of(bot, old.channel_id)).get_partial_message(old.message_id).edit(view=None)
+                await _edit(bot, old, view=None)
             except (discord.HTTPException, KeyError):
                 pass
         else:                                                 # nobody finished anything: only the buttons were left
@@ -290,7 +332,8 @@ async def place(bot: MomentumBot, card: QuickCard, channel_id: int) -> QuickBoar
     ping = not card.pinged and not finished(card)
     card.board_id, card.pinged = target.id, True
     await bot.repos.quick_cards.save(card, now)
-    await post(bot, target, line.format(name=discord.utils.escape_markdown(card.name)) if ping else "", ping=ping)
+    await post(bot, target, line.format(name=discord.utils.escape_markdown(card.name)) if ping else "",
+               named_line=STARTED_NAMED if ping and line == STARTED else "", ping=ping)
     if finished(card):
         await refresh(bot, target)
     return target

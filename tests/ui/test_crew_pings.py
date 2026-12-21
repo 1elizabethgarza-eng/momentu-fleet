@@ -41,15 +41,15 @@ def pings(m):
 async def test_joining_pings_once_a_day_and_the_ping_goes_away(bot, role):  # noqa: F811
     await add(bot, "Workout")
     (card,) = posts(bot, QUICK)
-    assert card.content == "-# <@&4242>" and pings(card) and not card.silent
-    assert "⚡ **Liz** started quick goals 👀" in card.embed.description      # the words are inside the card
+    # above the card: a phone's notification doesn't show what's inside one (owner 2026-12-20)
+    assert card.content == "⚡ **Liz** started quick goals 👀\n-# <@&4242>" and pings(card) and not card.silent
     await add(bot, "Read")                                      # more goals: an edit, nobody is pinged
     assert posts(bot, QUICK)[-1].id == card.id
     await add(bot, "Notes", user=USER + 1)
     (card,) = posts(bot, QUICK)
-    assert pings(card) and "⚡ **Soleil** joined 👀" in card.embed.description
+    assert pings(card) and card.content.startswith("🤝 **Soleil** joined 👀\n")
     await tick_at(bot, SUN_9AM + timedelta(minutes=6))
-    assert card.content is None and "joined" not in card.embed.description
+    assert card.content is None
     await tick_goals(bot, 1, user=USER + 1)                     # finishing doesn't ping
     assert posts(bot, QUICK) == [card]
     await tick_goals(bot, 1, 2)
@@ -60,7 +60,7 @@ async def test_joining_pings_once_a_day_and_the_ping_goes_away(bot, role):  # no
 async def test_without_the_role_nobody_is_pinged(bot):  # noqa: F811
     await add(bot, "A")
     (card,) = posts(bot, QUICK)
-    assert not card.content and not card.allowed_mentions.roles
+    assert "<@&" not in card.content and not card.allowed_mentions.roles
 
 
 async def test_turning_pings_off_and_on(bot, role, monkeypatch):  # noqa: F811

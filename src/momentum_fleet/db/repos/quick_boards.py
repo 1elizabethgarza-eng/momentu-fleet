@@ -9,6 +9,8 @@ from datetime import date, datetime
 from ..connection import Database
 from .common import ts
 
+REPOST = "repost"          # render_state: post the card again, a name on top of it has to go
+
 
 @dataclass
 class Sprint:
@@ -85,11 +87,11 @@ class QuickBoardRepo:
 
     async def forget(self, guild_id: int, user_id: int) -> None:
         """Data deletion (called inside a transaction): off the sprints, and the line that may hold their name. The
-        summary may hold one too; the card itself redraws without them on the next tick."""
+        summary may hold one too; an open card is posted again without them on the next tick."""
         for r in await self.db.fetchall("SELECT * FROM quick_board WHERE guild_id = ?", (guild_id,)):
             s = _board(r).sprint
             if s is not None:
                 s.members, s.wait = [u for u in s.members if u != user_id], [u for u in s.wait if u != user_id]
                 s.by = 0 if s.by == user_id else s.by
-            await self.db.execute("UPDATE quick_board SET sprint_json = ?, line = '' WHERE id = ?",
-                                  (json.dumps(asdict(s)) if s else "", r["id"]))
+            await self.db.execute("UPDATE quick_board SET sprint_json = ?, line = '', render_state = ? WHERE id = ?",
+                                  (json.dumps(asdict(s)) if s else "", "" if r["closed_at"] else REPOST, r["id"]))
