@@ -15,12 +15,14 @@ from momentum_fleet.config import AppConfig
 from momentum_fleet.db.repos.quick_cards import QuickGoal
 from momentum_fleet.domain.quick_list import day_of
 from momentum_fleet.render import layout
+from momentum_fleet.texts import reminders as rtxt
 from momentum_fleet.ui import as_member, quick_ui
 from momentum_fleet.ui.reminder_ui import post_panel
 from momentum_fleet.ui.router import dispatch
 
 QUICK = 960
 OTHER = 43
+AGO = f"<t:{int(SUN_9AM.timestamp())}:R>"     # "2 hours ago", right in every time zone
 
 
 @pytest.fixture
@@ -66,7 +68,7 @@ async def test_one_shared_card_updates_in_place(bot):
     await post_panel(bot, bot.channels[QUICK])
     i = await add(bot, "Workout in 30 min\nRead")
     (card,) = posts(bot, QUICK)                                  # the old panel made way for the card
-    assert card.embed.title == "🎯 Quick goals · Sunday" and "🟩" not in card.embed.description
+    assert card.embed.title == "🎯 Quick goals" and "🟩" not in card.embed.description
     assert "⬛⬛⬛⬛⬛ **Liz** · 0/2" in card.embed.description and "Workout" not in card.embed.description
     assert ids(card.view) == ["mf:qg:new", "mf:qg:my", "mf:qg:sp:1", "mf:qg:see:1"]
     assert "⬜ Workout · <t:" in i.last() and "⬜ Read" in i.last()   # the private list
@@ -76,7 +78,7 @@ async def test_one_shared_card_updates_in_place(bot):
     assert "🟩🟩⬛⬛⬛ **Liz** · 1/2" in card.embed.description
     await add(bot, "Notes", user=OTHER)                           # someone joins: the same card, at the bottom
     (card,) = posts(bot, QUICK)
-    assert card.id != first and card.embed.title == "🎯 Working together · Sunday"
+    assert card.id != first and card.embed.title == "🎯 Working together"
     assert card.content == "" or "joined" in card.content        # above the card, so phones show it
     assert "joined" not in card.embed.description
     await tick_goals(bot, 1, user=OTHER)
@@ -100,16 +102,19 @@ async def test_the_card_becomes_one_line_when_everyone_is_done(bot):
     await tick_goals(bot, 1, 2)
     assert len(cards(bot)[0].view.children) == 4                  # Soleil still works
     await tick_goals(bot, 1, user=OTHER)
-    (m,) = posts(bot, QUICK)
-    assert m.embed.description == "🎉 **2 of you finished 3 goals** · Sunday" and m.content is None
-    assert ids(m.view) == ["mf:qg:new", "mf:qg:see:1", "mf:qg:ping"]
+    m, start = posts(bot, QUICK)
+    assert m.embed.description == f"🎉 **2 of you finished 3 goals** · {AGO}" and m.content is None
+    assert ids(m.view) == ["mf:qg:see:1"]                         # their names: only their result
+    assert start.embed.description == rtxt.PANEL and start.silent and not hasattr(start, "username")
+    assert ids(start.view) == ["mf:qg:new", "mf:qg:ping"]         # nobody's name: the way in for everyone
     await tick_goals(bot, 1)                                      # a mis-tap undone: the card is back
     (m,) = posts(bot, QUICK)
     assert "**Liz** · 1/2" in m.embed.description and "**Soleil** · 1/1 🎉" in m.embed.description
     await tick_goals(bot, 1, 2)
-    await add(bot, "D", user=77)                                  # someone new: a new card, the result keeps no buttons
+    await add(bot, "D", user=77)                                  # someone new: a new card, the start card makes way
     old, new = posts(bot, QUICK)
-    assert old.view is None and "3 goals" in old.embed.description and "**M77** · 0/1" in new.embed.description
+    assert ids(old.view) == ["mf:qg:see:1"] and "3 goals" in old.embed.description
+    assert "**M77** · 0/1" in new.embed.description
 
 
 async def test_seventh_person_gets_a_second_card(bot):
@@ -175,11 +180,11 @@ async def test_sprint_stop_and_outsiders(bot):
 async def test_quiet_people_fade_and_come_back(bot):
     await add(bot, "A")
     await tick_at(bot, SUN_9AM + timedelta(minutes=59))
-    assert "-# " not in cards(bot)[0].embed.description
+    assert not cards(bot)[0].embed.description.startswith("-# ")
     await tick_at(bot, SUN_9AM + timedelta(minutes=61))
     assert cards(bot)[0].embed.description.startswith("-# ⬛")
     await press(bot, "mf:qg:my")
-    assert "-# " not in cards(bot)[0].embed.description
+    assert not cards(bot)[0].embed.description.startswith("-# ")
 
 
 async def test_day_resets_at_4_am_quietly_and_goals_can_come_back(bot):
@@ -190,7 +195,8 @@ async def test_day_resets_at_4_am_quietly_and_goals_can_come_back(bot):
     n = cards(bot)[0].id
     await tick_at(bot, SUN_9AM + timedelta(hours=19, minutes=1))
     (m,) = posts(bot, QUICK)
-    assert m.id == n and m.embed.description == "🎉 **Liz** finished 1 goal · Sunday"   # an edit: nothing lights up
+    assert m.id == n and m.embed.description == f"🎉 **Liz** finished 1 goal · {AGO}\n{rtxt.INVITE}"
+    assert ids(m.view) == ["mf:qg:new", "mf:qg:see:1", "mf:qg:ping"]   # an edit: nothing lights up at 4 AM
     bot.clock.set(SUN_9AM + timedelta(days=1))
     i = await press(bot, "mf:qg:my")
     btn = ids(i.followups[-1]["view"])[0]
@@ -198,14 +204,43 @@ async def test_day_resets_at_4_am_quietly_and_goals_can_come_back(bot):
     i = await press(bot, btn)
     assert "⬜ Taxes" in i.last() and "Gym" not in i.last()
     assert "Bring back" not in " ".join(x.label for x in i.edited[-1]["view"].children if hasattr(x, "label"))
-    assert "Monday" in cards(bot)[-1].embed.title
+    old, new = cards(bot)
+    assert ids(old.view) == ["mf:qg:see:1"] and rtxt.INVITE not in old.embed.description
+    assert "**Liz** · 0/1" in new.embed.description
+
+
+async def test_one_card_across_time_zones(bot):
+    """Owner 2026-12-21: people live in different time zones, so whoever starts next joins the open card."""
+    await add(bot, "Early")
+    await tick_goals(bot, 1)
+    await add(bot, "Late", user=OTHER)
+    bot.clock.set(SUN_9AM + timedelta(hours=18, minutes=30))      # still Sunday for both
+    await add(bot, "Later", user=OTHER)
+    board = next(iter(await bot.repos.quick_boards.open(GUILD)))
+    board.local_date -= timedelta(days=1)                         # opened while it was yesterday for someone
+    await bot.repos.quick_boards.save(board)
+    await add(bot, "New", user=77)
+    assert len(await bot.repos.quick_boards.open(GUILD)) == 1
+
+
+async def test_yesterdays_finishers_leave_an_open_card(bot):
+    await add(bot, "Early")
+    await add(bot, "X", user=OTHER)
+    await tick_goals(bot, 1)
+    late = await mine(bot, OTHER)                                 # Soleil's day started later than Liz's
+    late.local_date += timedelta(days=1)
+    async with bot.db.transaction():
+        await bot.db.execute("UPDATE quick_card SET local_date = ? WHERE id = ?", (late.local_date.isoformat(), late.id))
+    await tick_at(bot, SUN_9AM + timedelta(hours=19, minutes=1))
+    (m,) = posts(bot, QUICK)
+    assert "**Soleil** · 0/1" in m.embed.description and "Liz" not in m.embed.description
 
 
 async def test_nobody_finished_anything_leaves_just_the_buttons(bot):
     await add(bot, "Taxes")
     await tick_at(bot, SUN_9AM + timedelta(hours=20))
     (m,) = posts(bot, QUICK)
-    assert m.embed.description == "🎯 **Quick goals**"
+    assert m.embed.description == rtxt.PANEL
     await add(bot, "Gym")
     assert len(posts(bot, QUICK)) == 1                            # replaced, not piled up
 
@@ -221,7 +256,7 @@ async def test_finish_my_day_and_removing_goals(bot):
     assert (await add(bot, "D")).last() == quick_ui.CLOSED
     await add(bot, "X", user=OTHER)
     await press(bot, f"mf:qg:rm:{(await mine(bot, OTHER)).id}", user=OTHER, values=["1"])   # nothing left on it
-    assert cards(bot)[-1].embed.description == "🎯 **Quick goals**"
+    assert cards(bot)[-1].embed.description == rtxt.PANEL
 
 
 async def test_limits_and_notes(bot):
@@ -285,9 +320,9 @@ async def test_finishing_an_old_card_still_gets_its_line(bot):
     card.goals, card.channel_id, card.message_id = [QuickGoal(1, "A"), QuickGoal(2, "B")], QUICK, old.id
     await bot.repos.quick_cards.save(card, SUN_9AM)
     await tick_goals(bot, 1, 2)
-    (m,) = posts(bot, QUICK)
-    assert m.embed.description == "🎉 **Liz** finished 2 goals · Sunday" and m.silent
-    assert ids(m.view) == ["mf:qg:new", "mf:qg:see:1", "mf:qg:ping"]
+    m, start = posts(bot, QUICK)
+    assert m.embed.description == f"🎉 **Liz** finished 2 goals · {AGO}" and m.silent
+    assert ids(m.view) == ["mf:qg:see:1"] and start.embed.description == rtxt.PANEL
 
 
 async def test_private_list_buttons_fit_on_a_phone(bot):
@@ -335,8 +370,9 @@ async def test_the_card_has_the_names_of_who_works(named):
 async def test_named_card_closes_and_comes_back(named):
     await add(named, "A")
     await tick_goals(named, 1)
-    (m,) = posts(named, QUICK)
-    assert m.embed.description == "🎉 **Liz** finished 1 goal · Sunday" and m.username == "Liz" and not m.content
+    m, start = posts(named, QUICK)
+    assert not hasattr(start, "username") and start.embed.description == rtxt.PANEL
+    assert m.embed.description == f"🎉 **Liz** finished 1 goal · {AGO}" and m.username == "Liz" and not m.content
     await add(named, "B")
     (m,) = posts(named, QUICK)
     assert "**Liz** · 1/2" in m.embed.description and m.username == "Liz" and not m.content and m.silent
@@ -371,4 +407,4 @@ async def test_a_forgotten_member_leaves_the_top_of_the_card(named):
         await named.repos.quick_boards.forget(GUILD, USER)
     await quick_ui.qb.tick(named)
     (m,) = posts(named, QUICK)
-    assert not hasattr(m, "username") and m.embed.description == quick_ui.qb.ENTRY
+    assert not hasattr(m, "username") and m.embed.description == rtxt.PANEL

@@ -77,7 +77,7 @@ def register(bot: MomentumBot) -> None:
         if role.value == "quick_goals":          # the Add a goal buttons go up right away
             from .reminder_ui import post_panel
             await post_panel(bot, channel)
-            extra = " The 🎯 Add a goal buttons are posted there."
+            extra = " The 🎯 Add your goals and join button is posted there."
         await interaction.response.send_message(f"Saved: **{role.value}** → {channel.mention}.{extra}", ephemeral=True)
 
     @group.command(name="intro-forum", description="Move everyone's introductions into a forum, silently")

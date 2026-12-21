@@ -38,7 +38,7 @@ GOALS_BUTTON = "Set My Goals"   # owner 2026-12-08
 WELCOME = ("🎉 **Welcome to Momentum Crew, {member}!** They just finished their intro: {link}\n"
            "Say hi in {channel} 👋")
 
-CREATED = ("✅ **Your channel {channel} is ready**, and your intro is pinned there and posted in introductions.\n"
+CREATED = ("✅ **Your channel {channel} is ready**, and your intro is pinned there and posted in #meet-the-crew.\n"
            "Next: set your time zone and check-in mode. Tap **Continue**.")
 CHANNEL_FAILED = ("Your intro is saved. ✅ I couldn't create your channel just now, so an admin has been told. "
                   "Tap **Get Started** again in a little while (your intro won't be lost).")

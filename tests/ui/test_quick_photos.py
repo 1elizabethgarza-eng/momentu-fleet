@@ -69,8 +69,9 @@ async def test_works_when_everyone_is_done(bot, send):  # noqa: F811
     await add(bot, "Kitchen")
     await tick_goals(bot, 1)
     await send(1)                                                                 # after the card became one line
-    (m,) = posts(bot, QUICK)
-    assert m.embed.description == "🎉 **Liz** finished 1 goal · Sunday · 📷 1"
+    m, start = posts(bot, QUICK)                                                  # one start card, not two
+    assert m.embed.description.startswith("🎉 **Liz** finished 1 goal · <t:") and m.embed.description.endswith(" · 📷 1")
+    assert ids(m.view) == ["mf:qg:see:1"] and ids(start.view) == ["mf:qg:new", "mf:qg:ping"]
     i = await press(bot, "mf:qg:see:1", user=OTHER)
     assert "✅ ~~Kitchen~~ 📷" in i.last() and ids(i.view()) == ["mf:qg:phs:1:1"]
     i = await press(bot, "mf:qg:phs:1:1")                                         # their own: they can take it back

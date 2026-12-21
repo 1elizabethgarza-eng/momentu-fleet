@@ -99,8 +99,8 @@ async def upload(bot, interaction, args) -> None:
 async def _save(bot: MomentumBot, card: QuickCard, channel_id: int) -> None:
     from .quick_ui import _changed
     board = await _changed(bot, card, channel_id)
-    if board is not None and board.closed_at is not None and board.buttons:
-        await qb._close(bot, board)                           # everyone was done already: the line gets its 📷 count
+    if board is not None and board.closed_at is not None:
+        await qb.recount(bot, board)                          # everyone was done already: the line gets its 📷 count
 
 
 # ------------------------------------------------------------------ seeing
@@ -158,8 +158,8 @@ async def remove(bot, interaction, args) -> None:
         board = await bot.repos.quick_boards.get(card.board_id)
         if board is not None and board.closed_at is None:
             await qb.refresh(bot, board)
-        elif board is not None and board.buttons:
-            await qb._close(bot, board)
+        elif board is not None:
+            await qb.recount(bot, board)
     await reply(interaction, REMOVED)
 
 

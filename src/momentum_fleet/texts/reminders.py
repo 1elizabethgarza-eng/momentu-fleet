@@ -3,8 +3,10 @@
 A member commits to a goal and a due-by time; when the time is up the bot asks them, publicly, whether they did it.
 """
 
-PANEL = "🎯 **Quick goals**"        # owner 2026-12-20: as little text as possible; the button says the rest
-SET_BUTTON = "Add a goal"           # button names: owner choice 2026-12-06
+PANEL = "🎯 **Quick goals**\n👋 Anyone can join. Add yours!"
+# Owner 2026-12-21: "Join" under other people's names didn't tell a new person what it's for.
+SET_BUTTON = "Add your goals and join"
+INVITE = "👋 Anyone can join"
 MINE_BUTTON = "Up next"
 
 MODAL_TITLE = "Add a goal"
@@ -30,7 +32,7 @@ SAVED = "✅ Goal set, due by <t:{ts}:t> (<t:{ts}:R>). I'll tag you in this chan
 TOO_MANY = "You already have {n} goals waiting. Cancel one with **Up next** first. 🙂"
 NO_WHAT = "Tell me what the goal is. 🙂"
 
-NONE = "Nothing up next. Tap **Add a goal** to set one. 🎯"
+NONE = "Nothing up next. Tap **🎯 Add your goals and join** to set one. 🎯"
 LIST_HEAD = "🎯 **Up next for you:**"
 CANCEL_PLACEHOLDER = "Cancel a goal…"
 CANCELLED = "🗑️ Cancelled: **{what}**."

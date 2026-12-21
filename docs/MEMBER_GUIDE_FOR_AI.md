@@ -158,7 +158,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 Work next to your crew without a video call. In **quick-goals**, everyone who's working shares **one card** (up to 6
 people): your name, a progress bar and a count, like 2/3. Working alone is fine too.
 It's posted with the name and picture of whoever starts it; when others join, their names are on top too ("Liz + Soleil").
-- **🤝 Join** (or 🎯 **Add a goal** when no card is open): type or paste your goals, **one per line**. Add a time at the
+- **🎯 Add your goals and join** (anyone can, any time): type or paste your goals, **one per line**. Add a time at the
   end if you like: "Laundry 3 pm", "Call Mom in 30 min", "Emails by 5", "Read tonight".
 - **✅ My goals**: your own list, only you see it. Tick what you finished (untick a mistake), remove a goal, **📝 Add**
   more, or **🏁 Finish my day** if you're done with some left.
@@ -172,7 +172,9 @@ It's posted with the name and picture of whoever starts it; when others join, th
   **✅ My goals** and you're back) · 🟢 = online, when the dots are turned on.
 - **Your timers:** when a goal's time is up, only you get a ping. Goals due within a few minutes of each other ring
   once, and during a sprint they wait until it ends.
-- When everyone is done, the card shrinks to one line: "🎉 4 of you finished 15 goals".
+- When everyone is done, the card shrinks to one line: "🎉 4 of you finished 15 goals". A start card with
+  no names on it shows up below: anyone can tap **🎯 Add your goals and join**. No need to wait for a certain day or time;
+  people are in different time zones, and everyone shares the open card.
 - Your day resets at **4 AM your time**. Unfinished goals drop off quietly; **↪️ Bring back** in ✅ My goals adds them
   again (for 3 days).
 - **⚡ Crew pings:** the crew gets one ping when someone joins for the first time that day. Too many? Tap **🔕 Pings** in

@@ -1,6 +1,6 @@
 """Quick goals: the buttons and forms (the shared card itself is ui/quick_board.py; owner request 2026-12-20).
 
-* **🤝 Join** (or 🎯 Add a goal): one box, one goal per line, with an optional time at the end ("Laundry 3 pm").
+* **🎯 Add your goals and join**: one box, one goal per line, with an optional time at the end ("Laundry 3 pm").
 * **✅ My goals**: the member's own list, just for them: tick what's done, remove, 📝 Add, ↪️ bring back yesterday's
   unfinished goals, 📷 Add photo (optional, ui/quick_photos.py), 🏁 Finish my day, 🔕 Pings.
 * **👀 See goals**: a private peek at everyone's goals. **⏱️ Sprint**: start one, or join the one that's running.
@@ -48,9 +48,9 @@ NO_WHAT = "Tell me what the goal is. 🙂"
 DONE_PLACEHOLDER = "✅ Tick what you finished…"
 REMOVE_PLACEHOLDER = "🗑️ Remove a goal…"
 NOT_YOURS = "Those goals belong to someone else. 🙂"
-NOT_ON = "You're not on the card yet. Tap **🤝 Join**. 🙂"
+NOT_ON = "You're not on the card yet. Tap **🎯 Add your goals and join**. 🙂"
 CLOSED = "You finished your day. 🏁 See you tomorrow!"
-GONE = "That card is finished. Tap **🎯 Add a goal** to start a new one."
+GONE = "That card is finished. Tap **🎯 Add your goals and join** to start a new one."
 FINISH_ASK = "Finish your day with **{done}/{n}**?"
 SPRINT_ASK = "⏱️ How long?"
 SPRINT_IN = "⏱️ You're in! Ends <t:{end}:R>."

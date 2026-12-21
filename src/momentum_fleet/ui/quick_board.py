@@ -9,9 +9,10 @@
 * ⏱️ Sprint: one at a time, 10/20/30 minutes. Only the members who joined it are pinged at the end, with Again / Done.
 * When a goal's time is up its owner is pinged; goals due within a few minutes of each other ring once, and during a
   sprint they wait for its end. These pings delete themselves after 15 minutes.
-* When everyone is done the card becomes a one-line card ("🎉 4 of you finished 15 goals · Sunday") that also carries the
-  Add a goal button, so the channel never needs a separate panel. A member's day ends at 4 AM their time: unfinished
-  goals drop off quietly, and nothing is posted (so the channel doesn't light up at night).
+* When everyone is done the card becomes one line ("🎉 4 of you finished 15 goals · 2 hours ago") with 👀 See goals, and a
+  start card without anyone's name goes below it: "Anyone can join" (owner 2026-12-21: a new person thought the buttons
+  under other people's names weren't for them). A member's day ends at 4 AM their time: unfinished goals drop off quietly
+  and nothing is posted (so the channel doesn't light up at night); then the one line carries the start button itself.
 
 Everything that changes a card runs under ``bot.quick_lock``; the functions here expect the caller to hold it.
 """
@@ -30,6 +31,7 @@ from ..db.repos.quick_cards import QuickCard
 from ..domain.quick_list import day_of
 from ..domain.themes import EMPTY_SQUARE
 from ..render.layout import AVATARS, NAMES
+from ..texts.reminders import INVITE, PANEL
 from . import as_member, crew_pings
 from . import components as c
 from .publisher import NO_MENTIONS
@@ -51,14 +53,14 @@ TOO_LATE = timedelta(hours=1)            # after an outage: don't ring for somet
 PING_MINUTES = 15
 COLOR_OPEN, COLOR_SPRINT = 0xF0B232, 0x5865F2
 
-ENTRY = "🎯 **Quick goals**"
-TITLE = "🎯 Working together · {day}"
-TITLE_ALONE = "🎯 Quick goals · {day}"
+# No weekday anywhere: the crew lives in many time zones (owner 2026-12-21). "8 hours ago" is right for everyone.
+TITLE = "🎯 Working together"
+TITLE_ALONE = "🎯 Quick goals"
 STARTED = "⚡ **{name}** started quick goals 👀"
 STARTED_NAMED = "⚡ Started quick goals, join in! 👀"      # their name is already on top
 JOINED = "🤝 **{name}** joined 👀"
-CLOSED_MANY = "🎉 **{people} of you finished {goals} goals** · {day}"
-CLOSED_ONE = "🎉 **{name}** finished {goals} goal{s} · {day}"
+CLOSED_MANY = "🎉 **{people} of you finished {goals} goals** · {when}"
+CLOSED_ONE = "🎉 **{name}** finished {goals} goal{s} · {when}"
 DUE_PING = "⏰ <@{uid}> · {what}"
 TIME_UP = "⏱️ Time's up! {who}"
 
@@ -123,19 +125,20 @@ def embed(bot: MomentumBot, board: QuickBoard, people: list[QuickCard], now: dat
         left = max(s.end - int(now.timestamp()), 0)
         k = min(SPRINT_CELLS, -(-left * SPRINT_CELLS // (s.minutes * 60)))
         lines += [f"⏱️ {'🟦' * k}{EMPTY_SQUARE * (SPRINT_CELLS - k)} <t:{s.end}:R>", ""]
-    lines += [_row(bot, board, p, now) for p in people]
-    title = (TITLE if len(people) > 1 else TITLE_ALONE).format(day=f"{board.local_date:%A}")
+    lines += [*(_row(bot, board, p, now) for p in people), f"-# {INVITE}"]
+    title = TITLE if len(people) > 1 else TITLE_ALONE
     return discord.Embed(title=title, description="\n".join(lines),
                          color=COLOR_SPRINT if board.sprinting else COLOR_OPEN)
 
 
 def view(board: QuickBoard) -> discord.ui.View:
+    from .reminder_ui import start_button
     v = c.view(timeout=None)
-    c.button(v, "Join", c.cid("qg", "new"), style=discord.ButtonStyle.primary, emoji="🤝")
-    c.button(v, "My goals", c.cid("qg", "my"), style=discord.ButtonStyle.success, emoji="✅")
-    c.button(v, "Join sprint" if board.sprinting else "Sprint", c.cid("qg", "sp", board.id), emoji="⏱️",
+    start_button(v)
+    c.button(v, "My goals", c.cid("qg", "my"), style=discord.ButtonStyle.success, emoji="✅", row=1)
+    c.button(v, "Join sprint" if board.sprinting else "Sprint", c.cid("qg", "sp", board.id), emoji="⏱️", row=1,
              style=discord.ButtonStyle.primary if board.sprinting else discord.ButtonStyle.secondary)
-    c.button(v, "See goals", c.cid("qg", "see", board.id), emoji="👀")
+    c.button(v, "See goals", c.cid("qg", "see", board.id), emoji="👀", row=1)
     return v
 
 
@@ -163,7 +166,8 @@ def heading(people: list[QuickCard]) -> tuple[str, str | None]:
 
 
 def result_embed(board: QuickBoard) -> discord.Embed:
-    return discord.Embed(description=board.summary or ENTRY, color=COLOR_OPEN)
+    text = f"{board.summary}\n{INVITE}" if board.summary and board.buttons else board.summary or PANEL
+    return discord.Embed(description=text, color=COLOR_OPEN)
 
 
 def _state(line: str | None, e: discord.Embed, board: QuickBoard) -> str:
@@ -227,7 +231,7 @@ async def _clap(bot: MomentumBot, board: QuickBoard) -> None:
         log.info("Quick board %s: no 👏: %s", board.id, exc)
 
 
-async def refresh(bot: MomentumBot, board: QuickBoard) -> None:
+async def refresh(bot: MomentumBot, board: QuickBoard, *, quiet: bool = False) -> None:
     """Show the current state: close the card when everyone is done, else edit it (only when something changed)."""
     now = bot.clock.now()
     people = await people_on(bot, board)
@@ -235,7 +239,7 @@ async def refresh(bot: MomentumBot, board: QuickBoard) -> None:
         if board.render_state == REPOST:
             await _delete(bot, board.channel_id, board.message_id)
             board.message_id = None
-        await _close(bot, board)
+        await _close(bot, board, quiet=quiet)
         return
     if board.render_state == REPOST:                          # someone deleted their data: their name leaves the top
         await post(bot, board)
@@ -259,55 +263,96 @@ async def refresh(bot: MomentumBot, board: QuickBoard) -> None:
     await bot.repos.quick_boards.save(board)
 
 
-async def _close(bot: MomentumBot, board: QuickBoard) -> None:
-    """Everyone is done (or their day is over): one short line is left, with the buttons to start again."""
-    from .reminder_ui import panel_view
+async def _summarize(bot: MomentumBot, board: QuickBoard) -> bool:
+    """Write the finished card's one line. False when nobody finished anything."""
     did = [p for p in await bot.repos.quick_cards.on_board(board.id) if p.done_count]
-    n, day = sum(p.done_count for p in did), f"{board.local_date:%A}"
-    if len(did) == 1:
+    n, users = sum(p.done_count for p in did), {p.user_id for p in did}
+    last = max((datetime.fromisoformat(p.active_at) for p in did if p.active_at), default=bot.clock.now())
+    when = f"<t:{int(last.timestamp())}:R>"
+    if len(users) == 1:
         board.summary = CLOSED_ONE.format(name=discord.utils.escape_markdown(did[0].name), goals=n,
-                                          s="" if n == 1 else "s", day=day)
+                                          s="" if n == 1 else "s", when=when)
     else:
-        board.summary = CLOSED_MANY.format(people=len(did), goals=n, day=day) if did else ""
+        board.summary = CLOSED_MANY.format(people=len(users), goals=n, when=when) if did else ""
     board.summary += _photos(did)
-    buttons = panel_view(see=board.id if did else None)
+    return bool(did)
+
+
+def result_view(board: QuickBoard) -> discord.ui.View:
+    """Under the one line: just 👀 See goals, or the way in too when there's no separate card for it."""
+    from .reminder_ui import panel_view
+    see = board.id if board.summary else None
+    if board.buttons:
+        return panel_view(see)
+    v = c.view(timeout=None)
+    if see:
+        c.button(v, "See goals", c.cid("qg", "see", see), emoji="👀")
+    return v
+
+
+async def recount(bot: MomentumBot, board: QuickBoard) -> None:
+    """A photo came or went after the card was finished: only its line changes."""
+    if not await _summarize(bot, board):
+        return
     try:
-        if board.message_id is None:
+        await _edit(bot, board, embed=result_embed(board), view=result_view(board), allowed_mentions=NO_MENTIONS)
+    except (discord.HTTPException, KeyError) as exc:
+        log.info("Quick board %s not recounted: %s", board.id, exc)
+    await bot.repos.quick_boards.save(board)
+
+
+async def _close(bot: MomentumBot, board: QuickBoard, *, quiet: bool = False) -> None:
+    """Everyone is done (or their day is over): one short line is left. The way in moves to its own card below, with
+    nobody's name on it, so a new person sees it's for them (owner 2026-12-21). ``quiet`` (a day ended at 4 AM): nothing
+    may be posted, so the line carries the buttons itself."""
+    from .reminder_ui import post_panel
+    did = await _summarize(bot, board)
+    others = any(b.id != board.id for b in await bot.repos.quick_boards.open(board.guild_id))
+    board.buttons = quiet and not others
+    channel = await channel_of(bot, board.channel_id)
+    try:
+        if not did and not board.buttons:
+            await _delete(bot, board.channel_id, board.message_id)
+            board.message_id = None
+        elif board.message_id is None:
             raise KeyError("no message")
-        await _edit(bot, board, content=None, embed=result_embed(board), view=buttons,
-                    allowed_mentions=NO_MENTIONS)
-    except (discord.NotFound, KeyError):
-        board.message_id = None                               # deleted by hand: post the buttons again, silently
-        msg = await (await channel_of(bot, board.channel_id)).send(embed=result_embed(board), view=buttons,
-                                                                   silent=True, allowed_mentions=NO_MENTIONS)
+        else:
+            await _edit(bot, board, content=None, embed=result_embed(board), view=result_view(board),
+                        allowed_mentions=NO_MENTIONS)
+    except (discord.NotFound, KeyError):                      # deleted by hand: post it again, silently
+        msg = await channel.send(embed=result_embed(board), view=result_view(board), silent=True,
+                                 allowed_mentions=NO_MENTIONS)
         board.message_id = msg.id
     except discord.HTTPException as exc:
         log.info("Quick board %s not closed yet: %s", board.id, exc)
         return                                                # the next minute tries again
-    board.closed_at, board.buttons, board.render_state = bot.clock.now().isoformat(), True, ""
+    board.closed_at, board.render_state = bot.clock.now().isoformat(), ""
     await bot.repos.quick_boards.save(board)
+    if not quiet and not others:
+        await _clear_entry_buttons(bot, board.guild_id)
+        await post_panel(bot, channel)
 
 
 async def _clear_entry_buttons(bot: MomentumBot, guild_id: int) -> None:
-    """A new card has its own Join button: the old panel goes, and earlier one-line results lose their buttons."""
+    """Only one way in at a time: the old start card goes, and earlier one-line results keep just 👀 See goals."""
     ref = await bot.repos.messages.get(guild_id, "reminder_panel", "main")
     if ref is not None:
         await _delete(bot, ref[0], ref[1])
         await bot.repos.messages.forget(guild_id, "reminder_panel", "main")
     for old in await bot.repos.quick_boards.with_buttons(guild_id):
+        old.buttons = False
         if old.summary:
             try:
-                await _edit(bot, old, view=None)
+                await _edit(bot, old, embed=result_embed(old), view=result_view(old))
             except (discord.HTTPException, KeyError):
                 pass
         else:                                                 # nobody finished anything: only the buttons were left
             await _delete(bot, old.channel_id, old.message_id)
-        old.buttons = False
         await bot.repos.quick_boards.save(old)
 
 
 async def place(bot: MomentumBot, card: QuickCard, channel_id: int) -> QuickBoard:
-    """After a member's goals changed: on their card, else on today's open one with room, else a new one."""
+    """After a member's goals changed: on their card, else on the open one with room, else a new one."""
     now, repo = bot.clock.now(), bot.repos.quick_boards
     had_old = bool(card.message_id)
     if had_old:                                               # their own card from before the shared one
@@ -324,7 +369,7 @@ async def place(bot: MomentumBot, card: QuickCard, channel_id: int) -> QuickBoar
         return board
     line, target = JOINED, None
     for b in await repo.open(card.guild_id):
-        if b.local_date == card.local_date and len(await people_on(bot, b)) < MAX_PEOPLE:
+        if len(await people_on(bot, b)) < MAX_PEOPLE:         # whatever day it is where they live
             target = b
             break
     if target is None:
@@ -421,7 +466,7 @@ async def _ring_due(bot: MomentumBot, card: QuickCard, board: QuickBoard | None)
 async def tick(bot: MomentumBot) -> None:
     """Time's-up pings, sprint ends, day ends, and the bars, dots and fading of the open cards."""
     async with bot.quick_lock:
-        now, gid = bot.clock.now(), bot.cfg.guild.guild_id
+        now, gid, ended = bot.clock.now(), bot.cfg.guild.guild_id, set()
         boards = {b.id: b for b in await bot.repos.quick_boards.open(gid)}
         for b in boards.values():                             # sprints first: they carry the due goals along
             if b.sprinting and b.sprint.end <= now.timestamp():
@@ -431,11 +476,17 @@ async def tick(bot: MomentumBot) -> None:
                 continue
             if day_of(now, await zone_of(bot, gid, card.user_id)) > card.local_date:
                 card.summary_at, card.dropped = now.isoformat(), not card.all_done
+                ended.add(card.board_id)                      # 4 AM: nothing new is posted
                 await bot.repos.quick_cards.save(card, now)
             else:
                 await _safely(_ring_due(bot, card, boards.get(card.board_id)), f"goals of {card.id}")
         for b in await bot.repos.quick_boards.open(gid):
-            await _safely(refresh(bot, b), f"card {b.id}")
+            for p in await people_on(bot, b):                 # finished yesterday: off a card that others still use
+                if finished(p) and day_of(now, await zone_of(bot, gid, p.user_id)) > p.local_date:
+                    p.dropped = True
+                    await bot.repos.quick_cards.save(p, now)
+                    ended.add(b.id)
+            await _safely(refresh(bot, b, quiet=b.id in ended), f"card {b.id}")
 
 
 async def _safely(work, what: str) -> None:
