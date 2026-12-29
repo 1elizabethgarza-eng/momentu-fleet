@@ -14,7 +14,7 @@ from momentum_fleet.config import AppConfig
 from momentum_fleet.db.connection import Database
 from momentum_fleet.db.repos import Repos
 from momentum_fleet.db.repos.guilds import GuildSettings
-from momentum_fleet.domain.calendar import WeekId
+from momentum_fleet.domain.calendar import WeekId, get_zone
 from momentum_fleet.domain.checkin import Entry, EntryStatus
 from momentum_fleet.domain.enrollment import Mode
 from momentum_fleet.services.admin_svc import AdminService
@@ -348,7 +348,7 @@ async def test_full_week_flow(bot):
     ], author_id=USER)
     ctx_menu = FakeInteraction()
     await offer(bot, ctx_menu, photo_post)                            # one post, all the day's photos
-    assert "all photos mapped" in ctx_menu.last()
+    assert "Photos saved for Mon, Jan 4!**\n✅ Gym\n✅ Book pages\n" in ctx_menu.last() and ".jpg" not in ctx_menu.last()
 
     stranger_post = FakeMessage(personal, attachments=photo_post.attachments, author_id=OTHER)
     with pytest.raises(Exception, match="your own photo posts"):
@@ -573,34 +573,101 @@ async def test_rest_day_habits_keep_button_has_its_own_row(bot):
     assert [x.custom_id for x in rows[0]] == ["mf:su:confirm"]
 
 
-async def test_photos_never_go_to_a_forgotten_check_in(bot):
-    """Owner 2026-12-29: today's photos landed on a draft from three weeks before that was never published."""
-    await two_goals(bot)
-    await press(bot, "mf:su:confirm")
-    old = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
-    svc = bot.checkin_svc
-    ed = await svc.open(old.id, USER, MON_9PM)
-    await svc.mark(ed, [g.lineage_key for g in ed.goals], EntryStatus.DONE)
-    assert (await svc.latest_open_editor(GUILD, USER, MON_9PM)).day == ed.day
-    sunday = MON_9PM + timedelta(days=6)                              # same week: still theirs to finish
-    assert (await svc.latest_open_editor(GUILD, USER, sunday)).day == ed.day
-    later = MON_9PM + timedelta(days=14)
-    assert await svc.latest_open_editor(GUILD, USER, later) is None
-    bot.clock.set(later)
-    post = FakeMessage(bot.channels[PERSONAL], attachments=[
-        SimpleNamespace(id=900, filename="gym.jpg", content_type="image/jpeg")], author_id=USER)
-    with pytest.raises(UserFacingError, match="First tap"):
-        await offer(bot, FakeInteraction(), post)
-    assert not (await svc.open(old.id, USER, later, ed.day)).draft.pool      # the old check-in stays as it was
+def photo_post(bot, *ids_):
+    return FakeMessage(bot.channels[PERSONAL], attachments=[
+        SimpleNamespace(id=n, filename=f"{n}.jpg", content_type="image/jpeg") for n in ids_], author_id=USER)
 
 
-async def test_sundays_photos_still_work_on_monday(bot):
+async def joined_week(bot):
     await two_goals(bot)
     await press(bot, "mf:su:confirm")
     e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
-    sunday = date(2027, 1, 10)
-    monday = MON_9PM + timedelta(days=6, hours=12)                    # Monday 9 AM Chicago, before noon
-    ed = await bot.checkin_svc.open(e.id, USER, monday, sunday)
-    await bot.checkin_svc.save(ed)
-    assert (await bot.checkin_svc.latest_open_editor(GUILD, USER, monday)).day == sunday
-    assert await bot.checkin_svc.latest_open_editor(GUILD, USER, monday + timedelta(days=1)) is None
+    return e, {g.title: g.lineage_key for g in await bot.repos.enrollments.goals(e.id)}
+
+
+async def test_photos_never_go_to_a_forgotten_check_in(bot):
+    """Owner 2026-12-29: today's photos landed on a draft from three weeks before that was never published."""
+    e, keys = await joined_week(bot)
+    svc, tz = bot.checkin_svc, get_zone("America/Chicago")
+    ed = await svc.open(e.id, USER, MON_9PM)
+    await svc.mark(ed, list(keys.values()), EntryStatus.DONE)
+    monday = ed.day
+
+    async def day_at(now):
+        got = await svc.photo_editor(GUILD, USER, now, tz)
+        return got and got.day
+    assert await day_at(MON_9PM + timedelta(hours=4)) == monday                 # 1 AM, still working on it
+    assert await day_at(MON_9PM + timedelta(days=2)) == date(2027, 1, 6)        # Wednesday's photos: Wednesday
+    assert await day_at(MON_9PM + timedelta(days=14)) is None                   # another week, not signed up
+    bot.clock.set(MON_9PM + timedelta(days=14))
+    with pytest.raises(UserFacingError, match="Set your goals first"):
+        await offer(bot, FakeInteraction(), photo_post(bot, 900))
+    assert not (await svc.open(e.id, USER, MON_9PM, monday)).draft.pool         # the old check-in stays as it was
+
+
+async def test_catching_up_on_an_older_day_keeps_its_photos(bot):
+    e, keys = await joined_week(bot)
+    wednesday = MON_9PM + timedelta(days=2)
+    ed = await bot.checkin_svc.open(e.id, USER, wednesday, date(2027, 1, 4))
+    await bot.checkin_svc.mark(ed, [keys["Gym"]], EntryStatus.DONE)
+    got = await bot.checkin_svc.photo_editor(GUILD, USER, wednesday, get_zone("America/Chicago"))
+    assert got.day == date(2027, 1, 4)
+
+
+async def test_sundays_photos_still_work_on_monday(bot):
+    await joined_week(bot)
+    tz, monday = get_zone("America/Chicago"), datetime(2027, 1, 11, 15, 0, tzinfo=UTC)      # 9 AM Chicago
+    assert (await bot.checkin_svc.photo_editor(GUILD, USER, monday, tz)).day == date(2027, 1, 10)
+
+
+async def test_photos_first_then_the_goals(bot):
+    """Owner 2026-12-29: it works in any order; nobody has to remember what goes first."""
+    e, keys = await joined_week(bot)
+    bot.clock.set(MON_9PM)
+    i = FakeInteraction()
+    await offer(bot, i, photo_post(bot, 901, 902))
+    assert "2 photos saved!** Now pick the goals you did" in i.last() and f"mf:ci:pub:{e.id}:2027-01-04" in ids(i.view())
+    d = f"{e.id}:2027-01-04"
+    await press(bot, f"mf:ci:sel:{d}:0", values=[keys["Gym"], keys["Read"]])
+    i = await press(bot, f"mf:ci:st:{d}:done")
+    assert "needed" not in i.last() and i.last().count("📷 ✅") == 2 and "Photos:" not in i.last()
+    ed = await bot.checkin_svc.open(e.id, USER, MON_9PM)
+    assert {p.goal_key: p.attachment_id for p in ed.draft.proof} == {keys["Gym"]: 901, keys["Read"]: 902}
+    i = await press(bot, f"mf:ci:proof:{d}")
+    assert i.last() == ("**📷 Photos saved for Mon, Jan 4!**\n✅ Gym\n✅ Read\n\n"
+                        "Last step: tap **✅ Finish my check-in** and publish it.")
+    assert ids(i.view()) == [f"mf:ci:open:{d}", f"mf:ci:swap:{d}"]
+    i = await press(bot, f"mf:ci:swap:{d}")
+    assert "Gym: **photo 1**\nRead: **photo 2**" in i.last()
+    await press(bot, f"mf:ci:adjg:{d}", values=[keys["Gym"]])
+    i = await press(bot, f"mf:ci:adja:{d}:{keys['Gym']}", values=["902"])
+    assert "Gym: **photo 2**\nRead: **photo 1**" in i.last()                      # one pick swaps both
+    await press(bot, f"mf:ci:sel:{d}:0", values=[keys["Read"]])
+    await press(bot, f"mf:ci:st:{d}:missed")
+    ed = await bot.checkin_svc.open(e.id, USER, MON_9PM)
+    assert [a.attachment_id for a in ed.draft.pool] == [901]                      # its photo waits, not lost
+    i = await press(bot, f"mf:ci:pub:{d}")
+    assert "Check-in published" in i.last()
+
+
+async def test_one_goal_done_and_more_to_do_later(bot):
+    e, keys = await joined_week(bot)
+    bot.clock.set(MON_9PM)
+    ed = await bot.checkin_svc.open(e.id, USER, MON_9PM)
+    await bot.checkin_svc.mark(ed, [keys["Gym"]], EntryStatus.DONE)
+    i = FakeInteraction()
+    await offer(bot, i, photo_post(bot, 903))
+    assert "✅ Gym\n\nStill doing more today? You can stop here" in i.last()
+    assert ids(i.view()) == [f"mf:ci:open:{e.id}:2027-01-04"]                     # one photo: nothing to swap
+    i = FakeInteraction()
+    await offer(bot, i, photo_post(bot, 903))                                     # tapped twice: same answer
+    assert "✅ Gym" in i.last() and "⚠️" not in i.last()
+
+
+async def test_honor_members_are_told_no_photos_are_needed(bot):
+    await two_goals(bot)
+    await press(bot, "mf:su:mode:honor")
+    await press(bot, "mf:su:confirm")
+    bot.clock.set(MON_9PM)
+    with pytest.raises(UserFacingError, match="not using photos this week"):
+        await offer(bot, FakeInteraction(), photo_post(bot, 904))

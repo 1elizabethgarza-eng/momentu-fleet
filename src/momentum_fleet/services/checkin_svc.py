@@ -34,6 +34,7 @@ from ..render.tracker import PHOTO_LINKING_FROM  # photo linking back on from we
 from ..texts import messages
 
 DRAFT_KIND = "checkin"
+WORKING_ON_IT = timedelta(hours=6)      # a check-in touched this recently is the one a new photo is for
 
 
 class CheckinError(ValueError):
@@ -210,23 +211,27 @@ class CheckinService:
         report = next((rp for rp in reports if rp.local_date == day), None)
         return Editor(e, goals, day, draft, stored, report, now)
 
-    async def latest_open_editor(self, guild_id: int, user_id: int, now: datetime) -> Editor | None:
-        """The member's most recently touched check-in draft (used by the Use as Proof context menu). Only this week's
-        (or yesterday's, on a Monday): a forgotten draft from weeks ago took today's photos (owner 2026-12-29)."""
-        rows = await self.r.db.fetchall(
-            "SELECT scope_key FROM drafts WHERE guild_id = ? AND user_id = ? AND kind = ? ORDER BY updated_at DESC",
-            (guild_id, user_id, DRAFT_KIND),
-        )
-        for row in rows:
+    async def photo_editor(self, guild_id: int, user_id: int, now: datetime, tz) -> Editor | None:
+        """The check-in a photo belongs to (Use as Proof): the one they're working on, else the one **Check in** would
+        open now. Never a forgotten draft from another day (owner 2026-12-29: photos landed on one from 3 weeks before)."""
+        row = await self.r.db.fetchone(
+            "SELECT scope_key, updated_at FROM drafts WHERE guild_id = ? AND user_id = ? AND kind = ? "
+            "ORDER BY updated_at DESC LIMIT 1", (guild_id, user_id, DRAFT_KIND))
+        today = local_date(now, tz)
+        if row is not None and now - datetime.fromisoformat(row["updated_at"]) <= WORKING_ON_IT:
             eid, day = row["scope_key"].split(":")
-            try:
-                ed = await self.open(int(eid), user_id, now, date.fromisoformat(day))
-            except CheckinError:
-                continue
-            today = local_date(now, ed.tz)
-            if ed.week == WeekId.of(today) or ed.day >= today - timedelta(days=1):
-                return ed
-        return None
+            if date.fromisoformat(day) >= today - timedelta(days=6):
+                try:
+                    return await self.open(int(eid), user_id, now, date.fromisoformat(day))
+                except CheckinError:
+                    pass
+        e = await self.r.enrollments.for_member_week(guild_id, user_id, WeekId.of(today))
+        if e is None:                        # Monday morning: last week's Sunday may still be open
+            e = await self.r.enrollments.for_member_week(guild_id, user_id, WeekId.of(today - timedelta(days=1)))
+        try:
+            return await self.open(e.id, user_id, now) if e is not None else None
+        except CheckinError:
+            return None
 
     async def save(self, ed: Editor) -> Editor:
         e = ed.enrollment
@@ -264,7 +269,7 @@ class CheckinService:
                 continue
             ed.draft.entries[key] = Entry(key, ed.day, status, normalize_amount(g, status, amt))
             if status != EntryStatus.DONE:
-                ed.draft.proof = [p for p in ed.draft.proof if p.goal_key != key]
+                self._release(ed, [key])
         await self.save(ed)
         return problems
 
@@ -278,7 +283,7 @@ class CheckinService:
     async def clear(self, ed: Editor, keys: list[str]) -> None:
         for k in keys:
             ed.draft.entries.pop(k, None)
-        ed.draft.proof = [p for p in ed.draft.proof if p.goal_key not in keys]
+        self._release(ed, keys)
         await self.save(ed)
 
     async def zero_progress(self, ed: Editor) -> None:
@@ -318,16 +323,25 @@ class CheckinService:
                 notes.append(f"{a.filename or 'A photo'} is already proof for another goal or date, so it was skipped.")
                 continue
             fresh.append(a)
-        if not fresh and not notes:
-            notes.append("Those photos are already attached to this check-in.")
         ed.draft.pool += fresh
+        await self.match_photos(ed)
+        return notes
+
+    async def match_photos(self, ed: Editor) -> None:
+        """Waiting photos go to the Done goals that still need one, in goal order (photos may come before the goals)."""
         for g in ed.missing_proof():
             if not ed.draft.pool:
                 break
             a = ed.draft.pool.pop(0)
             ed.draft.proof.append(ProofItem(a.attachment_id, a.message_id, a.channel_id, g.lineage_key, a.filename))
         await self.save(ed)
-        return notes
+
+    @staticmethod
+    def _release(ed: Editor, keys: list[str]) -> None:
+        """A goal that isn't Done any more gives its photo back; it waits for the next goal."""
+        for p in [p for p in ed.draft.proof if p.goal_key in keys]:
+            ed.draft.proof.remove(p)
+            ed.draft.pool.append(Attachment(p.attachment_id, p.message_id, p.channel_id, p.filename))
 
     async def assign_photo(self, ed: Editor, goal_key: str, attachment_id: int) -> None:
         """Adjust: put a specific photo on a goal (swapping out whatever it had)."""

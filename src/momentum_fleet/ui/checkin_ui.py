@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 
 import discord
 
-from ..domain.calendar import format_date, format_deadline
+from ..domain.calendar import format_date, format_deadline, get_zone
 from ..domain.checkin import EntryStatus
 from ..domain.goals import format_amount, parse_amount
 from ..render.layout import EMBED_DESCRIPTION_MAX, clamp_page, pages, truncate
@@ -47,6 +47,13 @@ def _status(ed: Editor, g) -> str:
     return "✅"
 
 
+PHOTO_HOW = "post them in your channel, hold the post (right-click on a computer), then **Apps → Use as Proof**."
+
+
+def _photos(n: int) -> str:
+    return f"{n} photo{'' if n == 1 else 's'}"
+
+
 def editor_text(ed: Editor, page: int) -> str:
     lines = [f"Deadline: **{format_deadline(ed.day, ed.tz, strict=ed.enrollment.strict)}** (your local time)"]
     if ed.existing_report:
@@ -75,11 +82,12 @@ def editor_text(ed: Editor, page: int) -> str:
         lines.append(f"*Page {page + 1}/{-(-len(eligible) // PAGE)}*")
     if ed.draft.selected:
         lines += ["", f"Selected: {len(ed.draft.selected)} goal(s). Choose an action below."]
+    elif ed.proof_mode and ed.draft.pool and not positive:
+        lines += ["", f"📷 **{_photos(len(ed.draft.pool))} saved!** Now pick the goals you did, then tap **✅ Done**."]
     else:
         lines += ["", "Pick goals in the menu, then choose Done / Missed / Skip / Enter Amount."]
-    if ed.proof_mode and positive - proofed:
-        lines.append("📷 **Tip:** put all of today's photos in **one post** in your channel, then long-press (phone) or "
-                     "right-click (desktop) that post → **Apps → Use as Proof**. One tap links them all.")
+    if ed.missing_proof():
+        lines.append(f"📷 **Photos:** {PHOTO_HOW}")
     return truncate("\n".join(lines), EMBED_DESCRIPTION_MAX)
 
 
@@ -101,7 +109,7 @@ def editor_view(ed: Editor, page: int, latest_post: bool) -> discord.ui.View:
     c.button(v, "Mark remaining…", c.cid("ci", "rem", eid, d), row=2, disabled=not ed.unspecified())
     c.button(v, "Change date", c.cid("ci", "date", eid, d), emoji="📅", row=2)
     if ed.proof_mode:
-        c.button(v, "Proof", c.cid("ci", "proof", eid, d), emoji="📷", row=3)
+        c.button(v, "Photos", c.cid("ci", "proof", eid, d), emoji="📷", row=3)
         if latest_post:
             c.button(v, "Use My Photo Post", c.cid("ci", "latest", eid, d), row=3)
     c.button(v, "Publish Check-in", c.cid("ci", "pub", eid, d), style=P, emoji="📣", row=3)
@@ -125,6 +133,8 @@ async def show_editor(bot: MomentumBot, interaction: discord.Interaction, eid: i
     if page is not None:
         ed.draft.page = page
         await bot.checkin_svc.save(ed)
+    if ed.draft.pool and ed.missing_proof():      # photos first, goals after: they find each other here
+        await bot.checkin_svc.match_photos(ed)
     p = clamp_page(ed.draft.page, -(-len(ed.eligible) // PAGE) or 1)
     text = editor_text(ed, p)
     behind = [d for d in await missing_days(bot, ed) if d != ed.day]
@@ -371,28 +381,31 @@ async def date_selected(bot, interaction, args) -> None:
 
 
 def proof_text(ed: Editor) -> str:
-    titles = {g.lineage_key: g.title for g in ed.goals}
-    lines = ["**Proof photos**", "One photo per goal marked Done. Screenshots are fine. Photos stay in your channel; "
-             "the community checks them, not the bot.", ""]
-    for key in ed.positive_keys():
-        item = next((p for p in ed.draft.proof if p.goal_key == key), None)
-        lines.append(f"• {titles[key]}: " + (f"📷 {item.filename or 'photo'}" if item else "⚠️ needs a photo"))
+    """Short on purpose (owner 2026-12-29: the old screen looked like more steps to do)."""
+    have = {p.goal_key for p in ed.draft.proof}
+    missing = {g.lineage_key for g in ed.missing_proof()}
+    lines = [f"**📷 Photos saved for {format_date(ed.day)}!**" if have or ed.draft.pool
+             else f"**📷 No photos yet for {format_date(ed.day)}**"]
+    lines += [f"✅ {g.title}" if g.lineage_key in have else f"⚠️ {g.title}: needs a photo"
+              for g in ed.goals if g.lineage_key in have | missing]
     if ed.draft.pool:
-        lines.append("Unassigned: " + ", ".join(a.filename or "photo" for a in ed.draft.pool))
-    lines += ["", "To add photos: post them in your channel, then right-click (desktop) or long-press (phone) the post "
-                  "→ **Apps → Use as Proof**."]
+        lines.append(f"📷 {_photos(len(ed.draft.pool))} extra, ready for your next goals")
+    lines.append("")
+    if missing or not (have or ed.draft.pool):
+        lines.append(f"To add photos: {PHOTO_HOW}")
+    elif ed.unspecified():
+        lines.append("Still doing more today? You can stop here and finish later.")
+    else:
+        lines.append("Last step: tap **✅ Finish my check-in** and publish it.")
     return "\n".join(lines)
 
 
 def proof_view(ed: Editor) -> discord.ui.View:
     eid, d = ed.enrollment.id, ed.day.isoformat()
     v = c.view()
-    titles = {g.lineage_key: g.title for g in ed.goals}
-    if ed.positive_keys() and (ed.draft.proof or ed.draft.pool):
-        c.select(v, c.cid("ci", "adjg", eid, d), [(titles[k], k, "") for k in ed.positive_keys()],
-                 placeholder="Adjust: choose a goal to change its photo…")
-    c.button(v, "Clear photos", c.cid("ci", "pclr", eid, d), style=D, disabled=not (ed.draft.proof or ed.draft.pool))
-    c.button(v, "Back to check-in", c.cid("ci", "open", eid, d), style=P)
+    c.button(v, "Finish my check-in", c.cid("ci", "open", eid, d), style=S, emoji="✅")
+    if ed.draft.proof and len(ed.draft.proof) + len(ed.draft.pool) > 1:
+        c.button(v, "Swap photos", c.cid("ci", "swap", eid, d), emoji="🔄")
     return v
 
 
@@ -400,6 +413,34 @@ def proof_view(ed: Editor) -> discord.ui.View:
 async def proof(bot, interaction, args) -> None:
     ed = await _ed(bot, interaction, args)
     await interaction.response.edit_message(embed=discord.Embed(description=proof_text(ed)), view=proof_view(ed))
+
+
+def _numbered(ed: Editor) -> list[tuple[int, str]]:
+    """Their photos in the order they posted them: [(attachment id, file name)]."""
+    return sorted([(p.attachment_id, p.filename) for p in ed.draft.proof]
+                  + [(a.attachment_id, a.filename) for a in ed.draft.pool])
+
+
+async def _show_swap(interaction: discord.Interaction, ed: Editor) -> None:
+    eid, d = ed.enrollment.id, ed.day.isoformat()
+    number = {aid: n for n, (aid, _) in enumerate(_numbered(ed), 1)}
+    of = {p.goal_key: number[p.attachment_id] for p in ed.draft.proof}
+    goals = [g for g in ed.goals if g.lineage_key in ed.positive_keys() and (g.photo or g.lineage_key in of)]
+    now = {g.lineage_key: f"photo {of[g.lineage_key]}" if g.lineage_key in of else "no photo" for g in goals}
+    v = c.view()
+    if goals and number:
+        c.select(v, c.cid("ci", "adjg", eid, d), [(g.title, g.lineage_key, now[g.lineage_key]) for g in goals[:25]],
+                 placeholder="Which goal has the wrong photo?")
+    c.button(v, "Back", c.cid("ci", "proof", eid, d), emoji="↩️")
+    c.button(v, "Remove all photos", c.cid("ci", "pclr", eid, d), disabled=not number)
+    await interaction.response.edit_message(embed=discord.Embed(description="\n".join([
+        "**🔄 Swap photos**", *[f"{g.title}: **{now[g.lineage_key]}**" for g in goals], "",
+        "Photo 1 is the first one you posted. All good? Tap **Back**."])), view=v)
+
+
+@route("ci", "swap")
+async def swap(bot, interaction, args) -> None:
+    await _show_swap(interaction, await _ed(bot, interaction, args))
 
 
 @route("ci", "pclr")
@@ -413,12 +454,12 @@ async def proof_clear(bot, interaction, args) -> None:
 async def adjust_goal(bot, interaction, args) -> None:
     ed = await _ed(bot, interaction, args)
     goal_key = c.select_values(interaction)[0]
-    photos = [(p.attachment_id, p.filename) for p in ed.draft.proof] + [(a.attachment_id, a.filename) for a in ed.draft.pool]
+    title = next((g.title for g in ed.goals if g.lineage_key == goal_key), "this goal")
     v = c.view()
     c.select(v, c.cid("ci", "adja", ed.enrollment.id, ed.day.isoformat(), goal_key),
-             [(name or f"Photo {i + 1}", str(aid), "") for i, (aid, name) in enumerate(photos)],
-             placeholder="Which photo shows this goal?")
-    c.button(v, "Back", c.cid("ci", "proof", ed.enrollment.id, ed.day.isoformat()))
+             [(f"Photo {n}", str(aid), name) for n, (aid, name) in enumerate(_numbered(ed)[:25], 1)],
+             placeholder=f"Which photo is for {title}?"[:100])
+    c.button(v, "Back", c.cid("ci", "swap", ed.enrollment.id, ed.day.isoformat()), emoji="↩️")
     await interaction.response.edit_message(view=v)
 
 
@@ -429,7 +470,8 @@ async def adjust_attachment(bot, interaction, args) -> None:
         await bot.checkin_svc.assign_photo(ed, args[2], int(c.select_values(interaction)[0]))
     except CheckinError as exc:
         raise UserFacingError(str(exc)) from exc
-    await interaction.response.edit_message(embed=discord.Embed(description=proof_text(ed)), view=proof_view(ed))
+    await bot.checkin_svc.match_photos(ed)        # a real swap: the other goal gets the photo this one had
+    await _show_swap(interaction, ed)
 
 
 async def offer(bot: MomentumBot, interaction: discord.Interaction, message: discord.Message) -> None:
@@ -443,14 +485,22 @@ async def offer(bot: MomentumBot, interaction: discord.Interaction, message: dis
     photos = [Attachment(a.id, message.id, message.channel.id, a.filename) for a in message.attachments if is_image(a)]
     if not photos:
         raise UserFacingError("That post has no photos. Attach images to a message in your channel first.")
-    ed = await bot.checkin_svc.latest_open_editor(interaction.guild_id, interaction.user.id, bot.clock.now())
-    if ed is None or not ed.positive_keys():
-        raise UserFacingError("First tap **Check in** and mark the goals you did as Done. Then come back "
-                              "to your photos and tap **Use as Proof** again. 📷")
-    notes = await bot.checkin_svc.offer_photos(ed, photos)
-    head = f"**{format_date(ed.day)}** · " + ("all photos mapped ✅" if not ed.missing_proof() else "some goals still "
-                                              "need a photo")
-    desc = head + "\n" + "\n".join(f"⚠️ {n}" for n in notes) + "\n\n" + proof_text(ed)
+    now = bot.clock.now()
+    prefs = await bot.members_svc.current(interaction.guild_id, interaction.user.id, now)
+    ed = await bot.checkin_svc.photo_editor(interaction.guild_id, interaction.user.id, now,
+                                            get_zone(prefs.timezone)) if prefs else None
+    if ed is None:
+        raise UserFacingError("You don't have a check-in open this week. Set your goals first, then add your photos. 🙂")
+    if not ed.proof_mode:
+        raise UserFacingError("🤝 You're not using photos this week, so there's nothing to add. Just tap **✅ Check in**.")
+    from . import plan_ui
+    if await plan_ui.require_plan(bot, interaction, ed.enrollment, ed.day):
+        return
+    notes = _problems(await bot.checkin_svc.offer_photos(ed, photos))
+    if not ed.positive_keys():                    # photos first is fine too: straight to today's goals
+        await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed, new_message=True, notice=notes)
+        return
+    desc = "\n\n".join(x for x in (notes, proof_text(ed)) if x)
     await interaction.response.send_message(embed=discord.Embed(description=truncate(desc, EMBED_DESCRIPTION_MAX)),
                                             view=proof_view(ed), ephemeral=True)
 
@@ -482,6 +532,8 @@ async def clear_missed_notices(bot: MomentumBot, e, day: date) -> None:
 @route("ci", "pub")
 async def publish(bot, interaction, args) -> None:
     ed = await _ed(bot, interaction, args)
+    if ed.draft.pool and ed.missing_proof():
+        await bot.checkin_svc.match_photos(ed)
     blockers = bot.checkin_svc.blockers(ed)
     if blockers:
         await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed, notice=_problems(blockers))

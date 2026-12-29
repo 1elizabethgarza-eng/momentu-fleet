@@ -69,8 +69,9 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   **📣 Publish Check-in**. It counts as a normal check-in (✅), so it never adds a missed day.
 - Before noon, **Check in** opens yesterday if you haven't checked in for it yet.
 - You can tap **Check in** again the same day to update it.
-- Proof members: post today's photos in your channel first, all in **one post**, then tap **✅ Check in**.
-  Check-ins never ask for a photo; 📷 marks the goals that get one.
+- Proof members: post today's photos in your channel, hold the post (right-click on a computer), then **Apps → Use as
+  Proof**. Any order works: before you mark your goals or after. Each photo goes to a 📷 goal you marked Done. Wrong
+  goal? Tap **📷 Photos** → **🔄 Swap photos**. Discord may show Use as Proof twice; both do the same thing.
 - After you check in, one post appears at the bottom of your channel with your name and picture: a short line (for
   example "✅ On time · 2/3 goals") with your goals card under it. It replaces your earlier one; past days are in **History**.
 - Rest days never count against you.
