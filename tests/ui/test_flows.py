@@ -1,6 +1,6 @@
 """End-to-end member flows through the router with a fake Discord transport (no network)."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,7 +20,7 @@ from momentum_fleet.domain.enrollment import Mode
 from momentum_fleet.services.admin_svc import AdminService
 from momentum_fleet.services.member_svc import MemberService
 from momentum_fleet.ui.checkin_ui import offer
-from momentum_fleet.ui.router import dispatch
+from momentum_fleet.ui.router import UserFacingError, dispatch
 
 ROOT = Path(__file__).resolve().parents[2]
 GUILD, USER, OTHER, PERSONAL, SETUP_CH = 1000, 42, 43, 500, 600
@@ -571,3 +571,36 @@ async def test_rest_day_habits_keep_button_has_its_own_row(bot):
     for x in i.view().children:
         rows.setdefault(x.row, []).append(x)
     assert [x.custom_id for x in rows[0]] == ["mf:su:confirm"]
+
+
+async def test_photos_never_go_to_a_forgotten_check_in(bot):
+    """Owner 2026-12-29: today's photos landed on a draft from three weeks before that was never published."""
+    await two_goals(bot)
+    await press(bot, "mf:su:confirm")
+    old = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
+    svc = bot.checkin_svc
+    ed = await svc.open(old.id, USER, MON_9PM)
+    await svc.mark(ed, [g.lineage_key for g in ed.goals], EntryStatus.DONE)
+    assert (await svc.latest_open_editor(GUILD, USER, MON_9PM)).day == ed.day
+    sunday = MON_9PM + timedelta(days=6)                              # same week: still theirs to finish
+    assert (await svc.latest_open_editor(GUILD, USER, sunday)).day == ed.day
+    later = MON_9PM + timedelta(days=14)
+    assert await svc.latest_open_editor(GUILD, USER, later) is None
+    bot.clock.set(later)
+    post = FakeMessage(bot.channels[PERSONAL], attachments=[
+        SimpleNamespace(id=900, filename="gym.jpg", content_type="image/jpeg")], author_id=USER)
+    with pytest.raises(UserFacingError, match="First tap"):
+        await offer(bot, FakeInteraction(), post)
+    assert not (await svc.open(old.id, USER, later, ed.day)).draft.pool      # the old check-in stays as it was
+
+
+async def test_sundays_photos_still_work_on_monday(bot):
+    await two_goals(bot)
+    await press(bot, "mf:su:confirm")
+    e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
+    sunday = date(2027, 1, 10)
+    monday = MON_9PM + timedelta(days=6, hours=12)                    # Monday 9 AM Chicago, before noon
+    ed = await bot.checkin_svc.open(e.id, USER, monday, sunday)
+    await bot.checkin_svc.save(ed)
+    assert (await bot.checkin_svc.latest_open_editor(GUILD, USER, monday)).day == sunday
+    assert await bot.checkin_svc.latest_open_editor(GUILD, USER, monday + timedelta(days=1)) is None

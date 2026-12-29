@@ -7,7 +7,7 @@ needs its own distinct photo attachment from the member's own post in their pers
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -211,18 +211,22 @@ class CheckinService:
         return Editor(e, goals, day, draft, stored, report, now)
 
     async def latest_open_editor(self, guild_id: int, user_id: int, now: datetime) -> Editor | None:
-        """The member's most recently touched check-in draft (used by the Use as Proof context menu)."""
-        row = await self.r.db.fetchone(
-            "SELECT scope_key FROM drafts WHERE guild_id = ? AND user_id = ? AND kind = ? ORDER BY updated_at DESC LIMIT 1",
+        """The member's most recently touched check-in draft (used by the Use as Proof context menu). Only this week's
+        (or yesterday's, on a Monday): a forgotten draft from weeks ago took today's photos (owner 2026-12-29)."""
+        rows = await self.r.db.fetchall(
+            "SELECT scope_key FROM drafts WHERE guild_id = ? AND user_id = ? AND kind = ? ORDER BY updated_at DESC",
             (guild_id, user_id, DRAFT_KIND),
         )
-        if row is None:
-            return None
-        eid, day = row["scope_key"].split(":")
-        try:
-            return await self.open(int(eid), user_id, now, date.fromisoformat(day))
-        except CheckinError:
-            return None
+        for row in rows:
+            eid, day = row["scope_key"].split(":")
+            try:
+                ed = await self.open(int(eid), user_id, now, date.fromisoformat(day))
+            except CheckinError:
+                continue
+            today = local_date(now, ed.tz)
+            if ed.week == WeekId.of(today) or ed.day >= today - timedelta(days=1):
+                return ed
+        return None
 
     async def save(self, ed: Editor) -> Editor:
         e = ed.enrollment
