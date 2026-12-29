@@ -135,9 +135,7 @@ WHY_HELP = (
     "💭 **Big why:** the reason behind your goals. Your buddies see it on ⛵ My Boat. It carries over each week "
     "until you change it."
 )
-REVIEW_BUDDY_LINE = "⛵ On Monday you'll be put on a boat with buddies who are in your corner this week."
 REVIEW_WHY = "💭 Big why: *{why}*"
-REVIEW_WHY_NONE = "💭 Big why: _not set_ (optional: your buddies see it on ⛵ My Boat)."
 
 # Buttons and replies
 NOT_YOURS = "These buttons belong to another member. 🙂"

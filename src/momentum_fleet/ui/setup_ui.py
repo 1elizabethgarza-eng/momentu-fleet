@@ -556,13 +556,15 @@ async def review(bot, interaction, args) -> None:
     draft = await bot.setup_svc.save(ctx, await bot.setup_svc.with_monthly(ctx, await _draft(bot, ctx)), bot.clock.now())
     res, conflicts = bot.setup_svc.review(draft, ctx.max_goals)
     tz = get_zone(ctx.timezone)
-    lines = [f"**Review · {ctx.week}**", f"{len(draft.goals)} goals · check-in days: {format_days(draft.active_days)}",
-             f"Mode: {MODE_LINE[ctx.mode]} · time zone {ctx.timezone}", "",
-             ("Each active day, check in by **11:59 PM the same day** (your local time)." if draft.strict else
-              "Each active day, check in by **noon the next day** (your local time)."),
-             "Goal days and check-in days are separate: you can still work on flexible goals on rest days.", ""]
+    n = len(draft.goals)        # short on purpose (owner 2026-12-29): the buttons already say what's optional
+    lines = [f"**Review · Week {ctx.week.iso_week}**",
+             f"{n} goal{'' if n == 1 else 's'} · check in {format_days(draft.active_days)}",
+             f"⏰ Due by **{'11:59 PM the same day' if draft.strict else 'noon the next day'}** "
+             f"({ctx.timezone.split('/')[-1].replace('_', ' ')} time)",
+             f"Mode: {MODE_LINE[ctx.mode]}", ""]
     quote = await bot.repos.members.quote(ctx.guild_id, ctx.user_id, str(ctx.week))
-    lines += [QUOTE_LINE.format(quote=discord.utils.escape_markdown(quote)) if quote else QUOTE_NONE, ""]
+    if quote:
+        lines.append(QUOTE_LINE.format(quote=discord.utils.escape_markdown(quote)))
     if ctx.personal:
         lines.append(messages.PERSONAL_REVIEW)
         lines.append(messages.STRICT_PERSONAL_ON if draft.strict else messages.STRICT_PERSONAL_OFF)
@@ -584,12 +586,13 @@ async def review(bot, interaction, args) -> None:
         if ctx.personal or ctx.window_open:
             _confirm_button(v, ctx, row=0)
         else:
-            lines += ["", f"Registration opens {format_local(registration_opens(ctx.week, tz), tz)}. "
-                          "Your draft is saved; come back then to confirm."]
+            lines += ["", f"💾 Saved! Come back to confirm: **{format_local(registration_opens(ctx.week, tz), tz)}**."]
     if ctx.mode == "proof" and draft.goals:      # owner 2026-12-13: Proof members pick which goals need a photo
         photo = [g for g in draft.goals if g.photo]
-        lines += ["", PHOTO_LINE.format(n=len(photo), total=len(draft.goals),
-                                        names=", ".join(g.title for g in photo) or "none")]
+        which = ("No goals need a photo." if not photo else
+                 "Every goal needs a photo." if len(photo) == n else f"{len(photo)} of {n} goals need a photo:")
+        names = " " + ", ".join(g.title for g in photo) if 0 < len(photo) < n else ""
+        lines += ["", f"📷 **{which}**{names}", PHOTO_HOW]
         # owner 2026-12-14: with every goal ticked the list only showed goal names; mark it as the photo list
         c.select(v, c.cid("su", "photo"), [(f"📷 {g.title}", g.lineage_key, "Ticked = needs a photo")
                                            for g in draft.goals[:25]],
@@ -625,10 +628,8 @@ async def photos_on_or_off(bot, interaction, args) -> None:
     await review(bot, interaction, [])
 
 
-PHOTO_LINE = ("📷 **Photo goals ({n} of {total}):** {names}. A photo for each one when you check it off.\n"
-              "👇 To change them, open the **📷 list below** (tap the arrow) and untick the goals that don't need a photo.\n"
-              "🤝 Don't want photos at all? Tap **No photos this week**.")
-QUOTE_LINE = "✍️ Your quote for the week: *{quote}*"
+PHOTO_HOW = "Untick some in the 📷 list below, or tap **🤝 No photos this week**."
+QUOTE_LINE = "✍️ Quote: *{quote}*"
 
 
 @route("su", "photo")
@@ -636,7 +637,6 @@ async def photo_goals(bot, interaction, args) -> None:
     ctx = await _ctx(bot, interaction)
     await bot.setup_svc.set_photo_goals(ctx, await _draft(bot, ctx), set(c.select_values(interaction)), bot.clock.now())
     await review(bot, interaction, args)
-QUOTE_NONE = "✍️ Want a quote for the week? It shows next to your picture on your goals card (optional)."
 
 
 @route("su", "quote")
@@ -676,9 +676,7 @@ async def _buddy_lines(bot: MomentumBot, user_id: int) -> list[str]:
     if not await bot.buddy_svc.enabled():
         return []
     p = await bot.buddy_svc.profile(user_id)
-    lines = ["", btxt.REVIEW_WHY.format(why=p.big_why) if p.big_why else btxt.REVIEW_WHY_NONE]
-    lines.append(btxt.REVIEW_BUDDY_LINE)
-    return lines
+    return [btxt.REVIEW_WHY.format(why=p.big_why)] if p.big_why else []
 
 
 @route("su", "strict")

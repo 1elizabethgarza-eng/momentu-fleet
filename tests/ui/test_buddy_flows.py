@@ -568,7 +568,7 @@ async def test_setup_review_shows_buddy_line_and_big_why_round_trip(tmp_path):
         draft = await svc.start_fresh(ctx, SUN_9AM)
         await svc.add_goal(ctx, draft, habit("", "Gym", WEEKDAYS), SUN_9AM)
         i = await press(b, "mf:su:review", A)
-        assert txt.REVIEW_BUDDY_LINE in i.last() and "Big why: _not set_" in i.last()
+        assert "Big why" not in i.last() and "mf:bd:why:su" in ids(i.view())      # the button says it
         assert "mf:bd:why:su" in ids(i.view())
         i = await press(b, "mf:bd:why:su", A)
         assert i.response.calls[0][0] == "modal"

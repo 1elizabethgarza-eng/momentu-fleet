@@ -461,14 +461,14 @@ async def test_proof_members_pick_which_goals_need_a_photo(bot):
         await press(bot, "mf:su:addm:habit", modal=True,
                     fields={"title": title, "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
     i = await press(bot, "mf:su:review")
-    assert "Photo goals (2 of 2):** Gym, Read" in i.last()
+    assert "📷 **Every goal needs a photo.**\n" in i.last()
     (sel,) = [x for x in i.view().children if getattr(x, "custom_id", "") == "mf:su:photo"]
     keys = {o.label: o.value for o in sel.options}
     assert set(keys) == {"📷 Gym", "📷 Read"}                       # owner 2026-12-14: marked as the photo list
-    assert "untick the goals that don't need a photo" in i.last()
+    assert "Untick some in the 📷 list below" in i.last()
     assert all(o.default for o in sel.options)                      # all ticked to start
     i = await press(bot, "mf:su:photo", values=[keys["📷 Gym"]])
-    assert "Photo goals (1 of 2):** Gym." in i.last()
+    assert "📷 **1 of 2 goals need a photo:** Gym\n" in i.last()
     await press(bot, "mf:su:confirm")
     e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
     assert {g.title: g.photo for g in await bot.repos.enrollments.goals(e.id)} == {"Gym": True, "Read": False}
@@ -493,10 +493,10 @@ async def test_no_photos_this_week_button(bot):
     (b,) = [x for x in i.view().children if getattr(x, "custom_id", "") == "mf:su:mode:honor"]
     assert (b.label, str(b.emoji)) == ("No photos this week", "🤝") and "Mode: 📷 Proof" in i.last()
     i = await press(bot, "mf:su:mode:honor")
-    assert "Mode: 🤝 Honor (no photos)" in i.last() and "Photo goals" not in i.last()
+    assert "Mode: 🤝 Honor (no photos)" in i.last() and "need" not in i.last()
     assert "mf:su:photo" not in ids(i.view()) and "mf:su:confirm" in ids(i.view())
     i = await press(bot, "mf:su:mode:proof")                        # changed their mind: the 📷 list is back
-    assert "Photo goals (2 of 2)" in i.last() and "mf:su:mode:honor" in ids(i.view())
+    assert "Every goal needs a photo" in i.last() and "mf:su:mode:honor" in ids(i.view())
     await press(bot, "mf:su:mode:honor")
     await press(bot, "mf:su:confirm")
     e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)

@@ -233,11 +233,11 @@ async def test_quote_for_the_week_on_the_review_and_the_card(bot):  # noqa: F811
     await press(bot, "mf:su:addm:habit", modal=True,
                 fields={"title": "Gym", "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
     i = await press(bot, "mf:su:review")
-    assert "Want a quote for the week?" in i.last() and "mf:su:quote" in ids(i.view())
+    assert "Quote:" not in i.last() and "mf:su:quote" in ids(i.view())      # the button says it
     i = await press(bot, "mf:su:quote")
     assert i.response.calls[0][1]["modal"].custom_id == "mf:su:quotem"
     i = await press(bot, "mf:su:quotem", modal=True, fields={"quote": "  Small   steps *every* day. "})
-    assert r"Your quote for the week: *Small steps \*every\* day.*" in i.last()
+    assert r"Quote: *Small steps \*every\* day.*" in i.last()
     i = await press(bot, "mf:su:confirm")
     eid = (await bot.repos.enrollments.for_member_week(GUILD, USER, WeekId(2027, 1))).id
     wd = await bot.tracker_svc.week_data(eid, bot.clock.now())
@@ -264,7 +264,7 @@ async def test_last_weeks_quote_button(bot):  # noqa: F811
     i = await press(bot, "mf:su:review")
     assert "mf:su:quoterep" in ids(i.view())
     i = await press(bot, "mf:su:quoterep")
-    assert "Your quote for the week: *Keep going.*" in i.last() and "mf:su:quoterep" not in ids(i.view())
+    assert "Quote: *Keep going.*" in i.last() and "mf:su:quoterep" not in ids(i.view())
     assert await bot.repos.members.quote(GUILD, USER, "2027-W01") == "Keep going."
 
 
@@ -368,9 +368,9 @@ async def test_monthly_goal_is_in_the_photo_list_and_keeps_the_choice(bot):  # n
     i = await press(bot, "mf:su:review")
     (sel,) = [x for x in i.view().children if getattr(x, "custom_id", "") == "mf:su:photo"]
     keys = {o.label: o.value for o in sel.options}
-    assert "📷 Phone calls" in keys and "Photo goals (2 of 2)" in i.last()
+    assert "📷 Phone calls" in keys and "Every goal needs a photo" in i.last()
     i = await press(bot, "mf:su:photo", values=[keys["📷 Gym"]])           # untick the monthly goal
-    assert "Photo goals (1 of 2):** Gym." in i.last()
+    assert "1 of 2 goals need a photo:** Gym\n" in i.last()
     await press(bot, "mf:su:confirm")
     eid = (await bot.repos.enrollments.for_member_week(GUILD, USER, WeekId(2027, 1))).id
     photo = {x.title: x.photo for x in await bot.repos.enrollments.goals(eid)}
