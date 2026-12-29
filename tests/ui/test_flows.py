@@ -478,6 +478,77 @@ async def test_proof_members_pick_which_goals_need_a_photo(bot):
     assert [g.title for g in ed.missing_proof()] == ["Gym"]        # Read was unticked: no photo asked
 
 
+async def two_goals(bot):
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:fresh")
+    for title in ("Gym", "Read"):
+        await press(bot, "mf:su:addm:habit", modal=True,
+                    fields={"title": title, "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
+    return await press(bot, "mf:su:review")
+
+
+async def test_no_photos_this_week_button(bot):
+    """Owner 2026-12-29: 📷 is on for every goal and easy to miss, so one tap on the Review step turns photos off."""
+    i = await two_goals(bot)
+    (b,) = [x for x in i.view().children if getattr(x, "custom_id", "") == "mf:su:mode:honor"]
+    assert (b.label, str(b.emoji)) == ("No photos this week", "🤝") and "Mode: 📷 Proof" in i.last()
+    i = await press(bot, "mf:su:mode:honor")
+    assert "Mode: 🤝 Honor (no photos)" in i.last() and "Photo goals" not in i.last()
+    assert "mf:su:photo" not in ids(i.view()) and "mf:su:confirm" in ids(i.view())
+    i = await press(bot, "mf:su:mode:proof")                        # changed their mind: the 📷 list is back
+    assert "Photo goals (2 of 2)" in i.last() and "mf:su:mode:honor" in ids(i.view())
+    await press(bot, "mf:su:mode:honor")
+    await press(bot, "mf:su:confirm")
+    e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
+    assert str(e.mode) == "honor"
+    ed = await bot.checkin_svc.open(e.id, USER, MON_9PM)
+    await bot.checkin_svc.mark(ed, [g.lineage_key for g in ed.goals], EntryStatus.DONE)
+    assert not ed.missing_proof() and not bot.checkin_svc.blockers(ed)
+    assert str((await bot.repos.members.prefs_for(GUILD, USER, W1.next())).mode) == "honor"      # it's remembered
+    assert str((await bot.repos.members.prefs_for(GUILD, USER, W1.prev())).mode) == "proof"      # not backwards
+
+
+async def test_photos_can_change_until_the_goals_lock(bot):
+    await two_goals(bot)
+    await press(bot, "mf:su:confirm")
+    e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
+    assert str(e.mode) == "proof"
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:editex")
+    await press(bot, "mf:su:mode:honor")
+    assert str((await bot.repos.enrollments.get(e.id)).mode) == "proof"      # like the goals: only on Confirm
+    await press(bot, "mf:su:confirm")
+    assert str((await bot.repos.enrollments.get(e.id)).mode) == "honor"
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:editex")
+    ed = await bot.checkin_svc.open(e.id, USER, MON_9PM)
+    await bot.checkin_svc.mark(ed, [g.lineage_key for g in ed.goals], EntryStatus.DONE)
+    bot.clock.set(MON_9PM)
+    await bot.checkin_svc.publish(ed)
+    await press(bot, "mf:su:mode:proof")                                     # an old screen, mid-week: no change
+    assert str((await bot.repos.enrollments.get(e.id)).mode) == "honor"
+    assert str((await bot.repos.members.prefs_for(GUILD, USER, W1)).mode) == "honor"
+
+
+async def test_no_photos_in_a_just_for_me_week(bot):
+    """A late joiner's solo week: the button counts for that week, even with a change waiting for the next one."""
+    wed = datetime(2027, 1, 6, 15, 0, tzinfo=UTC)
+    bot.clock.set(wed)
+    await bot.repos.members.set_prefs(GUILD, USER, "America/Chicago", Mode.PROOF, W1.next(), wed)
+    await press(bot, "mf:su:open", ephemeral=False)
+    await press(bot, "mf:su:solo")
+    await press(bot, "mf:su:fresh")
+    await press(bot, "mf:su:addm:habit", modal=True,
+                fields={"title": "Gym", "emoji": "", "group": "", "spec": "Mon-Fri", "description": ""})
+    i = await press(bot, "mf:su:review")
+    assert "Mode: 📷 Proof" in i.last()
+    i = await press(bot, "mf:su:mode:honor")
+    assert "Mode: 🤝 Honor (no photos)" in i.last()
+    await press(bot, "mf:su:confirm")
+    e = await bot.repos.enrollments.for_member_week(GUILD, USER, W1)
+    assert e.personal and str(e.mode) == "honor"
+
+
 async def test_rest_day_habits_keep_button_has_its_own_row(bot):
     """Owner 2026-12-20: on a phone the full first row cut "Keep & report later" to "Keep ...". Now the main button
     is alone on top, every row has at most 2 buttons, and Back is at the bottom."""

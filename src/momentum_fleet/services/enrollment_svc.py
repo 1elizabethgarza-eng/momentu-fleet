@@ -146,6 +146,7 @@ class EnrollmentService:
                 p = await self.r.drafts.load(guild_id, user_id, DRAFT_KIND, str(current))
                 if p and p.get("personal"):
                     week, personal, is_open, enrollment = current, True, True, None
+                    prefs = await self.r.members.prefs_for(guild_id, user_id, current) or prefs
         previous = await self.r.enrollments.latest_before(guild_id, user_id, week)
         theme = await self.theme_for(guild_id, week, now)
         settings = await self.r.guilds.get(guild_id)
@@ -311,6 +312,11 @@ class EnrollmentService:
         draft.goals = [replace(g, photo=g.lineage_key in keys) for g in draft.goals]
         return await self.save(ctx, draft, now)
 
+    async def set_mode(self, ctx: SetupContext, mode: enr.Mode, now: datetime) -> None:
+        """🤝 No photos this week / 📷 Use photos on the Review step (owner 2026-12-29). It joins the week on Confirm,
+        like the goals, and stays for the next weeks until they change it."""
+        await self.r.members.set_prefs(ctx.guild_id, ctx.user_id, ctx.timezone, mode, ctx.week, now)
+
     async def set_strict(self, ctx: SetupContext, draft: SetupDraft, strict: bool, now: datetime) -> SetupDraft:
         draft.strict = strict
         return await self.save(ctx, draft, now)
@@ -353,7 +359,8 @@ class EnrollmentService:
             if not ctx.can_edit:
                 raise SetupError("Your goals for this week are locked.")
             await self.r.enrollments.replace_goals(ctx.enrollment.id, draft.goals, ctx.enrollment.version, now,
-                                                   active_days=draft.active_days, strict=draft.strict)
+                                                   active_days=draft.active_days, strict=draft.strict,
+                                                   mode=ctx.mode)
             await self.discard(ctx)
             updated = await self.r.enrollments.get(ctx.enrollment.id)
             assert updated is not None

@@ -21,6 +21,9 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
    - **Proof**: share a photo for each 📷 goal you check off, in your channel, so the crew can see them. The bot doesn't check them.
      Every goal is 📷 unless you untick some in the **📷 Photo goals** dropdown on the Review step (Repeat Last Week keeps it).
    - **Honor**: your word is enough, no photos.
+     Setting your goals and don't want photos? On the Review step tap **🤝 No photos this week**, then confirm. It stays that way
+     the next weeks; **📷 Use photos** on the same step turns them back on. Once your goals lock (Monday noon or your
+     first check-in), it can't change that week: ask an admin.
    You can change these later with **/setup** (mode changes apply from your next week).
 
 ## Where things are

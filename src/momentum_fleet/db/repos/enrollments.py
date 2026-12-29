@@ -114,7 +114,8 @@ class EnrollmentRepo:
             )
 
     async def replace_goals(self, enrollment_id: int, goals: list[GoalDef], expected_version: int, now: datetime,
-                            active_days: frozenset[int] | None = None, strict: bool | None = None) -> None:
+                            active_days: frozenset[int] | None = None, strict: bool | None = None,
+                            mode: str | None = None) -> None:
         """Edit goal definitions (only allowed before anything is logged; the service checks the window)."""
         async with self.db.transaction():
             logged = await self.db.fetchone(
@@ -132,6 +133,8 @@ class EnrollmentRepo:
                                       (days_to_text(active_days), enrollment_id))
             if strict is not None:
                 await self.db.execute("UPDATE enrollment SET strict = ? WHERE id = ?", (int(strict), enrollment_id))
+            if mode is not None:
+                await self.db.execute("UPDATE enrollment SET mode = ? WHERE id = ?", (str(mode), enrollment_id))
 
     async def _bump(self, enrollment_id: int, expected_version: int, now: datetime) -> None:
         n = await self.db.execute_rowcount(

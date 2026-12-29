@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import discord
 
 from ..domain.calendar import WEEKDAY_NAMES, format_local, get_zone, registration_closes, registration_opens
+from ..domain.enrollment import Mode
 from ..domain.goals import ALL_DAYS, TYPE_LABELS, WEEKDAYS, GoalType, format_days
 from ..render.layout import clamp_page
 from ..render.setup_summary import SETUP_PAGE_SIZE, render_setup
@@ -556,7 +557,7 @@ async def review(bot, interaction, args) -> None:
     res, conflicts = bot.setup_svc.review(draft, ctx.max_goals)
     tz = get_zone(ctx.timezone)
     lines = [f"**Review · {ctx.week}**", f"{len(draft.goals)} goals · check-in days: {format_days(draft.active_days)}",
-             f"Mode: {ctx.mode.title()} · time zone {ctx.timezone}", "",
+             f"Mode: {MODE_LINE[ctx.mode]} · time zone {ctx.timezone}", "",
              ("Each active day, check in by **11:59 PM the same day** (your local time)." if draft.strict else
               "Each active day, check in by **noon the next day** (your local time)."),
              "Goal days and check-in days are separate: you can still work on flexible goals on rest days.", ""]
@@ -603,12 +604,30 @@ async def review(bot, interaction, args) -> None:
     c.button(v, "Quote for the week", c.cid("su", "quote"), emoji="✍️", row=2)     # optional (owner 2026-12-09)
     if not quote and await bot.repos.members.last_quote(ctx.guild_id, ctx.user_id, str(ctx.week)):
         c.button(v, "Last week's quote", c.cid("su", "quoterep"), emoji="🔁", row=2)
+    if ctx.enrollment is None or ctx.can_edit:   # owner 2026-12-29: every goal starts with 📷, easy to miss
+        to, label, emoji = ("honor", NO_PHOTOS, "🤝") if ctx.mode == "proof" else ("proof", "Use photos", "📷")
+        c.button(v, label, c.cid("su", "mode", to), emoji=emoji, row=4)
     c.button(v, "Back to goals", c.cid("su", "back"), emoji="↩️", row=4)
     await interaction.response.edit_message(embed=_embed(ctx, "\n".join(lines)), view=v)
 
 
+NO_PHOTOS = "No photos this week"
+MODE_LINE = {"proof": "📷 Proof", "honor": "🤝 Honor (no photos)"}
+
+
+@route("su", "mode")
+async def photos_on_or_off(bot, interaction, args) -> None:
+    ctx = await _ctx(bot, interaction)
+    if ctx.enrollment is not None and not ctx.can_edit:
+        raise UserFacingError("Your week is locked, so photos can't be changed now. Ask an admin if you need help. 🙂")
+    await _draft(bot, ctx)
+    await bot.setup_svc.set_mode(ctx, Mode(args[0]), bot.clock.now())
+    await review(bot, interaction, [])
+
+
 PHOTO_LINE = ("📷 **Photo goals ({n} of {total}):** {names}. A photo for each one when you check it off.\n"
-              "👇 To change them, open the **📷 list below** (tap the arrow) and untick the goals that don't need a photo.")
+              "👇 To change them, open the **📷 list below** (tap the arrow) and untick the goals that don't need a photo.\n"
+              "🤝 Don't want photos at all? Tap **No photos this week**.")
 QUOTE_LINE = "✍️ Your quote for the week: *{quote}*"
 
 
