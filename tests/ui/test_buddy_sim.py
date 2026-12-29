@@ -62,7 +62,7 @@ class Sim:
         self.bot = bot
         self.log: list[str] = []
         self.sent: list[tuple[int, str, str, datetime]] = []   # (member, kind, where, when)
-        self.seen: set[int] = set()
+        self.seen: dict[int, object] = {}     # keeps each message: a deleted one's id() could be reused
         self.problems: list[str] = []
         self.groups: dict[WeekId, list[tuple[tuple[int, ...], bool]]] = {}
         self.paired_at: dict[WeekId, datetime] = {}
@@ -80,7 +80,7 @@ class Sim:
                 for m in msgs:
                     if id(m) in self.seen or not m.content:
                         continue
-                    self.seen.add(id(m))
+                    self.seen[id(m)] = m
                     k = kind_of(m.content)
                     if not k:
                         continue
