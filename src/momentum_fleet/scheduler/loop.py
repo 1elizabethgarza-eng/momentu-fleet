@@ -45,6 +45,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 TICK_SECONDS = 60
 TEAM_LINES_EVERY = timedelta(hours=1)      # 🤝 Your crew / ⚓ Fleet lines on the goals cards
+QUIET_SWEEP_EVERY = timedelta(hours=1)
 PAUSE_SWEEP_EVERY = timedelta(minutes=10)   # On Pause category: how often pauses starting or ending are checked
 EDIT_DEBOUNCE = timedelta(seconds=30)
 PODCAST_ON = False            # the weekly voice-note call and invites (owner switched them off 2026-12-12)
@@ -67,6 +68,7 @@ class Worker:
         self._last_backup: date | None = None
         self._last_pause_sweep: datetime | None = None
         self._last_team_lines: datetime | None = None
+        self._last_quiet_sweep: datetime | None = None
         self._seen: dict[tuple[str, str], tuple[tuple, datetime]] = {}  # (kind, scope) -> (data signature, when)
         self.loop = tasks.loop(seconds=TICK_SECONDS)(self.tick)
         self.loop.error(self._on_error)
@@ -150,6 +152,11 @@ class Worker:
             await photo_sweep(bot)     # quick-goals photos go after 7 days
             from ..ui.watchers import refresh as refresh_watchers
             await refresh_watchers(bot)   # 👀 Watching from the Dock (only when turned on)
+        last = self._last_quiet_sweep
+        if last is None or not last <= now < last + QUIET_SWEEP_EVERY:
+            self._last_quiet_sweep = now
+            from ..ui.inactive import sweep as quiet_sweep
+            await quiet_sweep(bot)     # quiet members: a note, then the Inactive category, then off the list
         last = self._last_team_lines
         if s is not None and (last is None or not last <= now < last + TEAM_LINES_EVERY):
             self._last_team_lines = now
@@ -325,8 +332,6 @@ class Worker:
             self._last_backup = today
         except Exception:
             log.exception("Daily backup failed")
-        from ..ui.inactive import sweep
-        await sweep(self.bot)          # goals channels quiet for 14 days move to the Inactive category
 
     # ------------------------------------------------------------------ delivery
 
@@ -411,6 +416,9 @@ class Worker:
         if item.payload.get("channel"):   # missed check-ins and final warnings: always the member's goals channel
             return await notify.to_goals_channel(self.bot, int(item.payload["user_id"]), item.payload["content"],
                                                  item.payload.get("buttons", []))
+        if item.payload.get("loud"):      # about to lose their spot: this one rings (owner 2026-12-29)
+            return await notify.to_goals_channel(self.bot, int(item.payload["user_id"]), item.payload["content"],
+                                                 item.payload.get("buttons", []), silent=False)
         return await notify.send_private(self.bot, int(item.payload["user_id"]), item.payload["content"],
                                          item.payload.get("buttons", []),
                                          private_only=bool(item.payload.get("private_only")))

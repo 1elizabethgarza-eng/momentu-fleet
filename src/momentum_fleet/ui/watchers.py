@@ -1,7 +1,8 @@
 """👀 Watching from the Dock (owner request 2026-12-12).
 
 One message in its own channel (key ``watchers``), edited when it changes: people in the server who haven't joined
-the crew yet (no goals channel), by name, never pinged. Bots are left out.
+the crew yet (no goals channel) or went quiet for over a month (channel hidden, ui/inactive.py), by name, never pinged.
+Bots are left out.
 
 Off until both are done: the Server Members intent is switched on in the Discord Developer Portal and
 ``server_members = true`` is in [features], and a ``watchers`` channel is set with /admin configure.
@@ -25,18 +26,19 @@ log = logging.getLogger(__name__)
 
 KIND = "watchers"
 TITLE = "👀 **Watching from the Dock** · {n}"
-SUBTITLE = "-# In the server, not in the crew yet. Tap **Get Started** in read-rules to come aboard. ⚓"
+SUBTITLE = "-# In the server, not in the crew right now. Tap **Get Started** in {start} to come aboard. ⚓"
 NOBODY = "Everyone in the server is in the crew. 🎉"
 
 
-def render(names: list[str], limit: int = CONTENT_MAX) -> str:
-    lines = [TITLE.format(n=len(names)), SUBTITLE]
+def render(names: list[str], limit: int = CONTENT_MAX, start: int = 0) -> str:
+    lines = [TITLE.format(n=len(names)), SUBTITLE.format(start=f"<#{start}>" if start else "start-here")]
     lines += [" · ".join(names)] if names else [NOBODY]
     return split_text(lines, limit)[0]       # one message; a very long list is cut at the end
 
 
 async def watcher_names(bot: MomentumBot, guild: discord.Guild) -> list[str]:
-    crew = {m.user_id for m in await bot.repos.members.list_bound(guild.id)}
+    crew = {m.user_id for m in await bot.repos.members.list_bound(guild.id)
+            if not await bot.repos.messages.hidden_channel(guild.id, m.user_id, m.personal_channel_id)}
     people = [m for m in guild.members if not m.bot and m.id not in crew]
     return sorted((discord.utils.escape_markdown(m.display_name) for m in people), key=str.lower)
 
@@ -50,7 +52,7 @@ async def refresh(bot: MomentumBot) -> bool:
         guild = bot.get_guild(bot.cfg.guild.guild_id)
         if s is None or guild is None or not s.channel(KIND):
             return False
-        text = render(await watcher_names(bot, guild))
+        text = render(await watcher_names(bot, guild), start=s.channel("read_rules"))
         h = notify.content_hash([text])
         seen = await bot.repos.renders.get(s.guild_id, KIND, "main")
         ref = await bot.repos.messages.get(s.guild_id, KIND, "main")

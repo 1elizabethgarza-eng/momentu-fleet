@@ -43,3 +43,12 @@ async def test_off_unless_turned_on(live):
     live.cfg = dataclasses.replace(live.cfg, server_members=False)
     assert not await watchers.refresh(live) and posts(live, DOCK) == []
     assert make_intents().members is False and make_intents(server_members=True).members is True
+
+
+async def test_points_to_start_here(live):
+    s = await live.repos.guilds.get(GUILD)
+    s.channels["read_rules"] = 4242
+    await live.repos.guilds.save(s, live.clock.now())
+    assert await watchers.refresh(live)
+    assert "**Get Started** in <#4242>" in posts(live, DOCK)[0].content
+    assert "in start-here to" in watchers.render([])

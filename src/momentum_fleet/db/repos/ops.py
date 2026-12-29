@@ -108,6 +108,9 @@ class PauseRepo:
         return _pause(row) if row else None
 
 
+HIDDEN = "goals_hidden"    # message_ref row per member whose goals channel is off the crew's list (ui/inactive.py)
+
+
 class MessageRefRepo:
     def __init__(self, db: Database) -> None:
         self.db = db
@@ -134,6 +137,11 @@ class MessageRefRepo:
         async with self.db.transaction():
             await self.db.execute("DELETE FROM message_ref WHERE guild_id = ? AND kind = ? AND scope_key = ?",
                                   (guild_id, kind, scope_key))
+
+    async def hidden_channel(self, guild_id: int, user_id: int, channel_id: int | None) -> bool:
+        """This very channel was hidden after a quiet month (a new channel starts clean)."""
+        ref = await self.get(guild_id, HIDDEN, str(user_id))
+        return ref is not None and ref[0] == channel_id
 
     async def scope_for_channel(self, guild_id: int, kind: str, channel_id: int) -> str | None:
         """Reverse lookup: which scope (e.g. week) a stored channel (e.g. a thread) belongs to."""

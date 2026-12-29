@@ -221,7 +221,7 @@ It's posted with the name and picture of whoever starts it; when others join, th
 ## Pause / vacation
 
 Use the **Pause** button in **start-here│pause** or **/pause** to plan a break, and **/resume** to end it early. While
-you're paused, your goals channel moves to the On Pause / Vacation section and returns to its spot when you're back. Quiet for 14 days without a pause? It moves to Inactive and comes back at the bottom when you join a week.
+you're paused, your goals channel moves to the On Pause / Vacation section and returns to its spot when you're back. Quiet for 13 days without a pause? You get a private note, and a day later your channel moves to Inactive. After 30 days you get one last note, and a week later the channel leaves the crew's list (only you and the owner see it). Nothing is deleted: set your goals (a week or **Just for me**) and it comes back at the bottom. Checking in, quick goals or writing in your channel all count as active.
 
 ## Mondays: weekly results
 

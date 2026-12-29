@@ -87,7 +87,11 @@ async def one_channel(bot: MomentumBot) -> bool:
     return bool(s and s.channel("weekly_leaderboard") and s.channel("new_week_goals") == s.channel("weekly_leaderboard"))
 
 
-def board_text(week: WeekId, people: Joined, theme=None) -> str:
+# The Sunday ping also reaches people without a channel; this is their way in (owner 2026-12-29).
+NEW_HERE = "👋 **New here?** Tap **Get Started** in <#{start}>"
+
+
+def board_text(week: WeekId, people: Joined, theme=None, start: int = 0) -> str:
     """The Who's In list in weekly-leaderboard (owner request 2026-12-07): who joined this week's challenge, so
     members can see who their buddy may be. Plain text, edited in place as people join. With ``theme`` it also is the
     sign-up post."""
@@ -96,7 +100,8 @@ def board_text(week: WeekId, people: Joined, theme=None) -> str:
         crew = "Be the first to sign up! ⚓" if n == 0 else f"⚓ **{n} signed up so far**"
         return "\n".join([f"## 🤝 Sign-up is open! · Week {week.iso_week}",
                           f"{theme.square} **{theme.name}**: *{theme.quote}*",
-                          "Join by **Monday 11:59 AM**, your local time.", crew])
+                          "Join by **Monday 11:59 AM**, your local time.", crew,
+                          *([NEW_HERE.format(start=start)] if start else [])])
     boats = boats_line(len(people))
     head = [f"🤝 **WHO'S IN THIS WEEK · {week.short}**",
             "Everyone who joined this week's challenge. Your boat-mates come from this list."]
@@ -117,7 +122,8 @@ async def refresh_board(bot: MomentumBot, week: WeekId, ping: bool = False) -> N
             if await one_channel(bot):
                 theme = await bot.setup_svc.theme_for(gid, week, bot.clock.now(), freeze=True)
                 kw = {"view": setup_panel_view()}
-            text = board_text(week, await joined(bot, week), theme)
+            s = await bot.repos.guilds.get(gid)
+            text = board_text(week, await joined(bot, week), theme, s.channel("read_rules") if s else 0)
             ref = await bot.repos.messages.get(gid, BOARD_REF, str(week))
             if ref is not None and not ping:
                 try:
@@ -126,7 +132,6 @@ async def refresh_board(bot: MomentumBot, week: WeekId, ping: bool = False) -> N
                     return                   # an edit never notifies anyone
                 except (discord.NotFound, KeyError):
                     pass                     # someone deleted it: post a new one
-            s = await bot.repos.guilds.get(gid)
             cid = s.channel("weekly_leaderboard") if s else 0
             if not cid:
                 return

@@ -169,6 +169,7 @@ async def confirm_route(bot, interaction, args) -> None:
     from .notify import delete_sent_prefix
     gid = interaction.guild_id or bot.cfg.guild.guild_id
     await delete_sent_prefix(bot, interaction.user.id, f"reg:{gid}:{interaction.user.id}:")   # Sunday reminder: done
+    await delete_sent_prefix(bot, interaction.user.id, f"quiet:{gid}:{interaction.user.id}:")
     await interaction.response.edit_message(
         content=f"✅ Pause saved: {describe(start, ret)}.{note}", view=None)
 

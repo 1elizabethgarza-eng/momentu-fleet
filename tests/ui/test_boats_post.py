@@ -128,3 +128,12 @@ async def test_two_channels_still_work_as_before(bot):  # noqa: F811
     assert "SET YOUR WEEKLY GOALS" in card.embed.description and not listing.view
     await tick_at(bot, chi(2027, 1, 4, 13))
     assert boats(bot) and listing not in posts(bot) and card in posts(bot, SETUP)
+
+
+async def test_the_sign_up_post_shows_new_people_the_way_in(bot):  # noqa: F811
+    """Owner 2026-12-29: the Sunday ping reaches people who don't have a channel yet."""
+    await one_channel(bot)
+    await bot.admin_svc.set_channel(GUILD, OWNER, "read_rules", 4242, SUN_9AM)
+    await post_setup_panel(bot, W1)
+    [m] = posts(bot)
+    assert m.content.endswith("👋 **New here?** Tap **Get Started** in <#4242>")

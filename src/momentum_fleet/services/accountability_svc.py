@@ -198,6 +198,8 @@ class AccountabilityService:
             today = local_date(now, tz)
             if today.weekday() != 6:
                 continue
+            if await self.r.messages.hidden_channel(self.guild_id, m.user_id, m.personal_channel_id):
+                continue                      # quiet for over a month: only the crew's Sunday post (ui/inactive.py)
             week = WeekId.of(today + timedelta(days=1))
             week_prefs = await self.r.members.prefs_for(self.guild_id, m.user_id, week) or prefs
             tz = get_zone(week_prefs.timezone)
