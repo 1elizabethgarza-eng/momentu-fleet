@@ -90,7 +90,8 @@ async def post_both(bot: MomentumBot, user_id: int, content: str) -> int:
 
 async def post_note(bot: MomentumBot, user_id: int, sender: int, note: str) -> int:
     """A note to a boat-mate, in their channel for everyone, with the writer's own name and picture (owner
-    2026-12-28). Only the boat-mate is tagged. The bot posts it when Discord refuses."""
+    2026-12-28). Only the boat-mate is tagged, without a sound: it may be night
+    there. The bot posts it when Discord refuses."""
     from ..texts import buddies as txt
     from . import as_member
     gid = bot.cfg.guild.guild_id
@@ -99,11 +100,11 @@ async def post_note(bot: MomentumBot, user_id: int, sender: int, note: str) -> i
     except NoChannelError as exc:
         raise SkipDelivery(str(exc)) from exc
     allowed = discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(id=user_id)])
-    msg = await as_member.send(bot, channel, gid, sender, allowed_mentions=allowed,
+    msg = await as_member.send(bot, channel, gid, sender, allowed_mentions=allowed, silent=True,
                                content=txt.NOTE_POST.format(buddy=f"<@{user_id}>", note=note))
     if msg is None:
         msg = await channel.send(txt.NOTE_POST_BY_BOT.format(sender=mention(sender), buddy=f"<@{user_id}>", note=note),
-                                 allowed_mentions=allowed)
+                                 allowed_mentions=allowed, silent=True)
     return msg.id
 
 

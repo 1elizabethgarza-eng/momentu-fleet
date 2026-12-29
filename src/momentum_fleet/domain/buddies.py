@@ -21,6 +21,7 @@ from .calendar import WeekId, local_instant
 
 PAIRING_TIME = time(13, 0)          # one hour after registration closes (Monday 11:59 AM)
 TURN_TIME = time(18, 0)             # ⚓ Your day on deck, 6 PM local (owner 2026-12-28)
+TURN_LATEST_TIME = time(21, 0)      # it makes a sound: never sent later than 9 PM, or that turn is skipped
 TURN_GONE_TIME = time(21, 0)        # an unused turn clears itself the next day at 9 PM
 # Two days each; Sunday stays free. Boats of two only use the first two pairs, so never the weekend.
 TURN_DAYS = ((0, 3), (1, 4), (2, 5))
@@ -70,6 +71,10 @@ def pairing_instant(week: WeekId, zones: Iterable[ZoneInfo]) -> datetime | None:
 
 def turn_starts(week: WeekId, weekday: int, tz: ZoneInfo) -> datetime:
     return local_instant(week.monday + timedelta(days=weekday), TURN_TIME, tz)
+
+
+def turn_latest(week: WeekId, weekday: int, tz: ZoneInfo) -> datetime:
+    return local_instant(week.monday + timedelta(days=weekday), TURN_LATEST_TIME, tz)
 
 
 def turn_ends(week: WeekId, weekday: int, tz: ZoneInfo) -> datetime:

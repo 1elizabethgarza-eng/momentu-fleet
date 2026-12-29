@@ -311,14 +311,15 @@ class BuddyService:
 
     async def queue_weekly(self, week: WeekId, now: datetime) -> int:
         """⚓ Your day on deck: at 6 PM on their two days, one boat-mate at a time gets the buttons to cheer on the
-        others. It deletes itself once everyone got something, else the next day at 9 PM."""
+        others. It deletes itself once everyone got something, else the next day at 9 PM. After an
+        outage a turn that would arrive past 9 PM is skipped: it makes a sound, and the crew lives in many time zones."""
         n = 0
         for g in await self.r.buddies.groups(self.guild_id, week):
             if len(g.members) < 2:
                 continue
             for u, days in (await self.turns(week, g.members)).items():
                 tz = await self._tz(week, u)
-                day = next((d for d in days if rules.turn_starts(week, d, tz) <= now < rules.turn_ends(week, d, tz)), None)
+                day = next((d for d in days if rules.turn_starts(week, d, tz) <= now < rules.turn_latest(week, d, tz)), None)
                 if day is None or await self.r.outbox.get(self.deck_key(week, u, day)):
                     continue
                 e = await self._enrollment(week, u)
@@ -330,8 +331,8 @@ class BuddyService:
                 buttons = [[ch.button, f"mf:bd:dk:{week}:{u}:{day}:{kind}"] for kind, ch in txt.DECK_CHEERS.items()]
                 buttons += [[txt.NOTE_BUTTON, f"mf:bd:nt:{week}:{u}:{day}"], [txt.CLOSE_BUTTON, f"mf:msg:skip:{u}"]]
                 text = (txt.DECK_HUMP_DAY if day == 2 else "") + txt.DECK
-                if await self._queue(key, u, text, now, not_after=gone, week=week, buttons=buttons,
-                                     extra={"boat": [m for m in g.members if m != u]}):
+                if await self._queue(key, u, text, now, not_after=rules.turn_latest(week, day, tz), week=week,
+                                     buttons=buttons, extra={"boat": [m for m in g.members if m != u]}):
                     n += 1
                     await self.r.outbox.enqueue(dedupe_key=f"{key}:del", kind="delete_msg", guild_id=self.guild_id,
                                                 payload={"user_id": u, "keys": [key]}, due=gone, now=now)

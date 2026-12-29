@@ -306,6 +306,19 @@ async def test_high_five_is_private_until_it_is_sent_back(bot):
     assert len(channel_texts(bot, first)) == n
 
 
+async def test_a_turn_never_arrives_late_at_night(bot):
+    """It makes a sound: after an outage, a turn past 9 PM is skipped, and the next one comes on its day."""
+    await tick_at(bot, chi(2027, 1, 4, 13))
+    one, two = [u for u, d in (await on_deck(bot)).items() if d == (0, 3)]
+    for when in (chi(2027, 1, 4, 21), chi(2027, 1, 5, 3), chi(2027, 1, 5, 17)):
+        await tick_at(bot, when)
+        assert not deck_msgs(bot, one) and not deck_msgs(bot, two)
+    for d in (4, 5, 6, 7):
+        await report(bot, one, date(2027, 1, d), chi(2027, 1, d, 23))
+    await tick_at(bot, chi(2027, 1, 7, 20, 59))
+    assert deck_msgs(bot, one)
+
+
 async def test_known_names_are_bold_once(bot, monkeypatch):
     await tick_at(bot, chi(2027, 1, 4, 13))
     first = next(u for u, d in (await on_deck(bot)).items() if d == (0, 3))
@@ -370,7 +383,7 @@ async def test_notes_are_public_in_the_boat_mates_channel(tmp_path, monkeypatch)
         assert i.last() == txt.NOTED.format(channels=f"<#{500 + x}>") and deck_msgs(b, me)     # y still waits: it stays
         [note] = b.channels[500 + x].messages.values()
         assert (note.username, note.avatar_url) == ("Me", "https://cdn/me.png")
-        assert note.content == f"✍️ <@{x}> Go @everyone!" and not note.view
+        assert note.content == f"✍️ <@{x}> Go @everyone!" and not note.view and note.silent
         m = note.allowed_mentions
         assert [u.id for u in m.users] == [x] and not m.everyone and not m.roles
         drop = f"mf:bd:nd:{W1}:{me}:0:{x}"
@@ -384,7 +397,8 @@ async def test_notes_are_public_in_the_boat_mates_channel(tmp_path, monkeypatch)
         assert box.custom_id == f"note{y}" and box.required
         await press(b, submit, me, modal=True, fields={f"note{y}": "Hi"})      # Discord refuses there: the bot posts it
         [note] = b.channels[500 + y].messages.values()
-        assert note.content == f"✍️ **Me** wrote to <@{y}>:\n> Hi" and [u.id for u in note.allowed_mentions.users] == [y]
+        assert note.content == f"✍️ **Me** wrote to <@{y}>:\n> Hi" and note.silent
+        assert [u.id for u in note.allowed_mentions.users] == [y]
         assert (await press(b, f"mf:bd:nd:{W1}:{me}:0:{y}", me)).last() == txt.NOTE_DELETED
         assert not b.channels[500 + y].messages and not deck_msgs(b, me)
         assert (await press(b, submit, me, modal=True, fields={f"note{y}": "More"})).last() == txt.ALREADY
