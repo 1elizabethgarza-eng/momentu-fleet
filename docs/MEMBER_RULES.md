@@ -3,7 +3,7 @@
 *You don't have to be perfect. You just have to show up.*
 
 1. **Join each week, if you want.** Registration is open from Sunday 12:00 AM to Monday 11:59 AM, your local
-   time, in **new-week-goals**. Joining is always your choice. Sunday is sign-up day; your week starts Monday
+   time, with **Set Up My Week** in **this-week** or on your goals card. Joining is always your choice. Sunday is sign-up day; your week starts Monday
    (eager to get going Sunday? Use **quick-goals** for that day). Missed sign-up? **Set Up My Week** offers a
    🌱 just-for-me week: your own tracker and check-ins for the rest of the week, outside the challenge (no results,
    buddy, reminders or strikes).

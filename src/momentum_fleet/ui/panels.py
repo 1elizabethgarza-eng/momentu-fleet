@@ -43,6 +43,13 @@ async def post_setup_panel(bot: MomentumBot, week: WeekId) -> int:
     cid = s.channel("new_week_goals") if s else 0
     if not cid:
         raise NoChannelError("new_week_goals channel is not configured (/admin configure).")
+    from .join_roll import BOARD_REF, one_channel, refresh_board
+    if await one_channel(bot):              # #this-week: the Who's In list is the sign-up post (owner 2026-12-28)
+        await refresh_board(bot, week)
+        ref = await bot.repos.messages.get(s.guild_id, BOARD_REF, str(week))
+        if ref is None:
+            raise NoChannelError(f"The Who's In list for {week} could not be posted.")
+        return ref[1]
     channel = bot.get_channel(cid) or await bot.fetch_channel(cid)
     theme = await bot.setup_svc.theme_for(s.guild_id, week, bot.clock.now(), freeze=True)
     from .join_roll import joined
@@ -50,6 +57,5 @@ async def post_setup_panel(bot: MomentumBot, week: WeekId) -> int:
                              view=setup_panel_view(),
                              allowed_mentions=NO_MENTIONS)
     await bot.repos.messages.put(s.guild_id, "setup_panel", str(week), msg.channel.id, msg.id, bot.clock.now())
-    from .join_roll import refresh_board
     await refresh_board(bot, week)          # Sunday: the Who's In list appears in weekly-leaderboard too
     return msg.id

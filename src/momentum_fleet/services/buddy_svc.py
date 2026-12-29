@@ -216,6 +216,10 @@ class BuddyService:
                 # Owner 2026-12-14: no buttons on the Monday post; boats are changed by admins only.
                 await self._queue(key, u, await self.pairing_text(week, u, others, g.strict), now, not_after=end,
                                   week=week)
+        if any(len(g.members) > 1 for g in stored):     # ⛵ the boats, for the whole crew (owner 2026-12-28)
+            await self.r.outbox.enqueue(dedupe_key=f"boats:{self.guild_id}:{week}", kind="boats_post",
+                                        guild_id=self.guild_id, payload={"week": str(week)}, due=now, now=now,
+                                        not_after=end)
         return stored
 
     # ------------------------------------------------------------------ mid-week departures

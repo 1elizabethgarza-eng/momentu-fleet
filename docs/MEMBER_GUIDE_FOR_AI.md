@@ -23,19 +23,27 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
    - **Honor**: your word is enough, no photos.
    You can change these later with **/setup** (mode changes apply from your next week).
 
+## Where things are
+
+- **Home**: **start-here│pause** (rules, Get Started, and the Pause button) and **main-board** (chat and wins).
+- **Daily**: **quick-goals** (today's goals together) and **who-checked-in**. Your own check-ins are in your own channel.
+- **Weekly**: **this-week** (who's in, the boats, Monday's results) and **week-totals-and-review** (the reviews).
+- **Anytime**: **meet-the-crew**, **real-fun-things** and **treasure-map**.
+
 ## Joining a week
 
 - The week runs **Monday to Sunday**.
-- Sign-up is **Sunday 12:00 AM to Monday 11:59 AM**, your local time. Set your goals in **new-week-goals**
-  (or with **/weekly-setup**).
+- Sign-up is **Sunday 12:00 AM to Monday 11:59 AM**, your local time. Tap **⚓ Set Up My Week** on your goals card, in
+  💌 My reminders on Sunday, or in **this-week** (or use **/weekly-setup**).
 - Your goals card appears in your channel as soon as you confirm. Check-ins open Monday.
-- **Change your goals** until Monday noon (only before your first check-in): in **new-week-goals** tap
+- **Change your goals** until Monday noon (only before your first check-in): tap
   **⚓ Set Up My Week** again, then **✏️ Edit Goals**. Fix a goal, or tap **🧹 Clean up** to remove several goals
   or categories at once (or **Clear all goals** to start fresh; removing a category keeps its goals). When done, tap
   **✅ Review & Confirm** again. **➕ Category** makes a heading (like Morning Routine) to sort your goals under. **Discard Draft** throws away changes you haven't confirmed.
-- **Who's In**: the weekly-leaderboard channel lists everyone who joined, each with their personal emoji and a
-  link to their goals channel, plus the **⛵ potential boats this week** (for example "2 boats of 2 people").
-  It's an estimate: boats are set Monday around 1 PM.
+- **Who's In**: from Sunday, **this-week** lists everyone who joined, each with their personal emoji and a link to their
+  goals channel, plus the **⛵ potential boats this week** (for example "2 boats of 2 people"). It's an estimate.
+- **⛵ This week's boats**: Monday around 1 PM one post in **this-week** shows every boat and who's on it. It tags the
+  people on a boat (not those who turned Crew pings off) and takes the place of the Who's In list.
 - Want to get going on Sunday? Use **quick-goals** that day.
 - **Missed sign-up?** Tap **Set Up My Week** and choose a 🌱 **just-for-me week**: your own tracker for the rest of
   the week. It doesn't count in the challenge results, buddies or reminders.
@@ -196,12 +204,12 @@ It's posted with the name and picture of whoever starts it; when others join, th
 
 ## Pause / vacation
 
-Use the **pause-vacation-button** channel or **/pause** to plan a break, and **/resume** to end it early. While
+Use the **Pause** button in **start-here│pause** or **/pause** to plan a break, and **/resume** to end it early. While
 you're paused, your goals channel moves to the On Pause / Vacation section and returns to its spot when you're back. Quiet for 14 days without a pause? It moves to Inactive and comes back at the bottom when you join a week.
 
 ## Mondays: weekly results
 
-Every Monday after noon the weekly-leaderboard gets two posts, each starting with a big **Week N** and one picture:
+Every Monday after noon **this-week** gets two posts, each starting with a big **Week N** and one picture:
 
 1. **Momentum Crew Progress**: everyone with goals, with their progress on their own weekly goals and the +/- change
    from their last week. ⛵ marks who made the challenge, and medals go by level to them: 🥇 90%+, 🥈 80%+,
@@ -216,7 +224,7 @@ Every Monday after noon the weekly-leaderboard gets two posts, each starting wit
 When you check in for the last day of your week, a small "🏁 Week N done!" message with your totals appears in
 **💌 My reminders**, with **📝 Write my review**. Four short questions: what went well, the best moment of your
 week, what was hardest, and your focus for next week. **Answer at least one; one sentence is enough.** You can add
-a photo (optional). It's posted quietly in **weekly-totals-and-review** as a card with your picture, each goal with
+a photo (optional). It's posted quietly in **week-totals-and-review** as a card with your picture, each goal with
 its total and your %, so share only what you want the crew to see. Anyone can reply under a card, in writing or with
 a voice message (Discord's mic button). Posting it clears that message.
 **It comes before your new goals (required):** look back first, then plan. If you were in last week's challenge and

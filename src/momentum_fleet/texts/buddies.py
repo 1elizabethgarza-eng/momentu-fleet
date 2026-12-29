@@ -30,6 +30,11 @@ GOALS_HEADER = "**{name}'s goals**"
 GOALS_MORE = "…and {n} more in their channel."
 NO_GOALS = "_(goals not available)_"
 BIG_WHY_OF = "💭 Their big why: *{why}*"
+# The Monday post for the whole crew (owner 2026-12-28)
+BOATS_READY = "## ⛵ This week's boats are ready! · {week}"
+BOATS_HINT = "-# Find your boat and say hi to your crew mates! 👋"
+MISSED_SIGN_UP = "Missed sign-up?"
+
 SOLO_WEEK = (
     "🤝 **Accountability buddies this week**\n"
     "You're the only member this week, so there's no buddy to pair you with. You've still got this! 💪"

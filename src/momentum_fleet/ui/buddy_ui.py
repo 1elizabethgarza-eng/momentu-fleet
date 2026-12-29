@@ -322,6 +322,8 @@ async def admin_confirm(bot, interaction, args) -> None:
     except BuddyError as exc:
         raise UserFacingError(str(exc)) from None
     await _edit_or_reply(interaction, "✅ Done. " + " ".join(plan.lines[:1]))
+    from .boats_post import refresh
+    await refresh(bot, week)
     for item in await bot.repos.outbox.by_status(bot.cfg.guild.guild_id, "pending", limit=50):
         if item.kind == "buddy" and item.next_attempt_utc <= now:
             await bot.worker.deliver(item.dedupe_key)

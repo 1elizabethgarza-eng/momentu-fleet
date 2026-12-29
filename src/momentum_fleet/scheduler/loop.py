@@ -344,7 +344,7 @@ class Worker:
             "leaderboard_post": self._leaderboard_post, "buddy": self._buddy, "voice_call": self._voice_call,
             "pod_invite": self._pod_invite, "reminder": self._reminder, "qg_due": self._quick_due,
             "reminder_panel": self._reminder_panel, "monthly": self._monthly,
-            "delete_msg": self._delete_msg,
+            "delete_msg": self._delete_msg, "boats_post": self._boats_post,
         }
         try:
             handler = handlers.get(item.kind)
@@ -461,6 +461,10 @@ class Worker:
         if await self.bot.repos.enrollments.get(eid) is None:
             raise NoChannelError(f"enrollment {eid} no longer exists")
         return await self.bot.publisher.publish_tracker(eid)
+
+    async def _boats_post(self, item: OutboxItem) -> int:
+        from ..ui.boats_post import post
+        return await post(self.bot, WeekId.parse(item.payload["week"]))
 
     async def _setup_panel(self, item: OutboxItem) -> int:
         from ..ui.panels import post_setup_panel
