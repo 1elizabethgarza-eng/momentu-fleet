@@ -12,6 +12,7 @@ The punitive part (a Strict member losing their buddy after a miss) is only logg
 from __future__ import annotations
 
 import logging
+from calendar import day_name
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 
@@ -134,7 +135,8 @@ class BuddyService:
         for b in buddies:
             m = await self.r.members.get(self.guild_id, b)
             links.append(f"<#{m.personal_channel_id}>" if m and m.personal_channel_id else mention(b))
-        lines = [txt.PAIRED.format(buddies=names(buddies))]
+        days = (await self.turns(week, tuple(sorted([user_id, *buddies]))))[user_id]
+        lines = [txt.PAIRED.format(buddies=names(buddies), days=" and ".join(day_name[d] for d in days))]
         if strict:
             lines.append(txt.PAIRED_STRICT)
         lines.append(txt.PAIRED_HINT.format(channels=joined(links, "their channel")))

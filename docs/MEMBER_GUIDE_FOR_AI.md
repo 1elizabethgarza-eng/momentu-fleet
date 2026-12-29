@@ -134,8 +134,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 - Every Monday around **1 PM** you're put on a boat of **three** (two only when the numbers don't divide evenly)
   from that week's members: "⛵ Welcome aboard! This week you're rowing with …". The post has no buttons.
-  It explains that the boat's % is the average of everyone's progress on their own weekly goals (not how many
-  check-ins), and that boats are ranked by it. A small gray line suggests saying hi in their channel; it's optional.
+  It tells you your two days on deck, and that the boat's % is the average of everyone's progress on their own weekly goals (not how many
+  check-ins). Boats are ranked by it. A small gray line suggests saying hi in their channel; it's optional.
 - Tap **⛵ My Boat** on your card any day to see your boat-mates' goals and big why.
 - Say hi or cheer each other on in your channels, any day of the week. It's never required.
 - **⚓ Your day on deck**: each boat-mate gets two days a week to cheer on the boat, and nobody shares a day. Boats of three:
