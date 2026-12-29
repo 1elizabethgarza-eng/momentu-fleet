@@ -22,7 +22,6 @@ if TYPE_CHECKING:
 
 P = discord.ButtonStyle.primary
 S = discord.ButtonStyle.success
-D = discord.ButtonStyle.danger
 
 
 def _gid(bot: MomentumBot, interaction: discord.Interaction) -> int:
@@ -48,8 +47,8 @@ def pause_modal(editing: int = 0, start: str = "", ret: str = "") -> discord.ui.
 
 DAYS_SHOWN = 25          # Discord shows 25 options at most
 NOT_SURE = "open"        # "Not sure yet": the pause runs until they tap I'm back (stored as the longest pause)
-PICK_START = "🏝️ **Plan a pause.** Pick your first day off."
-PICK_BACK = "🏝️ First day off: **{start}**. When are you back?"
+PICK_START = "⏸️ **Plan a pause.** Pick your first day off."
+PICK_BACK = "⏸️ First day off: **{start}**. When are you back?"
 
 
 def open_ended(start: date, ret: date) -> bool:
@@ -213,13 +212,14 @@ async def decide_route(bot, interaction, args) -> None:
 
 def pause_panel_view() -> discord.ui.View:
     v = c.view(timeout=None)
-    c.button(v, "Plan a Pause", c.cid("pz", "open"), style=D, emoji="🏝️")
+    # Gray, so the yellow ⏸️ stands out; the same emoji is in the channel's name (owner 2026-12-29).
+    c.button(v, "Plan a Pause", c.cid("pz", "open"), emoji="⏸️")
     c.button(v, "I'm back", c.cid("pz", "back"), style=S)
     return v
 
 
 PAUSE_PANEL_TEXT = (
-    "🏝️ **Pause / Vacation**\n"
+    "⏸️ **Pause / Vacation**\n"
     "Going away? Plan a pause privately. Weeks you haven't joined are skipped with no reminders, and on your "
     "return date you'll get one private welcome-back message. Joining again is always your choice."
 )

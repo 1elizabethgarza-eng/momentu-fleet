@@ -12,7 +12,7 @@ from test_phase3_flows import SUN_9AM, chi, make_bot
 
 from momentum_fleet.domain.calendar import WeekId
 from momentum_fleet.domain.enrollment import Mode
-from momentum_fleet.ui import inactive, watchers
+from momentum_fleet.ui import inactive, pause_ui, watchers
 
 GOALS, QUIET, PAUSED = 3001, 3002, 3003
 
@@ -270,3 +270,9 @@ async def test_on_pause_off_until_configured(bot):
     await pause(bot, "2027-01-05", "2027-01-08")
     bot.clock.set(chi(2027, 1, 6, 9))
     assert await inactive.pause_sweep(bot) == 0 and bot.personal.category_id == GOALS
+
+
+def test_the_pause_button_matches_the_channel_name():
+    plan, back = pause_ui.pause_panel_view().children
+    assert (plan.emoji.name, plan.label, plan.style) == ("⏸️", "Plan a Pause", discord.ButtonStyle.secondary)
+    assert back.style is discord.ButtonStyle.success and pause_ui.PAUSE_PANEL_TEXT.startswith("⏸️")

@@ -49,7 +49,7 @@ NOT_YOUR_TRACKER = "This tracker belongs to another member — only they can upd
 NOT_ADMIN = "This command is for Momentum Crew admins."
 
 REGISTRATION_REMINDER = "⚓ **{week}** is open until {closes}"
-PLAN_A_PAUSE = "🏝️ Plan a Pause"
+PLAN_A_PAUSE = "⏸️ Plan a Pause"
 SET_UP_MY_WEEK = "Set Up My Week"
 REMINDER_DATE_LINE = "Check-in date: **{date}**"
 # Added to the daily reminder when the member already has one missed check-in in a row (normal mode only).

@@ -6,4 +6,4 @@ FIRST_GOALS = ("👋 **Want help picking your first goals?** Tomorrow your chann
                "lose your spot on the list.\nOne small goal is enough to keep it:")
 LAST_NOTE = ("⚓ **It's been a month!** In a week your channel leaves the channel list, and you'll be on the dock with "
              "the others.\n**Nothing gets deleted.** Come back whenever you want, just set your goals:")
-SET_GOALS, PAUSE = "🎯 Set my goals", "🏝️ Take a pause"
+SET_GOALS, PAUSE = "🎯 Set my goals", "⏸️ Take a pause"
