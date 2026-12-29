@@ -240,8 +240,8 @@ Every Monday after noon **this-week** gets two pictures:
 When you check in for the last day of your week, a small "🏁 Week N done!" message with your totals appears in
 **💌 My reminders**, with **📝 Write my review**. Four short questions: what went well, the best moment of your
 week, what was hardest, and your focus for next week. **Answer at least one; one sentence is enough.** You can add
-a photo (optional). It's posted quietly in **week-totals-and-review** as a card with your picture, each goal with
-its total and your %, so share only what you want the crew to see. Anyone can reply under a card, in writing or with
+a photo (optional). It's posted quietly in **week-totals-and-review** as a card with your picture, your week's %
+in big letters (aim for 70% or more) and each goal with its total, so share only what you want the crew to see. Anyone can reply under a card, in writing or with
 a voice message (Discord's mic button). Posting it clears that message.
 **It comes before your new goals (required):** look back first, then plan. If you were in last week's challenge and
 haven't written it, the bot asks for it when you open **⚓ Set Up My Week** from Sunday on. After you post it, tap
