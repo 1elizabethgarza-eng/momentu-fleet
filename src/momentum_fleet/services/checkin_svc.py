@@ -31,6 +31,7 @@ from ..domain.checkin import (
 from ..domain.enrollment import EnrollmentStatus, Mode
 from ..domain.goals import GoalDef, GoalType
 from ..render.tracker import PHOTO_LINKING_FROM  # photo linking back on from week 51 (owner 2026-12-13)
+from ..texts import messages
 
 DRAFT_KIND = "checkin"
 
@@ -354,7 +355,7 @@ class CheckinService:
     def blockers(self, ed: Editor) -> list[str]:
         out: list[str] = []
         if not ed.draft.entries:
-            out.append("Mark at least one goal, or use **Zero-progress Check-in**.")
+            out.append(f"Mark at least one goal, or tap **⚓ {messages.AFLOAT}** if nothing got done.")
         unspecified = ed.unspecified()
         if unspecified and ed.draft.entries:
             names = ", ".join(g.title for g in unspecified[:5]) + ("…" if len(unspecified) > 5 else "")

@@ -1,6 +1,7 @@
 """End-to-end member flows through the router with a fake Discord transport (no network)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -14,7 +15,7 @@ from momentum_fleet.db.connection import Database
 from momentum_fleet.db.repos import Repos
 from momentum_fleet.db.repos.guilds import GuildSettings
 from momentum_fleet.domain.calendar import WeekId
-from momentum_fleet.domain.checkin import EntryStatus
+from momentum_fleet.domain.checkin import Entry, EntryStatus
 from momentum_fleet.domain.enrollment import Mode
 from momentum_fleet.services.admin_svc import AdminService
 from momentum_fleet.services.member_svc import MemberService
@@ -387,6 +388,27 @@ async def test_zero_progress_and_mark_remaining(bot):
     await press(bot, f"mf:ci:zeroc:{eid}:{d}")
     i = await press(bot, f"mf:ci:pub:{eid}:{d}")
     assert "Check-in published" in i.last()  # no photo needed for zero progress
+
+
+async def test_keep_your_crew_afloat_button(bot):
+    """Owner 2026-12-28: the zero-progress check-in is "Keep your crew afloat", and says so if it clears done goals."""
+    eid = await enroll_via_ui(bot)
+    bot.clock.set(MON_9PM)
+    d = "2027-01-04"
+    i = await press(bot, f"mf:ci:open:{eid}:{d}", ephemeral=False)
+    zero = next(b for b in i.view().children if getattr(b, "custom_id", "") == f"mf:ci:zero:{eid}:{d}")
+    assert (str(zero.emoji), zero.label) == ("⚓", "Keep your crew afloat")
+    i = await press(bot, f"mf:ci:pub:{eid}:{d}")
+    assert "Keep your crew afloat" in i.last()                 # nothing marked yet: it points to the button
+    i = await press(bot, f"mf:ci:zero:{eid}:{d}")
+    assert "Check in anyway" in i.last() and "clears them" not in i.last()
+    ed = await bot.checkin_svc.open(eid, USER, bot.clock.now(), date(2027, 1, 4))
+    ed.draft.entries = {ed.eligible[0].lineage_key: Entry(ed.eligible[0].lineage_key, ed.day, EntryStatus.DONE, Decimal(1))}
+    await bot.checkin_svc.save(ed)
+    i = await press(bot, f"mf:ci:zero:{eid}:{d}")
+    assert "clears them" in i.last()
+    i = await press(bot, f"mf:ci:zeroc:{eid}:{d}")
+    assert "Publish Check-in" in i.last()
 
 
 async def test_scheduled_announcement_posts_once(bot):

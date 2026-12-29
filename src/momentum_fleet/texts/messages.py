@@ -169,3 +169,11 @@ RECAP_COMEBACKS = "🔥 Strong Comebacks: {members}"
 RECAP_LOST = "_{n} member(s) didn't complete the challenge. Every week is a new start._"
 WEEKLY_IMAGES_INTRO = "_Last week's results, straight from the bot's records: standings first, then the boats._"
 RECAP_FOOTER = "_Full results are in the weekly leaderboard. Keep going: small steps count._"
+
+
+# The zero-progress check-in (owner 2026-12-28): the daily check-in is the first habit, also on a slow day.
+AFLOAT = "Keep your crew afloat"
+AFLOAT_ASK = ("Got nothing done today? **Check in anyway.** It counts, and it helps your crew.\n\n"
+              "-# Today's habits are marked **Missed**. Goals you can still do this week stay **Skip**.")
+AFLOAT_CLEARS = "\n\n⚠️ You marked goals as done today. This clears them."
+AFLOAT_READY = "⚓ Almost there! Tap **📣 Publish Check-in** below."

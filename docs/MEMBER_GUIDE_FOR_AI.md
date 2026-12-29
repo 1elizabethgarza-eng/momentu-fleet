@@ -61,6 +61,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - Tap **✅ Check in** on your goals card (or use **/checkin**) and mark what you did today.
 - It's due **by noon the next day** (11:59 AM), your local time. Strict mode: by 11:59 PM the same day.
   Late check-ins still count as showing up.
+- **Nothing done today?** Check in anyway: **✅ Check in** → **⚓ Keep your crew afloat** → **Yes, nothing done today** →
+  **📣 Publish Check-in**. It counts as a normal check-in (✅), so it never adds a missed day.
 - Before noon, **Check in** opens yesterday if you haven't checked in for it yet.
 - You can tap **Check in** again the same day to update it.
 - Proof members: post today's photos in your channel first, all in **one post**, then tap **✅ Check in**.

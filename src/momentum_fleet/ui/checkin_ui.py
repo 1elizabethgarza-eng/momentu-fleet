@@ -97,7 +97,7 @@ def editor_view(ed: Editor, page: int, latest_post: bool) -> discord.ui.View:
     c.button(v, "Enter Amount", c.cid("ci", "amt", eid, d), emoji="🔢", row=1,
              disabled=not any(g.is_quantity for g in ed.eligible))
     c.button(v, "Undo", c.cid("ci", "clr", eid, d), emoji="↩️", row=1, disabled=none)
-    c.button(v, "Zero-progress Check-in", c.cid("ci", "zero", eid, d), row=2)
+    c.button(v, messages.AFLOAT, c.cid("ci", "zero", eid, d), emoji="⚓", row=2)   # zero progress (owner 2026-12-28)
     c.button(v, "Mark remaining…", c.cid("ci", "rem", eid, d), row=2, disabled=not ed.unspecified())
     c.button(v, "Change date", c.cid("ci", "date", eid, d), emoji="📅", row=2)
     if ed.proof_mode:
@@ -293,20 +293,18 @@ def number_value(raw: str, is_time: bool) -> Decimal:
 async def zero(bot, interaction, args) -> None:
     ed = await _ed(bot, interaction, args)
     v = c.view()
-    c.button(v, "Yes, nothing done today", c.cid("ci", "zeroc", *args), style=P)
+    c.button(v, "Yes, nothing done today", c.cid("ci", "zeroc", *args), emoji="⚓", style=P)
     c.button(v, "Back", c.cid("ci", "open", *args))
     await interaction.response.edit_message(embed=discord.Embed(
-        title=f"Zero-progress check-in · {format_date(ed.day)}",
-        description="Showing up still counts. Scheduled habits will be marked **Missed**; flexible goals stay "
-                    "**Skip** while they can still be done later this week. You can review before publishing."), view=v)
+        title=f"⚓ Slow day? · {format_date(ed.day)}",
+        description=messages.AFLOAT_ASK + (messages.AFLOAT_CLEARS if ed.positive_keys() else "")), view=v)
 
 
 @route("ci", "zeroc")
 async def zero_confirm(bot, interaction, args) -> None:
     ed = await _ed(bot, interaction, args)
     await bot.checkin_svc.zero_progress(ed)
-    await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed, notice="Marked as zero progress. "
-                      "Publish when ready.")
+    await show_editor(bot, interaction, ed.enrollment.id, ed.day, ed=ed, notice=messages.AFLOAT_READY)
 
 
 @route("ci", "rem")
