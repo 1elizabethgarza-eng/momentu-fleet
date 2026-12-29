@@ -32,7 +32,7 @@ class BoardRow:
     channel_id: int | None = None   # their goals channel: shown as a tappable #link that never says "Unknown User"
     misses: int = 0            # required days past their deadline, still unreported this week (👀 each, one 🛟 once out)
     quick: tuple[int, int] | None = None   # that day's quick goals: (done, all); None = didn't set any
-    quick_over: bool = False   # their day ended (4 AM, or they finished it): what's left shows in red
+    quick_over: bool = False   # past their finish time (4 AM by default), or they ended their day: what's left shows in red
 
 
 # Owner 2026-12-12: ✅ checked in · ⏳ still has time · 👀 one per missed check-in (each late check-in takes one off) ·

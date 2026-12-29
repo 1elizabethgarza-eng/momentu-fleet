@@ -11,13 +11,13 @@ Writing plain text in quick-goals still works: the card is optional.
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 
 import discord
 
 from ..db.repos.quick_cards import QuickCard, QuickGoal
-from ..domain.quick_list import day_of, read_list
+from ..domain.quick_list import day_of, read_list, read_time
 from . import components as c
 from . import quick_board as qb
 from . import quick_photos
@@ -37,9 +37,17 @@ LIST_LABEL = "Your goals, one per line"
 # Above the box, so it stays while they type (owner 2026-12-21); Discord allows 100 characters.
 LIST_HELP = "Want a ping? Add a time. Posting photo proof? Add 📷 or (photo). Example: Gym 3 pm (photo)"
 # In the box, not on the card (owner 2026-12-21).
-# The hour is each member's own: says why theirs is red and another's isn't yet (owner 2026-12-28).
-CLEARS = ("-# 🕓 Goals clear at 4 AM your time. You can bring back the unfinished ones.\n"
-          "-# 🔴 Not all done by then? Your count shows in red on who-checked-in.")
+CLEARS = "-# 🕓 Goals clear at 4 AM your time. You can bring back the unfinished ones."
+# Their own finish time for the day (owner 2026-12-28), with the same 🔴 that shows up on who-checked-in.
+BY_LABEL = "🔴 Finish by (optional)"
+BY_HELP = "Not all done by then? 🔴 shows by your name on who-checked-in. Empty = 4 AM your time."
+BY_PLACEHOLDER = "Example: 5 pm"
+BY_LINE = "-# 🔴 Finish by <t:{at}:t>"
+BY_PASSED = "-# 🔴 Your finish time (<t:{at}:t>) passed. Finish them all for 💯!"
+BY_LOCKED = "-# 🔴 Your finish time already passed, so it stays. Finish them all for 💯!"
+BY_LATE = "-# 🔴 That finish time isn't left today, so I didn't change it."
+BY_UNREAD = "-# 🔴 I couldn't read that finish time. Tap **📝 Add** and try one like: 5 pm"
+RINGS_AFTER = "-# ⏰ Rings after your finish time: {what}"
 LIST_PLACEHOLDER = "Examples:\nLaundry 3 pm\nDishes in 30 min\nGym 📷"
 # Only for lists opened before 2026-12-20: the ❔ button is gone, its examples looked like someone's goals (owner).
 TIMES = ("❔ **Examples of how to add a time (or add none):**\n"
@@ -124,6 +132,8 @@ def my_goals(bot: MomentumBot, card: QuickCard, prev: QuickCard | None) -> dict:
     now_ts = bot.clock.now().timestamp()
     lines = [f"-# ✅ Earlier today: {card.earlier_done}"] if card.earlier_done else []
     lines += [_goal_line(g, now_ts) for g in card.shown]
+    if card.finish_by and card.summary_at is None and not card.all_done:
+        lines += ["", (BY_LINE if now_ts < card.finish_by else BY_PASSED).format(at=card.finish_by)]
     v = c.view()
     if card.summary_at is None:
         opts = [(g.what, str(g.id), OWED if g.owed and not g.done else "") for g in card.shown]
@@ -157,10 +167,52 @@ async def _changed(bot: MomentumBot, card: QuickCard, channel_id: int):
     return await qb.place(bot, card, channel_id)
 
 
-def _form(custom_id: str) -> discord.ui.Modal:
+def _by_text(card: QuickCard | None, zone) -> str:
+    """Their finish time as they'd type it: "5 PM"."""
+    if card is None or not card.finish_by:
+        return ""
+    return f"{datetime.fromtimestamp(card.finish_by, zone):%I:%M %p}".lstrip("0").replace(":00", "")
+
+
+def _set_finish(card: QuickCard, raw: str | None, now: datetime, zone, fresh: bool) -> str | None:
+    """🔴 Finish by, from the form; returns a note when it couldn't be used. Once it has passed it stays, unless
+    everything was done and these goals are ``fresh``: they'd be red the moment they're added."""
+    if raw is None:                                           # a form from before 2026-12-28
+        return None
+    raw, same = raw.strip(), raw.strip() == _by_text(card, zone)
+    passed = card.finish_by is not None and now.timestamp() >= card.finish_by
+    if passed and fresh:
+        card.finish_by = None
+        passed = False
+    if same:
+        return None
+    if passed:
+        return BY_LOCKED
+    if not raw:
+        card.finish_by = None
+        return None
+    item = read_time(raw, now, zone)
+    if item is None:
+        return BY_UNREAD
+    if item.due is None:
+        return BY_LATE
+    card.finish_by = int(item.due.timestamp())
+    return None
+
+
+async def _open_form(bot, interaction, custom_id: str) -> None:
+    card, zone = await _today(bot, interaction)
+    await interaction.response.send_modal(_form(custom_id, by=_by_text(card, zone),
+                                                need_goal=card is None or not card.goals))
+
+
+def _form(custom_id: str, by: str = "", need_goal: bool = True) -> discord.ui.Modal:
     m = c.modal(ADD_TITLE, custom_id, [])
     m.add_item(discord.ui.Label(text=LIST_LABEL, description=LIST_HELP, component=discord.ui.TextInput(
-        custom_id="list", placeholder=LIST_PLACEHOLDER, max_length=2000, style=discord.TextStyle.paragraph)))
+        custom_id="list", placeholder=LIST_PLACEHOLDER, max_length=2000, style=discord.TextStyle.paragraph,
+        required=need_goal)))                                 # with goals already: they can change only the time
+    m.add_item(discord.ui.Label(text=BY_LABEL, description=BY_HELP, component=discord.ui.TextInput(
+        custom_id="by", placeholder=BY_PLACEHOLDER, default=by or None, max_length=20, required=False)))
     m.add_item(discord.ui.TextDisplay(CLEARS))
     return m
 
@@ -170,7 +222,7 @@ def _form(custom_id: str) -> discord.ui.Modal:
 
 @route("qg", "new")
 async def open_new(bot, interaction, args) -> None:
-    await interaction.response.send_modal(_form(c.cid("qg", "newm")))
+    await _open_form(bot, interaction, c.cid("qg", "newm"))
 
 
 @route("qg", "add")          # ➕ on the cards from before 2026-12-20
@@ -180,7 +232,7 @@ async def open_add(bot, interaction, args) -> None:
 
 @route("qg", "more")         # ➕ in the private list
 async def open_more(bot, interaction, args) -> None:
-    await interaction.response.send_modal(_form(c.cid("qg", "morem")))
+    await _open_form(bot, interaction, c.cid("qg", "morem"))
 
 
 async def _add(bot, interaction) -> tuple[QuickCard, str | None]:
@@ -188,16 +240,17 @@ async def _add(bot, interaction) -> tuple[QuickCard, str | None]:
     v = c.modal_values(interaction)
     async with bot.quick_lock:
         card, zone = await _today(bot, interaction)
-        items = read_list(v.get("list", ""), now, zone)
-        if not items:
+        items, raw = read_list(v.get("list", ""), now, zone), v.get("by")
+        if not items and (raw is None or card is None or not card.goals):
             raise UserFacingError(NO_WHAT)
         if card is None:
             name = getattr(interaction.user, "display_name", None) or "Member"
             card = await bot.repos.quick_cards.create(gid, uid, day_of(now, zone), name, now)
         if card.summary_at:
             raise UserFacingError(CLOSED)
+        by_note = _set_finish(card, raw, now, zone, fresh=bool(items) and card.all_done)
         rnd = card.round
-        if len(card.shown) >= MAX_GOALS:
+        if items and len(card.shown) >= MAX_GOALS:
             if not card.all_done:
                 raise UserFacingError(FULL)
             rnd += 1                                          # a full list, all done: a fresh one
@@ -209,6 +262,11 @@ async def _add(bot, interaction) -> tuple[QuickCard, str | None]:
     notes = [NO_TIMER.format(what=i.what) for i in items[:room] if i.late]
     if len(items) > room:
         notes.append(SOME_LEFT_OUT.format(n=len(items) - room, max=MAX_GOALS))
+    if by_note:
+        notes.append(by_note)
+    after = [g.what for g in card.open_goals if g.due and card.finish_by and g.due > card.finish_by]
+    if after:                                                 # still rings: just so they know
+        notes.append(RINGS_AFTER.format(what=", ".join(after)[:300]))
     return card, "\n".join(notes)[:1900] or None
 
 

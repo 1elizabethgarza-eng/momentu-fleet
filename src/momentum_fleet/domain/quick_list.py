@@ -109,5 +109,14 @@ def _read(line: str, now: datetime, tz: ZoneInfo) -> Item | None:
     return Item(rest[:WHAT_MAX], due)
 
 
+def read_time(text: str, now: datetime, tz: ZoneInfo) -> Item | None:
+    """Only a time ("5 pm", "5", "17:30", "noon", "in 3 hours"): ``due`` is set, or ``late`` if it isn't left today."""
+    for t in (text, f"by {text}"):
+        item = _read(f"x {t.strip()}", now, tz)
+        if item is not None and item.what == "x" and (item.due or item.late):
+            return item
+    return None
+
+
 def read_list(text: str, now: datetime, tz: ZoneInfo) -> list[Item]:
     return [i for i in (read_line(x, now, tz) for x in text.splitlines()) if i is not None]

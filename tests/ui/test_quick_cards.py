@@ -1,13 +1,14 @@
 """The shared quick-goals card (owner 2026-12-20): one card, a bar each, private lists, sprints, few pings."""
 
 import dataclasses
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import discord
 import pytest
 from test_checkin_post import HookChannel
-from test_flows import GUILD, USER, FakeInteraction, ids
+from test_flows import GUILD, USER, FakeInteraction, enroll_via_ui, ids
 from test_phase3_flows import SUN_9AM, make_bot, posts, tick_at
 from test_reminders import QuickChannel
 
@@ -411,8 +412,81 @@ async def test_a_forgotten_member_leaves_the_top_of_the_card(named):
     assert not hasattr(m, "username") and m.embed.description == rtxt.PANEL
 
 
-def test_the_form_tells_when_unfinished_goals_turn_red():
-    """Owner 2026-12-28: the hour is each member's own, so they're told while they add their goals."""
-    form = quick_ui._form("mf:qg:newm")
-    text = "\n".join(x.content for x in form.children if isinstance(x, discord.ui.TextDisplay))
-    assert "clear at 4 AM your time" in text and "shows in red on who-checked-in" in text
+async def at(bot, hour, minute=0, day=4):
+    bot.clock.set(datetime(2027, 1, day, hour, minute, tzinfo=ZoneInfo("America/Chicago")))
+
+
+async def red(bot):
+    """Is Liz red on Monday's who-checked-in?"""
+    row = next(r for r in await bot.accountability.board_rows(date(2027, 1, 4), bot.clock.now()) if r.user_id == USER)
+    return row.quick_over and row.quick[0] < row.quick[1]
+
+
+async def save(bot, text="", by=None, more=False):
+    fields = {"list": text} if by is None else {"list": text, "by": by}
+    return await press(bot, "mf:qg:morem" if more else "mf:qg:newm", modal=True, fields=fields)
+
+
+def shown(i):
+    p = (i.edited or i.followups)[-1]
+    return (p.get("content") or "") + "\n" + p["embed"].description
+
+
+async def form(bot, custom_id="mf:qg:more"):
+    m = next(kw["modal"] for name, kw in (await press(bot, custom_id)).response.calls if name == "modal")
+    return {x.component.custom_id: x for x in m.children if isinstance(x, discord.ui.Label)}
+
+
+async def test_finish_by_turns_red_at_their_own_time(bot):
+    """Owner 2026-12-28: "I want to finish them by 5 o'clock": one optional time for the day, the same 🔴."""
+    await enroll_via_ui(bot)
+    await at(bot, 9)
+    f = await form(bot, "mf:qg:new")
+    assert f["by"].text == "🔴 Finish by (optional)" and "who-checked-in" in f["by"].description
+    assert len(f["by"].description) <= 100 and not f["by"].component.required and not f["by"].component.default
+    assert f["list"].component.required
+    i = await save(bot, "Laundry\nEmails", by="5 pm")
+    five = int(datetime(2027, 1, 4, 17, tzinfo=ZoneInfo("America/Chicago")).timestamp())
+    assert f"🔴 Finish by <t:{five}:t>" in shown(i)
+    f = await form(bot)                                       # 📝 Add: filled in, and a goal isn't needed
+    assert f["by"].component.default == "5 PM" and not f["list"].component.required
+    await at(bot, 16, 59)
+    assert not await red(bot)
+    await at(bot, 17)
+    assert await red(bot)
+    i = await save(bot, by="8 pm", more=True)                 # too late to move it
+    assert "already passed" in shown(i) and (await mine(bot)).finish_by == five and await red(bot)
+    await press(bot, f"mf:qg:tick:{(await mine(bot)).id}", values=["1", "2"])
+    assert not await red(bot)                                 # finished after all: 💯
+    await save(bot, "One more", by="5 PM", more=True)         # everything was done: new goals don't start out red
+    assert (await mine(bot)).finish_by is None and not await red(bot)
+    await at(bot, 4, day=5)
+    assert await red(bot)                                     # no finish time: 4 AM
+
+
+async def test_finish_by_can_change_before_it_passes(bot):
+    await enroll_via_ui(bot)
+    await at(bot, 9)
+    await save(bot, "Laundry", by="5 pm")
+    await save(bot, by="7:30 pm", more=True)
+    assert (await form(bot))["by"].component.default == "7:30 PM" and len((await mine(bot)).goals) == 1
+    before = (await mine(bot)).finish_by
+    assert "couldn't read" in shown(await save(bot, by="soon", more=True))
+    assert "isn't left today" in shown(await save(bot, by="8 am", more=True))
+    await save(bot, "Dishes", more=True)                      # a form from before the update: untouched
+    assert (await mine(bot)).finish_by == before
+    await save(bot, by="", more=True)
+    assert (await mine(bot)).finish_by is None
+
+
+async def test_a_goal_can_ring_after_the_finish_time(bot):
+    await enroll_via_ui(bot)
+    await at(bot, 9)
+    i = await save(bot, "Call Mom 6 pm\nGym 3 pm", by="5 pm")
+    assert "Rings after your finish time: Call Mom" in shown(i) and "Gym" not in shown(i).split("\n")[0]
+    assert [g.due is not None for g in (await mine(bot)).goals] == [True, True]     # both still ring
+
+
+async def test_a_goal_is_still_needed_the_first_time(bot):
+    i = await save(bot, "", by="5 pm")
+    assert "Tell me what the goal is" in i.last() and await mine(bot) is None

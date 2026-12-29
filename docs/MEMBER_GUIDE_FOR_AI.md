@@ -98,8 +98,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   (it stays marked late, and being out stays out). The count in its title (like 5/8) is everyone who checked in
   out of everyone due that day.
 - **Quick goals on that list**: if you set quick goals that day, your count is next to your name (⚡ 8/10; ⚡ 💯 when all are
-  done). When your quick-goals day ends (4 AM your time, or 🏁 Finish my day), what's left shows as 🔴 8/10 unfinished and your name moves to the
-  end of the list. No quick goals, no number. It never shows which goals.
+  done). After your **🔴 Finish by** time (4 AM your time if you didn't pick one), or once you tap 🏁 Finish my
+  day, what's left shows as 🔴 8/10 unfinished and your name moves to the end of the list. No quick goals, no number. It never shows which goals.
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
 
@@ -187,6 +187,10 @@ It's posted with the name and picture of whoever starts it; when others join, th
   without the 📷.
 - **✅ My goals**: your own list, only you see it. Tick what you finished (untick a mistake), remove a goal, **📝 Add**
   more, or **🏁 Finish my day** if you're done with some left.
+- **🔴 Finish by** (optional, in the same box where you add your goals): your own finish time for the day, like "5 pm". If
+  something is left by then, 🔴 shows by your name on who-checked-in; finish them all and it turns into 💯. To change it,
+  tap **✅ My goals** → **📝 Add** before that time (you don't have to add a goal). It's just for that day. Empty = 4 AM.
+  The times on single goals still ring as usual, even after it.
 - **👀 See goals**: a quick peek at what everyone is working on, or got done.
 - **📷 Add photo** (optional, in ✅ My goals): show that you really did it. The card only shows a small count like 📷 2;
   anyone curious taps **👀 See goals**, then **📷 Photos**, and only they see the pictures. Nobody is pinged. Photos are
