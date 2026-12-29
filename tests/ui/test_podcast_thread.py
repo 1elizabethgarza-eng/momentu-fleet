@@ -30,7 +30,7 @@ class ThreadableMessage(FakeMessage):
 
 
 class CallChannel(FakeChannel):
-    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None):
+    async def send(self, content=None, *, embed=None, view=None, allowed_mentions=None, silent=False):
         m = ThreadableMessage(self, content, embed, view)
         self.messages[m.id] = m
         return m
