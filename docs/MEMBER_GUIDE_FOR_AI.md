@@ -130,9 +130,18 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   check-ins), and that boats are ranked by it. A small gray line suggests saying hi in their channel; it's optional.
 - Tap **⛵ My Boat** on your card any day to see your boat-mates' goals and big why.
 - Say hi or cheer each other on in your channels, any day of the week. It's never required.
-- **🐪 Hump Day Hype**: Wednesday 6 PM (your time) you can write your boat one message of your own for the week.
-  Everyone on your boat gets it in their own 💌 My reminders thread, with no buttons. The prompt disappears once you send it,
-  dismiss it, or on Thursday at 9 PM.
+- **⚓ Your day on deck**: each boat-mate gets two days a week to cheer on the boat, and nobody shares a day. Boats of three:
+  Monday and Thursday, Tuesday and Friday, Wednesday and Saturday. Boats of two: the first two pairs. The days change from
+  week to week. At 6 PM (your time) you get a message in 💌 My reminders with links to your boat-mates' channels and:
+  - **🙌 High five**, **🚣 Row with me** or **👊 Fist bump**: one tap sends it to everyone on your boat.
+  - **✍️ Write a note**: a box for each boat-mate; fill in one or all of them. **Notes are public**: each one is posted in
+    that boat-mate's channel with your name and picture, and they can react or reply there like to any message.
+    Changed your mind? Tap **🗑️ Delete my note** in the message you get right after sending it.
+  It's always optional. The message makes a sound (most others don't). An unused message clears itself the next day at 9 PM. No turn while you're on pause or out.
+- A cheer arrives **privately** in your boat-mate's 💌 My reminders, with one button to **send the same cheer back**.
+  Only if they do, it shows up in **your** channel for everyone: "🙌 A and B high-fived!". If they don't, nothing shows
+  up. They have until Monday at noon (your time).
+- Cheers you receive stay until you tap **✖**.
 - Strict members share a boat.
 - Boats stay the same all week, in both modes. If someone loses the challenge, withdraws or pauses, nobody is
   moved: their buddies keep seeing them on the card with 🛟 (out) or 😴 (pause/rest).

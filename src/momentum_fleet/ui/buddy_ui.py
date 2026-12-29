@@ -18,7 +18,7 @@ from ..services.buddy_svc import BuddyError, names
 from ..texts import buddies as txt
 from ..texts import community as ctxt
 from . import components as c
-from .publisher import NO_MENTIONS
+from .publisher import NO_MENTIONS, NoChannelError
 from .router import UserFacingError, reply, route
 
 if TYPE_CHECKING:
@@ -106,44 +106,107 @@ async def report_submit(bot, interaction, args) -> None:
 
 
 @route("bd", "ty")
-async def thanks_open(bot, interaction, args) -> None:
-    uid = _owner(interaction, args[1])
-    await interaction.response.send_modal(c.modal("Thank your buddy", c.cid("bd", "tym", args[0], uid), [
-        c.text_input("Add a note (optional)", "note", required=False, max_length=300, long=True,
-                     placeholder="Thanks for pushing me on gym days!")]))
-
-
 @route("bd", "tym")
-async def thanks_submit(bot, interaction, args) -> None:
-    week, uid = WeekId.parse(args[0]), _owner(interaction, args[1])
-    try:
-        sent, keys = await bot.buddy_svc.thank(week, uid, c.modal_values(interaction).get("note", ""),
-                                               bot.clock.now())
-    except BuddyError as exc:
-        raise UserFacingError(str(exc)) from None
-    await reply(interaction, txt.THANKS_SENT.format(buddies=names(sent)))
-    await _deliver(bot, keys)
-
-
 @route("bd", "hh")
-async def hype_open(bot, interaction, args) -> None:
-    """🐪 Hump Day Hype: the member writes their own message to their boat (owner 2026-12-10)."""
-    uid = _owner(interaction, args[1])
-    await interaction.response.send_modal(c.modal("Hump Day Hype", c.cid("bd", "hhm", args[0], uid), [
-        c.text_input(txt.HYPE_LABEL, "note", max_length=300, long=True, placeholder=txt.hype_hint(uid))]))
-
-
 @route("bd", "hhm")
-async def hype_submit(bot, interaction, args) -> None:
-    week, uid = WeekId.parse(args[0]), _owner(interaction, args[1])
+async def old_prompt(bot, interaction, args) -> None:
+    """Sunday thanks and Hump Day Hype buttons from before ⚓ Your day on deck (owner 2026-12-28)."""
+    await reply(interaction, txt.OLD_PROMPT)
+
+
+async def _sent(bot, interaction, week: WeekId, uid: int, day: int, text: str, keys: list[str],
+                view: discord.ui.View | None = None) -> None:
+    await reply(interaction, text, **({"view": view} if view else {}))
+    await _deliver(bot, keys)
     try:
-        sent, keys = await bot.buddy_svc.hype(week, uid, c.modal_values(interaction).get("note", ""), bot.clock.now())
+        await bot.buddy_svc.waiting(week, uid, day, bot.clock.now())
+    except BuddyError:                                   # everyone on the boat got something: the prompt did its job
+        from .notify import delete_sent
+        await delete_sent(bot, uid, [bot.buddy_svc.deck_key(week, uid, day)])
+
+
+@route("bd", "dk")
+async def deck_cheer(bot, interaction, args) -> None:
+    """⚓ Your day on deck: one tap cheers on every boat-mate."""
+    week, uid, day, kind = WeekId.parse(args[0]), _owner(interaction, args[1]), int(args[2]), args[3]
+    try:
+        sent, keys = await bot.buddy_svc.cheer_boat(week, uid, day, kind, bot.clock.now())
     except BuddyError as exc:
         raise UserFacingError(str(exc)) from None
-    await reply(interaction, txt.HYPE_SENT.format(buddies=names(sent)))
+    emoji = txt.DECK_CHEERS[kind].button.split()[0]
+    await _sent(bot, interaction, week, uid, day, txt.CHEERED.format(emoji=emoji, buddies=names(sent)), keys)
+
+
+@route("bd", "nt")
+async def note_open(bot, interaction, args) -> None:
+    """One box per boat-mate; with two of them, either can stay empty."""
+    week, uid, day = WeekId.parse(args[0]), _owner(interaction, args[1]), int(args[2])
+    try:
+        to = await bot.buddy_svc.waiting(week, uid, day, bot.clock.now())
+    except BuddyError as exc:
+        raise UserFacingError(str(exc)) from None
+    called = await bot.worker.display_names(to)
+    await interaction.response.send_modal(c.modal(txt.NOTE_TITLE, c.cid("bd", "ntm", week, uid, day), [
+        c.text_input(txt.NOTE_LABEL.format(name=called.get(b) or "your buddy"), f"note{b}", required=len(to) == 1,
+                     max_length=300, long=True, placeholder=txt.note_hint(uid)) for b in to]))
+
+
+@route("bd", "ntm")
+async def note_submit(bot, interaction, args) -> None:
+    week, uid, day = WeekId.parse(args[0]), _owner(interaction, args[1]), int(args[2])
+    notes = {int(k[4:]): v for k, v in c.modal_values(interaction).items() if k[4:].isdigit()}
+    try:
+        sent, keys = await bot.buddy_svc.note_boat(week, uid, day, notes, bot.clock.now())
+    except BuddyError as exc:
+        raise UserFacingError(str(exc)) from None
+    channels = " and ".join([await bot.buddy_svc.channel(b) for b in sent])
+    called, v = await bot.worker.display_names(sent), c.view()
+    for b in sent:
+        label = txt.DELETE_NOTE if len(sent) == 1 else txt.DELETE_NOTE_TO.format(name=called.get(b) or "your buddy")
+        c.button(v, label, c.cid("bd", "nd", week, uid, day, b))
+    await _sent(bot, interaction, week, uid, day, txt.NOTED.format(channels=channels), keys, v)
+
+
+@route("bd", "nd")
+async def note_delete(bot, interaction, args) -> None:
+    """The bot posted the note, so its writer can't delete it in Discord: this button does (owner 2026-12-28)."""
+    from . import as_member
+    week, uid, day, buddy = WeekId.parse(args[0]), _owner(interaction, args[1]), int(args[2]), int(args[3])
+    key, gid = bot.buddy_svc.sent_key(week, uid, day, buddy), bot.cfg.guild.guild_id
+    item = await bot.repos.outbox.get(key)
+    if item is None or item.payload.get("note_from") != uid:
+        raise UserFacingError(txt.NOTE_GONE)
+    if item.status == "pending":
+        await bot.repos.outbox.cancel(key, bot.clock.now())
+    elif item.result_message_id:
+        try:
+            channel = await bot.publisher.personal_channel(gid, buddy)
+            if not await as_member.delete(bot, channel, gid, item.result_message_id):
+                raise UserFacingError(txt.NOTE_STAYS)
+        except (discord.NotFound, NoChannelError, KeyError):
+            raise UserFacingError(txt.NOTE_GONE) from None
+        except discord.HTTPException:
+            raise UserFacingError(txt.NOTE_STAYS) from None
+    await reply(interaction, txt.NOTE_DELETED)
+
+
+async def _answered(bot, interaction, uid: int, text: str, keys: list[str]) -> None:
+    """The message stays until its owner taps ✖; only the answer button goes away."""
+    from .notify import buttons_view
+    await interaction.response.edit_message(view=buttons_view([[txt.CLOSE_BUTTON, c.cid("msg", "skip", uid)]]))
+    await interaction.followup.send(text, ephemeral=True, allowed_mentions=NO_MENTIONS)
     await _deliver(bot, keys)
-    from .notify import delete_sent
-    await delete_sent(bot, uid, [bot.buddy_svc.hype_key(week, uid)])   # the reminder did its job
+
+
+@route("bd", "bk")
+async def cheer_back(bot, interaction, args) -> None:
+    week, uid = WeekId.parse(args[0]), _owner(interaction, args[1])
+    try:
+        text, key = await bot.buddy_svc.send_back(week, uid, int(args[2]), int(args[3]), bot.clock.now())
+        keys = [key]
+    except BuddyError as exc:
+        text, keys = str(exc), []
+    await _answered(bot, interaction, uid, text, keys)
 
 
 @route("bd", "boat")

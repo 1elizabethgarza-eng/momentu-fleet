@@ -46,8 +46,7 @@ MISSES = {(41, date(2027, 1, 5)),                 # Strict member misses Tuesday
 
 def kind_of(text: str) -> str:
     for key, marker in [("paired", "Welcome aboard!"),
-                        ("hump day hype", "Hump Day Hype!"), ("hype received", "Hump Day Hype from"),
-                        ("thanks prompt", "The week is wrapping up"), ("thanks received", "says thanks for this"),
+                        ("on deck", "Your day on deck!"), ("both", "Same boat. Same crew."),
                         ("changed", "Your buddy for this week has changed"),
                         ("moved after buddy left", "You've joined"), ("finishing solo", "no other group to join"),
                         ("new member joined", "joined your buddy group"), ("strict out", "missed a check-in, so you"),
@@ -175,13 +174,6 @@ async def run(tmp_path) -> Sim:
             for r in reqs:
                 await bot.pause_svc.decide(r, OWNER, "approve", now)
             sim.note(now, "Gus pauses Fri–Sun (back Monday); an admin approves.")
-        if stamp == (1, 10, 18):
-            for u, note in ((46, "Thanks for the cheer on Thursday!"), (45, ""), (50, "You kept me going")):
-                try:
-                    await svc.thank(WEEKS[0], u, note, now)
-                except Exception as exc:                        # noqa: BLE001 (a removed member can't thank)
-                    sim.note(now, f"{sim.n(u)} can't send thanks: {exc}")
-            sim.note(now, "Fay, Eli and Jo send thanks (two with a note).")
         if stamp == (1, 11, 16):
             groups = await bot.repos.buddies.groups(GUILD, WEEKS[1])
             a, b = groups[0].members[0], groups[1].members[0]
@@ -202,6 +194,18 @@ async def run(tmp_path) -> Sim:
             bot.fake_users[45].closed = False
             sim.note(now, "Eli opens DMs again.")
 
+    async def play():
+        """Everyone uses their day on deck: a cheer, and half the boat-mates send it back."""
+        for u in MEMBERS:
+            for m in [m for m in bot.channels[500 + u].messages.values() if m.content and "Your day on deck!" in m.content]:
+                target = next(c.custom_id for c in m.view.children if c.custom_id.endswith(":five"))
+                _, _, _, week, _, day, _ = target.split(":")
+                mates = await bot.repos.buddies.buddies_of(GUILD, WeekId.parse(week), u)
+                await dispatch(bot, FakeInteraction(target, user=u))
+                for b in mates:
+                    if b % 2:
+                        await dispatch(bot, FakeInteraction(f"mf:bd:bk:{week}:{b}:{u}:{day}", user=b))
+
     start = chi(2027, 1, 3, 9)
     end = chi(2027, 1, 25, 1)
     now = start
@@ -215,6 +219,8 @@ async def run(tmp_path) -> Sim:
                     await check_in(sim, u, week, local.date())
         before = {w: await bot.repos.buddies.is_paired(GUILD, w) for w in WEEKS}
         await sim.tick(now)
+        await play()
+        sim.collect(now)
         for w in WEEKS:
             if not before[w] and await bot.repos.buddies.is_paired(GUILD, w):
                 sim.paired_at[w] = now
@@ -266,19 +272,30 @@ def check(sim: Sim) -> list[str]:
         p.append("The Strict trio was kept a third week in a row")
     ok.append("The three Strict members were a Strict crew for two weeks, then mixed into normal crews in week 3.")
 
-    per = Counter((s[0], s[1], s[3].astimezone(ZONE[s[0]]).isocalendar()[1]) for s in sim.sent)
-    if any(n > 1 for (u, k, _), n in per.items() if k in ("paired", "hump day hype", "thanks prompt")):
-        p.append("Someone got the same weekly message twice")
-    ok.append("Nobody got the pairing, Hump Day Hype or thank-you prompt twice in a week.")
-
-    hype = [s for s in sim.sent if s[1] == "hump day hype"]
-    if not hype:
-        p.append("No Hump Day Hype went out")
-    if any((s[3].astimezone(ZONE[s[0]]).weekday(), s[3].astimezone(ZONE[s[0]]).hour) != (2, 18) for s in hype):
-        p.append("A Hump Day Hype went out outside Wednesday 6 PM local")
-    if any(s[1] == "nudge" for s in sim.sent):
-        p.append("A cheer nudge went out (removed 2026-12-12)")
-    ok.append("Hump Day Hype went out Wednesday 6 PM local; no more cheer nudges after a miss.")
+    def day_of(s):
+        return s[3].astimezone(ZONE[s[0]]).date()
+    paired = Counter((s[0], day_of(s)) for s in sim.sent if s[1] == "paired")
+    if any(n > 1 for n in paired.values()):
+        p.append("Someone got the pairing message twice")
+    deck = [s for s in sim.sent if s[1] == "on deck"]
+    if any(day_of(s).weekday() == 6 or s[3].astimezone(ZONE[s[0]]).hour != 18 for s in deck):
+        p.append("A day on deck started on a Sunday, or not at 6 PM local")
+    per = Counter((s[0], day_of(s).isocalendar()[1]) for s in deck)
+    # Two each, except: Ana (out on Strict) and Gus (paused Fri-Sun) had one in week 1, and Ana was alone in week 2.
+    expect_turns = Counter({(u, w.iso_week): 2 for u in MEMBERS for w in WEEKS})
+    expect_turns -= Counter({(41, 1): 1, (47, 1): 1, (41, 2): 2})
+    if per != expect_turns:
+        p.append(f"Wrong number of days on deck: extra {per - expect_turns}, missing {expect_turns - per}")
+    for w in (WEEKS[0], WEEKS[2]):                          # no admin changes in these weeks
+        for g, _ in sim.groups[w]:
+            days = [day_of(s) for s in deck if s[0] in g and w.monday <= day_of(s) <= w.sunday]
+            if len(days) != len(set(days)):
+                p.append(f"{w}: two people on one boat had the same day on deck")
+    ok.append("⚓ Your day on deck: 6 PM local, never on a Sunday, at most two days each, and nobody on a boat shared one.")
+    cheers, both = (sum(1 for s in sim.sent if s[1] == k) for k in ("cheer", "both"))
+    if not 0 < both < cheers:
+        p.append(f"{cheers} cheers and {both} public posts: only the ones sent back should be public")
+    ok.append("Cheers arrived privately; only the ones that were sent back showed up in public.")
 
     w1 = {s.user_id: s for s in sim.slots[WEEKS[0]]}
     if w1[41].status != "active":

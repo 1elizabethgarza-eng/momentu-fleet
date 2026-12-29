@@ -83,6 +83,7 @@ class BuddyService:
         self.guild_id = guild_id
         self.dry_run = dry_run
         self._dry_logged: set[str] = set()
+        self._turns: dict[tuple[str, tuple[int, ...]], dict[int, tuple[int, int]]] = {}
 
     # ------------------------------------------------------------------ helpers
 
@@ -293,35 +294,47 @@ class BuddyService:
                               txt.JOINED_YOU.format(member=mention(alone)), now, due=morning(now, mtz),
                               not_after=week_finalize_instant(week, mtz), buttons=cheer_buttons(week, m), week=week)
 
-    # ------------------------------------------------------------------ nudges, halfway check, thank-you
+    # ------------------------------------------------------------------ ⚓ your day on deck
+
+    async def turns(self, week: WeekId, members: tuple[int, ...]) -> dict[int, tuple[int, int]]:
+        """Each boat-mate's two weekdays this week (owner 2026-12-28)."""
+        key = (str(week), members)
+        if key not in self._turns:
+            last = {}
+            for u in members:
+                for i, (first, second) in enumerate(rules.TURN_DAYS):
+                    for day in (first, second):
+                        if await self.r.outbox.get(self.deck_key(week.prev(), u, day)):
+                            last[u] = max(i, last.get(u, -1))
+            self._turns[key] = rules.turn_days(members, last, week.monday.toordinal() // 7)
+        return self._turns[key]
 
     async def queue_weekly(self, week: WeekId, now: datetime) -> int:
-        """🐪 Hump Day Hype on Wednesday 6 PM (owner 2026-12-15) and the Sunday thank-your-buddy prompt.
-
-        The Hype reminder deletes itself once the message is sent or skipped, otherwise Thursday 9 PM."""
+        """⚓ Your day on deck: at 6 PM on their two days, one boat-mate at a time gets the buttons to cheer on the
+        others. It deletes itself once everyone got something, else the next day at 9 PM."""
         n = 0
         for g in await self.r.buddies.groups(self.guild_id, week):
             if len(g.members) < 2:
                 continue
-            for u in g.members:
+            for u, days in (await self.turns(week, g.members)).items():
                 tz = await self._tz(week, u)
-                others = [m for m in g.members if m != u]
-                half = rules.halfway_instant(week, tz)
-                gone = rules.hype_ends(week, tz)
-                if half <= now < gone:
-                    key = self.hype_key(week, u)
-                    if await self._queue(key, u, txt.HYPE.format(buddies=names(others)), now, not_after=gone,
-                                         buttons=[[txt.HYPE_BUTTON, f"mf:bd:hh:{week}:{u}"]], week=week):
-                        n += 1
-                        await self.r.outbox.enqueue(dedupe_key=f"{key}:del", kind="delete_msg", guild_id=self.guild_id,
-                                                    payload={"user_id": u, "keys": [key]}, due=gone, now=now)
-                thanks = rules.thanks_instant(week, tz)
-                until = week_finalize_instant(week, tz)
-                if thanks <= now < until:
-                    n += await self._queue(
-                        f"buddy:thanks:{self.guild_id}:{week}:{u}", u,
-                        txt.THANKS_PROMPT.format(member=mention(u), buddies=names(others)), now, not_after=until,
-                        buttons=[["🙏 Thank my buddy", f"mf:bd:ty:{week}:{u}"]], week=week)
+                day = next((d for d in days if rules.turn_starts(week, d, tz) <= now < rules.turn_ends(week, d, tz)), None)
+                if day is None or await self.r.outbox.get(self.deck_key(week, u, day)):
+                    continue
+                e = await self._enrollment(week, u)
+                if e is None or e.status != EnrollmentStatus.ENROLLED:
+                    continue                                     # out of the challenge: no turn
+                if week.monday + timedelta(days=day) in (await self.acc.member_weeks([e]))[e.id].exempt:
+                    continue                                     # on a pause that day
+                key, gone = self.deck_key(week, u, day), rules.turn_ends(week, day, tz)
+                buttons = [[ch.button, f"mf:bd:dk:{week}:{u}:{day}:{kind}"] for kind, ch in txt.DECK_CHEERS.items()]
+                buttons += [[txt.NOTE_BUTTON, f"mf:bd:nt:{week}:{u}:{day}"], [txt.CLOSE_BUTTON, f"mf:msg:skip:{u}"]]
+                text = (txt.DECK_HUMP_DAY if day == 2 else "") + txt.DECK
+                if await self._queue(key, u, text, now, not_after=gone, week=week, buttons=buttons,
+                                     extra={"boat": [m for m in g.members if m != u]}):
+                    n += 1
+                    await self.r.outbox.enqueue(dedupe_key=f"{key}:del", kind="delete_msg", guild_id=self.guild_id,
+                                                payload={"user_id": u, "keys": [key]}, due=gone, now=now)
         return n
 
     # ------------------------------------------------------------------ member actions
@@ -348,45 +361,84 @@ class BuddyService:
             raise BuddyError(txt.CHEER_ALREADY)
         return sent, keys
 
-    def hype_key(self, week: WeekId, user_id: int) -> str:
-        return f"buddy:hype:{self.guild_id}:{week}:{user_id}"
+    def deck_key(self, week: WeekId, user_id: int, day: int) -> str:
+        return f"buddy:deck:{self.guild_id}:{week}:{user_id}:{day}"
 
-    async def hype(self, week: WeekId, sender: int, note: str, now: datetime) -> tuple[list[int], list[str]]:
-        """The member's own Hump Day Hype message to everyone on their boat: one per week, and no buttons under it
-        for the people who receive it (owner 2026-12-15)."""
+    def sent_key(self, week: WeekId, sender: int, day: int, buddy: int) -> str:
+        return f"buddy:sent:{self.guild_id}:{week}:{sender}:{day}:{buddy}"
+
+    async def waiting(self, week: WeekId, sender: int, day: int, now: datetime) -> list[int]:
+        """The boat-mates who haven't got anything yet from this member's day on deck."""
+        if await self.r.outbox.get(self.deck_key(week, sender, day)) is None:
+            raise BuddyError(txt.NOT_TODAY)
+        if now >= rules.turn_ends(week, day, await self._tz(week, sender)):
+            raise BuddyError(txt.TURN_OVER)
         buddies = await self.r.buddies.buddies_of(self.guild_id, week, sender)
         if not buddies:
             raise BuddyError(txt.NOT_PAIRED)
-        note = " ".join(note.split())[:300]
-        if not note:
-            raise BuddyError(txt.HYPE_EMPTY)
-        content = txt.HYPE_RECEIVED.format(sender=mention(sender), note=note)
+        left = [b for b in buddies if await self.r.outbox.get(self.sent_key(week, sender, day, b)) is None]
+        if not left:
+            raise BuddyError(txt.ALREADY)
+        return left
+
+    async def channel(self, user_id: int) -> str:
+        m = await self.r.members.get(self.guild_id, user_id)
+        return f"<#{m.personal_channel_id}>" if m and m.personal_channel_id else "their channel"
+
+    async def _send(self, week: WeekId, sender: int, day: int, now: datetime, messages: dict[int, dict]
+                    ) -> tuple[list[int], list[str]]:
         sent, keys = [], []
-        for b in buddies:
-            key = f"buddy:hyped:{self.guild_id}:{week}:{sender}:{b}"
-            if await self._queue(key, b, content, now, week=week, extra={"skip": False}):
+        for b, kw in messages.items():
+            key = self.sent_key(week, sender, day, b)
+            if await self._queue(key, b, kw.pop("content"), now, week=week, **kw):
                 sent.append(b)
                 keys.append(key)
-        if not sent:
-            raise BuddyError(txt.HYPE_ALREADY)
+        if not sent:                       # tapped twice at once
+            raise BuddyError(txt.ALREADY)
         return sent, keys
 
-    async def thank(self, week: WeekId, sender: int, note: str, now: datetime) -> tuple[list[int], list[str]]:
-        buddies = await self.r.buddies.buddies_of(self.guild_id, week, sender)
-        if not buddies:
+    async def cheer_boat(self, week: WeekId, sender: int, day: int, kind: str, now: datetime) -> tuple[list[int], list[str]]:
+        """One cheer to every boat-mate still waiting for something today. Private until they send it back."""
+        cheer = txt.DECK_CHEERS.get(kind)
+        if cheer is None:
+            raise BuddyError("Please use one of the cheer buttons.")
+        hint = txt.BACK_HINT.format(channel=await self.channel(sender))
+        text = f"{cheer.received.format(sender=mention(sender))}\n{hint}"
+        return await self._send(week, sender, day, now, {
+            b: {"content": text, "extra": {"kind": kind},
+                "buttons": [[cheer.back, f"mf:bd:bk:{week}:{b}:{sender}:{day}"], [txt.CLOSE_BUTTON, f"mf:msg:skip:{b}"]]}
+            for b in await self.waiting(week, sender, day, now)})
+
+    async def note_boat(self, week: WeekId, sender: int, day: int, notes: dict[int, str],
+                        now: datetime) -> tuple[list[int], list[str]]:
+        """Public notes, each in the channel of the boat-mate it was written for (owner 2026-12-28)."""
+        clean = {b: " ".join(notes.get(b, "").split())[:300] for b in await self.waiting(week, sender, day, now)}
+        if not any(clean.values()):
+            raise BuddyError(txt.NOTE_EMPTY)
+        return await self._send(week, sender, day, now, {
+            b: {"content": note, "extra": {"kind": "note", "note_from": sender}} for b, note in clean.items() if note})
+
+    async def _received(self, week: WeekId, user_id: int, sender: int, day: int) -> str:
+        """What ``sender`` sent this member that day: a cheer's kind, or ``note``."""
+        item = await self.r.outbox.get(self.sent_key(week, sender, day, user_id))
+        if item is None:
             raise BuddyError(txt.NOT_PAIRED)
-        note = " ".join(note.split())[:300]
-        content = txt.THANKS_RECEIVED.format(sender=mention(sender)) + (
-            "\n" + txt.THANKS_NOTE.format(note=note) if note else "")
-        sent, keys = [], []
-        for b in buddies:
-            key = f"buddy:thanked:{self.guild_id}:{week}:{sender}:{b}"
-            if await self._queue(key, b, content, now, week=week):
-                sent.append(b)
-                keys.append(key)
-        if not sent:
-            raise BuddyError(txt.THANKS_ALREADY)
-        return sent, keys
+        return item.payload["kind"]
+
+    async def send_back(self, week: WeekId, user_id: int, sender: int, day: int, now: datetime) -> tuple[str, str]:
+        """The same cheer, back: now both did it, so it shows up in the first sender's channel, for everyone.
+        Returns (what to tell the member, outbox key)."""
+        kind = await self._received(week, user_id, sender, day)
+        if kind not in txt.DECK_CHEERS:
+            raise BuddyError(txt.NOT_PAIRED)
+        if now >= week_finalize_instant(week, await self._tz(week, sender)):
+            raise BuddyError(txt.WEEK_OVER)
+        cheer = txt.DECK_CHEERS[kind]
+        key = f"buddy:both:{self.guild_id}:{week}:{sender}:{day}:{user_id}"
+        text = cheer.both.format(a=mention(sender), b=mention(user_id)) + txt.BOTH_TAIL
+        if not await self._queue(key, sender, text, now, extra={"public": True}):
+            raise BuddyError(txt.ALREADY_BACK)
+        return txt.SENT_BACK.format(emoji=cheer.button.split()[0], channel=await self.channel(sender)), key
 
     async def report(self, week: WeekId, reporter: int, note: str, now: datetime) -> int:
         buddies = await self.r.buddies.buddies_of(self.guild_id, week, reporter)

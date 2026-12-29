@@ -3,6 +3,8 @@
 Tone: encouraging, low pressure. Buddy messages show goals and the big why, never progress or strikes.
 """
 
+from dataclasses import dataclass
+
 CHEERS = {  # key -> (button label, emoji, line the buddy receives)
     "cheer": ("Cheer", "🎉", "🎉 {sender} is cheering you on!"),
     "five": ("High five", "🙌", "🙌 {sender} sent you a high five!"),
@@ -33,34 +35,68 @@ SOLO_WEEK = (
     "You're the only member this week, so there's no buddy to pair you with. You've still got this! 💪"
 )
 
-# 🐪 Hump Day Hype, Wednesday 6 PM to Thursday 9 PM (owner 2026-12-15): the member writes their own message to their boat.
 # To the boat-mates of someone who just went out, once a week per person (owner 2026-12-19: only their boat)
 HELLO = "🛟 {name} is out of this week's challenge. A quick hello in {channel} could help them come back. 💛"
-HYPE = "🐪 **Hump Day Hype!** Send {buddies} a message to keep them going."
-HYPE_BUTTON = "✍️ Write my message"
-HYPE_LABEL = "Your message to your boat"
-HYPE_HINTS = (
+# ⚓ Your day on deck (owner 2026-12-28): two days each, 6 PM. A cheer reaches the boat privately, in 💌 My
+# reminders; only when a boat-mate sends it back does it show up in the sender's channel. A note is a public post in the
+# boat-mate's channel, with the writer's own name and picture, so nobody ends up in a private chat by accident.
+DECK = (
+    "⚓ **Your day on deck!** You're the one cheering on your boat today.\n"
+    "Tap a name to see how they're doing: {boat}\n"        # {boat}: links to their channels, filled in when sent
+    "-# A note goes in your boat-mate's channel, where everyone can see it."
+)
+DECK_HUMP_DAY = "🐪 Happy Hump Day! "
+CLOSE_BUTTON = "✖"
+
+
+@dataclass(frozen=True)
+class Cheer:
+    button: str
+    received: str
+    back: str              # the button to send the same one back
+    both: str              # what everyone sees once it was sent back
+
+
+DECK_CHEERS = {
+    "five": Cheer("🙌 High five", "🙌 {sender} sent you a high five!", "🙌 High five back",
+                  "🙌 {a} and {b} **high-fived!**"),
+    "row": Cheer("🚣 Row with me", "🚣 {sender} wants to row with you!", "🚣 Row together",
+                 "🚣 {a} and {b} **are rowing together!**"),
+    "fist": Cheer("👊 Fist bump", "👊 {sender} sent you a fist bump!", "👊 Bump back", "👊 {a} and {b} **bumped fists!**"),
+}
+BOTH_TAIL = " Same boat. Same crew."
+BACK_HINT = "-# If you send it back, everyone sees it in {channel}."
+NOTE_BUTTON = "✍️ Write a note"
+NOTE_TITLE = "Write a note · everyone can see it"
+NOTE_LABEL = "For {name}'s channel"
+NOTE_POST = "✍️ {buddy} {note}"                              # under the writer's name and picture
+NOTE_POST_BY_BOT = "✍️ {sender} wrote to {buddy}:\n> {note}"
+NOTE_HINTS = (
     "You've got this, one check-in at a time!",
     "Missed you yesterday, let's get back at it today!",
     "Proud of you for showing up this week.",
     "Rooting for you, the Crew's got your back!",
 )
-HYPE_RECEIVED = "🐪 **Hump Day Hype from {sender}:** {note}"
-HYPE_SENT = "🐪 Sent to {buddies}!"
-HYPE_EMPTY = "Write a few words first. 🙂"
-HYPE_ALREADY = "You already sent your Hump Day Hype this week. 💛"
+CHEERED = "{emoji} Sent to {buddies}! If they send it back, it shows up in your channel."
+NOTED = "✍️ Your note is in {channels}!"
+SENT_BACK = "{emoji} Sent back! It's in {channel}."
+DELETE_NOTE = "🗑️ Delete my note"
+DELETE_NOTE_TO = "🗑️ Delete note to {name}"
+NOTE_DELETED = "🗑️ Deleted. You can always write in their channel yourself. 💛"
+NOTE_GONE = "That note is already gone. 🙂"
+NOTE_STAYS = "Discord didn't let me delete it. Please ask an admin. 💛"
+NOTE_EMPTY = "Write a few words first. 🙂"
+ALREADY = "You already cheered on your boat today. 💛"
+ALREADY_BACK = "You already answered this one. 💛"
+NOT_TODAY = "This isn't your day on deck. You'll get a message at 6 PM when it's your turn. ⚓"
+TURN_OVER = "That day on deck is over. You can always say hi in their channel. 💛"
+WEEK_OVER = "That week is over, so this one can't be sent back anymore. 💛"
+OLD_PROMPT = "This changed: now each boat-mate gets their own days to cheer on the boat. Yours will show up here. ⚓"
 
 
-def hype_hint(user_id: int) -> str:
-    return HYPE_HINTS[user_id % len(HYPE_HINTS)]
+def note_hint(user_id: int) -> str:
+    return NOTE_HINTS[user_id % len(NOTE_HINTS)]
 
-
-THANKS_PROMPT = (
-    "🙏 **The week is wrapping up, {member}.**\n"
-    "Before everyone gets new buddies on Monday, thank {buddies} for this week. One tap, or add a short note."
-)
-THANKS_RECEIVED = "🙏 {sender} says thanks for this week!"
-THANKS_NOTE = "> {note}"
 
 CHANGED = "🔄 **Your buddy for this week has changed:** you're now with {buddies}. Say hi! 👋"
 CHANGED_STRICT_OUT = (
@@ -107,8 +143,6 @@ NOT_YOURS = "These buttons belong to another member. 🙂"
 NOT_PAIRED = "You don't have a buddy this week."
 CHEER_SENT = "Sent {emoji} to {buddies}!"
 CHEER_ALREADY = "You already sent that one today. Try another, or come back tomorrow! 🙂"
-THANKS_SENT = "🙏 Thanks sent to {buddies}."
-THANKS_ALREADY = "You already thanked your buddy this week. 💛"
 REPORT_LABEL = "What's going on? (optional, only admins see it)"
 REPORT_THANKS = (
     "Thanks for telling us. Only admins see this, and your buddy won't be told. "

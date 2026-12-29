@@ -20,10 +20,11 @@ from zoneinfo import ZoneInfo
 from .calendar import WeekId, local_instant
 
 PAIRING_TIME = time(13, 0)          # one hour after registration closes (Monday 11:59 AM)
-HALFWAY_TIME = time(18, 0)          # Wednesday 🐪 Hump Day Hype (owner 2026-12-15: 6 PM; was 9 AM)
-HYPE_GONE_TIME = time(21, 0)        # the Hype reminder deletes itself Thursday 9 PM if unused
+TURN_TIME = time(18, 0)             # ⚓ Your day on deck, 6 PM local (owner 2026-12-28)
+TURN_GONE_TIME = time(21, 0)        # an unused turn clears itself the next day at 9 PM
+# Two days each; Sunday stays free. Boats of two only use the first two pairs, so never the weekend.
+TURN_DAYS = ((0, 3), (1, 4), (2, 5))
 NUDGE_TIME = time(9, 0)             # messages about overnight events go out at 9 AM
-THANKS_TIME = time(17, 0)           # Sunday thank-your-buddy
 MAX_GROUP = 3
 PAIRING_TRIES = 400
 
@@ -67,16 +68,22 @@ def pairing_instant(week: WeekId, zones: Iterable[ZoneInfo]) -> datetime | None:
     return max(instants) if instants else None
 
 
-def halfway_instant(week: WeekId, tz: ZoneInfo) -> datetime:
-    return local_instant(week.monday + timedelta(days=2), HALFWAY_TIME, tz)
+def turn_starts(week: WeekId, weekday: int, tz: ZoneInfo) -> datetime:
+    return local_instant(week.monday + timedelta(days=weekday), TURN_TIME, tz)
 
 
-def hype_ends(week: WeekId, tz: ZoneInfo) -> datetime:
-    return local_instant(week.monday + timedelta(days=3), HYPE_GONE_TIME, tz)
+def turn_ends(week: WeekId, weekday: int, tz: ZoneInfo) -> datetime:
+    return local_instant(week.monday + timedelta(days=weekday + 1), TURN_GONE_TIME, tz)
 
 
-def thanks_instant(week: WeekId, tz: ZoneInfo) -> datetime:
-    return local_instant(week.sunday, THANKS_TIME, tz)
+def turn_days(members: Sequence[int], last: dict[int, int], week_number: int) -> dict[int, tuple[int, int]]:
+    """Each boat-mate's two weekdays; nobody on a boat shares one. ``last``: member -> index in TURN_DAYS last week.
+    Everyone moves on to the next pair of days, so Saturday goes around; ties are broken by the week."""
+    ms = sorted(members)
+    spot = {u: (i + week_number) % len(ms) for i, u in enumerate(ms)}
+    n = len(TURN_DAYS)
+    order = sorted(ms, key=lambda u: ((last[u] + 1) % n if u in last else 1, spot[u]))
+    return {u: TURN_DAYS[i] for i, u in enumerate(order[:n])}
 
 
 # ------------------------------------------------------------------ pairing

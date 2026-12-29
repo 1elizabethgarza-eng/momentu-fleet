@@ -1,6 +1,7 @@
 """Accountability buddies end to end: scheduler worker + router with a fake Discord transport (no network)."""
 
-from datetime import UTC, datetime
+import dataclasses
+from datetime import UTC, date, datetime
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -17,9 +18,11 @@ from momentum_fleet.db.repos.guilds import GuildSettings
 from momentum_fleet.domain.calendar import WeekId
 from momentum_fleet.domain.enrollment import EnrollmentStatus, Mode
 from momentum_fleet.domain.goals import WEEKDAYS, flexible, habit
+from momentum_fleet.render import layout
 from momentum_fleet.services.admin_svc import AdminService
 from momentum_fleet.services.member_svc import MemberService
 from momentum_fleet.texts import buddies as txt
+from momentum_fleet.ui import as_member
 from momentum_fleet.ui.router import dispatch
 
 W1 = WeekId(2027, 1)
@@ -208,22 +211,6 @@ async def test_no_dms_even_for_members_who_chose_them_before(bot):
     assert "✉️" not in "\n".join(await bot.buddy_svc.overview(W1))
 
 
-async def test_sunday_thanks_with_note(bot):
-    await tick_at(bot, chi(2027, 1, 4, 13))
-    (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
-    await tick_at(bot, chi(2027, 1, 10, 17))
-    assert txt.THANKS_PROMPT.split("{")[0] in last_msg(bot, A).content
-    assert ids(last_msg(bot, A).view) == [f"mf:bd:ty:{W1}:{A}", f"mf:msg:skip:{A}"]
-    i = await press(bot, f"mf:bd:ty:{W1}:{A}", A, ephemeral=False)
-    assert i.response.calls[0][0] == "modal"
-    i = await press(bot, f"mf:bd:tym:{W1}:{A}", A, modal=True, fields={"note": "Thanks for pushing me on gym days!"})
-    assert "Thanks sent" in i.last()
-    got = last_msg(bot, buddy).content
-    assert f"🙏 <@{A}> says thanks for this week!" in got and "> Thanks for pushing me on gym days!" in got
-    i = await press(bot, f"mf:bd:tym:{W1}:{A}", A, modal=True, fields={"note": ""})
-    assert "already thanked" in i.last()
-
-
 async def test_report_is_private_and_reaches_admins_only(bot):
     await tick_at(bot, chi(2027, 1, 4, 13))
     (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
@@ -244,33 +231,207 @@ async def test_report_is_private_and_reaches_admins_only(bot):
 # ------------------------------------------------------------------ misses, strict, halfway check
 
 
-async def test_hump_day_hype_on_wednesday_then_gone(bot):
-    """Owner 2026-12-15: Wednesday 6 PM, the member writes their own message to their boat; the reminder deletes
-    itself once sent (or Thursday 9 PM). What the boat receives has no buttons."""
+def deck_msgs(bot, uid):
+    return [m for m in text_msgs(bot, uid) if "Your day on deck!" in m.content]
+
+
+async def on_deck(bot, week=W1):
+    """Each member's two weekdays."""
+    return {u: d for g in await bot.repos.buddies.groups(GUILD, week)
+            for u, d in (await bot.buddy_svc.turns(week, g.members)).items()}
+
+
+async def test_each_boat_mate_gets_their_own_two_days(tmp_path):
+    """Owner 2026-12-28: Mon+Thu, Tue+Fri, Wed+Sat at 6 PM, only for that person; Sunday is free."""
+    b = await make_bot(tmp_path, users=(A, B, C))
+    try:
+        got = {A: [], B: [], C: []}
+        for day in range(7):
+            await tick_at(b, chi(2027, 1, 4 + day, 13 if day == 0 else 17, 59))
+            before = {u: {m.id for m in deck_msgs(b, u)} for u in got}
+            await tick_at(b, chi(2027, 1, 4 + day, 18))
+            await tick_at(b, chi(2027, 1, 4 + day, 18, 5))                   # never twice
+            for u in got:
+                new = [m for m in deck_msgs(b, u) if m.id not in before[u]]
+                assert len(new) <= 1
+                got[u] += [day] * len(new)
+                for m in new:
+                    assert ("Happy Hump Day!" in m.content) == (day == 2)
+                    assert not m.silent and all(x.style.name == "secondary" for x in m.view.children)
+                    assert ids(m.view) == [*(f"mf:bd:dk:{W1}:{u}:{day}:{k}" for k in ("five", "row", "fist")),
+                                           f"mf:bd:nt:{W1}:{u}:{day}", f"mf:msg:skip:{u}"]
+                    for mate in {A, B, C} - {u}:                             # names open their channels
+                        assert f"(https://discord.com/channels/{GUILD}/{500 + mate})" in m.content
+                await report(b, u, date(2027, 1, 4 + day), b.clock.now())
+        assert sorted(got.values()) == [[0, 3], [1, 4], [2, 5]]
+        await tick_at(b, chi(2027, 1, 10, 21))
+        assert not any(deck_msgs(b, u) for u in got)                         # unused ones cleared themselves
+        saturday = next(u for u in got if got[u] == [2, 5])
+        assert (await b.buddy_svc.turns(W1.next(), (A, B, C)))[saturday] == (0, 3)   # not Saturday twice in a row
+    finally:
+        await b.db.close()
+
+
+async def test_high_five_is_private_until_it_is_sent_back(bot):
     await tick_at(bot, chi(2027, 1, 4, 13))
-    (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
-    await tick_at(bot, chi(2027, 1, 6, 17, 59))
-    assert not any("Hump Day Hype" in t for t in channel_texts(bot, A))
-    await tick_at(bot, chi(2027, 1, 6, 18))
-    [hh] = [m for m in text_msgs(bot, A) if "Hump Day Hype" in m.content]
-    assert ids(hh.view) == [f"mf:bd:hh:{W1}:{A}", f"mf:msg:skip:{A}"] and hh.silent
-    assert all(b.style.name == "secondary" for b in hh.view.children)   # gray, not purple
-    i = await press(bot, f"mf:bd:hh:{W1}:{A}", buddy)
-    assert i.last() == txt.NOT_YOURS
-    i = await press(bot, f"mf:bd:hh:{W1}:{A}", A)
-    assert i.response.calls[0][0] == "modal"
-    i = await press(bot, f"mf:bd:hhm:{W1}:{A}", A, modal=True, fields={"note": "You've got this, halfway there!"})
-    assert txt.HYPE_SENT.format(buddies=f"<@{buddy}>") in i.last()
-    assert txt.HYPE_RECEIVED.format(sender=f"<@{A}>", note="You've got this, halfway there!") in last_msg(bot, buddy).content
-    assert not last_msg(bot, buddy).view
-    assert not any("Hump Day Hype!" in t for t in channel_texts(bot, A))     # the reminder did its job
-    await tick_at(bot, chi(2027, 1, 7, 20, 59))                               # one per week, even on Thursday
-    i = await press(bot, f"mf:bd:hhm:{W1}:{A}", A, modal=True, fields={"note": "Again"})
-    assert txt.HYPE_ALREADY in i.last()
-    # B never answered: still there until Thursday 9 PM
-    assert any("Hump Day Hype!" in t for t in channel_texts(bot, buddy))
-    await tick_at(bot, chi(2027, 1, 7, 21))
-    assert not any("Hump Day Hype!" in t for t in channel_texts(bot, buddy))
+    first = next(u for u, d in (await on_deck(bot)).items() if d == (0, 3))
+    (mate,) = await bot.repos.buddies.buddies_of(GUILD, W1, first)
+    five = f"mf:bd:dk:{W1}:{first}:0:five"
+    assert (await press(bot, five, first)).last() == txt.NOT_TODAY            # before 6 PM
+    await tick_at(bot, chi(2027, 1, 4, 18))
+    assert (await press(bot, five, mate)).last() == txt.NOT_YOURS
+    assert not deck_msgs(bot, mate)
+    assert (await press(bot, f"mf:bd:dk:{W1}:{mate}:0:five", mate)).last() == txt.NOT_TODAY
+    i = await press(bot, five, first, ephemeral=False)
+    assert i.last() == txt.CHEERED.format(emoji="🙌", buddies=f"<@{mate}>")
+    assert not deck_msgs(bot, first)                                         # the prompt did its job
+    got = last_msg(bot, mate)
+    assert got.content == (f"<@{mate}> 🙌 <@{first}> sent you a high five!\n"
+                           + txt.BACK_HINT.format(channel=f"<#{500 + first}>"))
+    back = f"mf:bd:bk:{W1}:{mate}:{first}:0"
+    assert got.silent and ids(got.view) == [back, f"mf:msg:skip:{mate}"]
+    assert not any("high-fived!" in t for u in (A, B, C, D) for t in channel_texts(bot, u))
+    assert (await press(bot, five, first)).last() == txt.ALREADY
+    assert (await press(bot, back, first)).last() == txt.NOT_YOURS
+    i = await press(bot, back, mate)
+    assert ids(i.response.calls[0][1]["view"]) == [f"mf:msg:skip:{mate}"]     # stays, without the answer button
+    assert i.last() == txt.SENT_BACK.format(emoji="🙌", channel=f"<#{500 + first}>") and i.followups[0]["ephemeral"]
+    both = last_msg(bot, first)
+    assert both.content == f"🙌 <@{first}> and <@{mate}> **high-fived!** Same boat. Same crew."
+    assert both.silent and not both.view and [u.id for u in both.allowed_mentions.users] == [first]
+    assert not any("high-fived!" in t for t in channel_texts(bot, mate))      # one post, in the first sender's channel
+    n = len(channel_texts(bot, first))
+    assert (await press(bot, back, mate)).last() == txt.ALREADY_BACK
+    assert (await press(bot, f"mf:bd:bk:{W1}:{first}:{mate}:0", first)).last() == txt.NOT_PAIRED    # nothing was sent
+    assert len(channel_texts(bot, first)) == n
+
+
+async def test_known_names_are_bold_once(bot, monkeypatch):
+    await tick_at(bot, chi(2027, 1, 4, 13))
+    first = next(u for u, d in (await on_deck(bot)).items() if d == (0, 3))
+    (mate,) = await bot.repos.buddies.buddies_of(GUILD, W1, first)
+    await tick_at(bot, chi(2027, 1, 4, 18))
+    monkeypatch.setitem(layout.NAMES, first, "Liz")
+    monkeypatch.setitem(layout.NAMES, mate, "Sue-J")
+    await press(bot, f"mf:bd:dk:{W1}:{first}:0:five", first)
+    assert "🙌 **Liz** sent you a high five!" in last_msg(bot, mate).content
+    await press(bot, f"mf:bd:bk:{W1}:{mate}:{first}:0", mate)
+    assert last_msg(bot, first).content == "🙌 **Liz** and **Sue-J** **high-fived!** Same boat. Same crew."
+
+
+async def test_too_late_to_cheer_or_send_back(bot):
+    await tick_at(bot, chi(2027, 1, 4, 13))
+    turn = {d: [u for u, x in (await on_deck(bot)).items() if x == d] for d in ((0, 3), (1, 4))}
+    one, two = turn[(0, 3)]                                                   # two boats: both on Monday
+    (mate,) = await bot.repos.buddies.buddies_of(GUILD, W1, one)
+    await tick_at(bot, chi(2027, 1, 4, 18))
+    await press(bot, f"mf:bd:dk:{W1}:{one}:0:fist", one)
+    bot.clock.set(chi(2027, 1, 5, 21))
+    assert (await press(bot, f"mf:bd:dk:{W1}:{two}:0:row", two)).last() == txt.TURN_OVER
+    assert mate in turn[(1, 4)]
+    bot.clock.set(chi(2027, 1, 11, 12))                                       # Monday noon after the week
+    n = len(channel_texts(bot, one))
+    assert (await press(bot, f"mf:bd:bk:{W1}:{mate}:{one}:0", mate)).last() == txt.WEEK_OVER
+    assert len(channel_texts(bot, one)) == n
+
+
+async def test_notes_are_public_in_the_boat_mates_channel(tmp_path, monkeypatch):
+    """Owner 2026-12-28: with the writer's own name and picture, and the box says everyone can see it."""
+    from test_checkin_post import HookChannel
+    b = await make_bot(tmp_path, users=(A, B, C))
+    monkeypatch.setattr(as_member, "_hooks", {})
+    plain_send = FakeChannel.send
+
+    async def send(self, content=None, **kw):                                # remember who may be tagged
+        msg = await plain_send(self, content, **kw)
+        msg.allowed_mentions = kw.get("allowed_mentions")
+        return msg
+    monkeypatch.setattr(FakeChannel, "send", send)
+    try:
+        await tick_at(b, chi(2027, 1, 4, 13))
+        me = next(u for u, d in (await on_deck(b)).items() if d == (0, 3))
+        x, y = sorted({A, B, C} - {me})
+        await tick_at(b, chi(2027, 1, 4, 18))
+        [prompt] = deck_msgs(b, me)
+        assert "where everyone can see it" in prompt.content
+        monkeypatch.setitem(layout.NAMES, me, "Me")
+        monkeypatch.setitem(layout.AVATARS, me, "https://cdn/me.png")
+        b.cfg = dataclasses.replace(b.cfg, checkins_as_member=True)
+        b.channels[500 + x], b.channels[500 + y] = HookChannel(500 + x, "x"), HookChannel(500 + y, "y", allowed=False)
+        i = await press(b, f"mf:bd:nt:{W1}:{me}:0", me)
+        modal = i.response.calls[0][1]["modal"]
+        assert "everyone can see it" in modal.title
+        assert [t.custom_id for t in modal.children] == [f"note{x}", f"note{y}"]
+        assert not any(t.required for t in modal.children) and all(t.label.endswith("'s channel") for t in modal.children)
+        submit = f"mf:bd:ntm:{W1}:{me}:0"
+        i = await press(b, submit, me, modal=True, fields={f"note{x}": " ", f"note{y}": ""})
+        assert i.last() == txt.NOTE_EMPTY
+        i = await press(b, submit, me, modal=True, fields={f"note{x}": "Go\n@everyone!", f"note{y}": "", "note999": "x"})
+        assert i.last() == txt.NOTED.format(channels=f"<#{500 + x}>") and deck_msgs(b, me)     # y still waits: it stays
+        [note] = b.channels[500 + x].messages.values()
+        assert (note.username, note.avatar_url) == ("Me", "https://cdn/me.png")
+        assert note.content == f"✍️ <@{x}> Go @everyone!" and not note.view
+        m = note.allowed_mentions
+        assert [u.id for u in m.users] == [x] and not m.everyone and not m.roles
+        drop = f"mf:bd:nd:{W1}:{me}:0:{x}"
+        assert ids(i.response.calls[0][1]["view"]) == [drop]
+        assert (await press(b, drop, x)).last() == txt.NOT_YOURS and note.id in b.channels[500 + x].messages
+        assert (await press(b, drop, me)).last() == txt.NOTE_DELETED and not b.channels[500 + x].messages
+        assert (await press(b, drop, me)).last() == txt.NOTE_GONE
+        assert (await press(b, f"mf:bd:nd:{W1}:{me}:0:{y}", me)).last() == txt.NOTE_GONE         # nothing sent there
+        i = await press(b, f"mf:bd:nt:{W1}:{me}:0", me)
+        [box] = i.response.calls[0][1]["modal"].children
+        assert box.custom_id == f"note{y}" and box.required
+        await press(b, submit, me, modal=True, fields={f"note{y}": "Hi"})      # Discord refuses there: the bot posts it
+        [note] = b.channels[500 + y].messages.values()
+        assert note.content == f"✍️ **Me** wrote to <@{y}>:\n> Hi" and [u.id for u in note.allowed_mentions.users] == [y]
+        assert (await press(b, f"mf:bd:nd:{W1}:{me}:0:{y}", me)).last() == txt.NOTE_DELETED
+        assert not b.channels[500 + y].messages and not deck_msgs(b, me)
+        assert (await press(b, submit, me, modal=True, fields={f"note{y}": "More"})).last() == txt.ALREADY
+        assert (await press(b, f"mf:bd:bk:{W1}:{x}:{me}:0", x)).last() == txt.NOT_PAIRED       # a note has no "back"
+    finally:
+        await b.db.close()
+
+
+async def test_a_note_to_one_and_a_cheer_to_the_other(tmp_path):
+    b = await make_bot(tmp_path, users=(A, B, C))
+    try:
+        await tick_at(b, chi(2027, 1, 4, 13))
+        me = next(u for u, d in (await on_deck(b)).items() if d == (0, 3))
+        x, y = sorted({A, B, C} - {me})
+        await tick_at(b, chi(2027, 1, 4, 18))
+        await press(b, f"mf:bd:ntm:{W1}:{me}:0", me, modal=True, fields={f"note{x}": "Hi"})
+        note = last_msg(b, x)
+        await press(b, f"mf:bd:dk:{W1}:{me}:0:row", me)
+        assert "wants to row with you" in last_msg(b, y).content and last_msg(b, x).id == note.id
+        assert not deck_msgs(b, me)
+        await press(b, f"mf:bd:bk:{W1}:{y}:{me}:0", y)
+        assert last_msg(b, me).content == f"🚣 <@{me}> and <@{y}> **are rowing together!** Same boat. Same crew."
+    finally:
+        await b.db.close()
+
+
+async def test_no_turn_when_out_or_on_a_pause(bot):
+    await tick_at(bot, chi(2027, 1, 4, 13))
+    out, paused = [u for u, d in (await on_deck(bot)).items() if d == (1, 4)]
+    e = await bot.repos.enrollments.for_member_week(GUILD, out, W1)
+    await bot.db.execute("UPDATE enrollment SET status = 'lost' WHERE id = ?", (e.id,))
+    now = chi(2027, 1, 4, 14)
+    pv = await bot.pause_svc.preview(paused, date(2027, 1, 5), date(2027, 1, 6), now)
+    _, requests = await bot.pause_svc.confirm(paused, pv, now)
+    for r in requests:
+        await bot.pause_svc.decide(r, OWNER, "approve", now)
+    await tick_at(bot, chi(2027, 1, 5, 18))
+    assert not deck_msgs(bot, out) and not deck_msgs(bot, paused)
+    for day in (4, 7):                                                        # still in the challenge
+        await report(bot, paused, date(2027, 1, day), chi(2027, 1, day, 19))
+    await tick_at(bot, chi(2027, 1, 8, 18))
+    assert not deck_msgs(bot, out) and deck_msgs(bot, paused)                 # back from the pause on Friday
+
+
+async def test_old_buttons_explain_the_change(bot):
+    for button in ("ty", "hh"):
+        assert (await press(bot, f"mf:bd:{button}:{W1}:{A}", A)).last() == txt.OLD_PROMPT
 
 
 async def strict_bot(tmp_path, dry_run):

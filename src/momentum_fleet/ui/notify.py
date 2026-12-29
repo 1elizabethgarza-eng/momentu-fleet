@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import hashlib
+import re
 from collections.abc import Sequence
 from typing import TYPE_CHECKING
 
 import discord
 
+from ..render.layout import mention
 from ..texts import messages
 from . import components as c
 from . import private_thread
@@ -23,6 +25,8 @@ class SkipDelivery(Exception):
 
 DISMISS_TARGETS = ("mf:msg:skip:", "mf:rc:skip:")   # told by target, so messages queued as "Skip" still work
 
+DECK_TARGETS = ("mf:bd:dk:", "mf:bd:nt:", "mf:bd:bk:")     # ⚓ Your day on deck
+
 
 def skip_button(user_id: int) -> list[str]:
     """Dismiss on every quiet message in a member's channel: deletes it right away; only that member can use it."""
@@ -36,7 +40,7 @@ def buttons_view(buttons: Sequence[Sequence[str]], *, gray: bool = False) -> dis
     for label, target in buttons:
         if target.startswith("http"):
             c.link(v, label, target)
-        elif gray or target.startswith((*DISMISS_TARGETS, "mf:bd:hh:")):   # gray, not purple (owner 2026-12-15)
+        elif gray or target.startswith((*DISMISS_TARGETS, *DECK_TARGETS)):   # gray, not purple (owner 2026-12-15)
             c.button(v, label, target)
         else:
             c.button(v, label, target, style=discord.ButtonStyle.primary)
@@ -54,9 +58,53 @@ async def send_dm(bot: MomentumBot, user_id: int, content: str, buttons: Sequenc
 
 
 async def send_buddy(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = (), *,
-                     skip: bool = True) -> int:
-    """Buddy messages go to the member's own goals channel, quietly (owner 2026-12-12: no DMs)."""
-    return await to_goals_channel(bot, user_id, content, buttons, skip=skip)
+                     skip: bool = True, silent: bool = True) -> int:
+    """Buddy messages go to the member's own goals channel, quietly (owner 2026-12-12: no DMs), except ⚓ Your day on
+    deck: that one makes a sound (owner 2026-12-28)."""
+    return await to_goals_channel(bot, user_id, content, buttons, skip=skip, silent=silent)
+
+
+async def boat_links(bot: MomentumBot, user_ids: Sequence[int]) -> str:
+    """The boat-mates' names, each a link to their own channel (owner 2026-12-28)."""
+    gid, out = bot.cfg.guild.guild_id, []
+    called = await bot.worker.display_names(user_ids)
+    for u in user_ids:
+        name = re.sub(r"[^\w\s.'-]", "", called.get(u) or "").replace("_", " ").strip() or "Your buddy"
+        m = await bot.repos.members.get(gid, u)
+        out.append(f"**[{name}](https://discord.com/channels/{gid}/{m.personal_channel_id})**"
+                   if m and m.personal_channel_id else f"**{name}**")
+    return " · ".join(out)
+
+
+async def post_both(bot: MomentumBot, user_id: int, content: str) -> int:
+    """A cheer that was sent back: in the first sender's channel for everyone, no sound, no buttons. Only the sender
+    is tagged."""
+    try:
+        channel = await bot.publisher.personal_channel(bot.cfg.guild.guild_id, user_id)
+    except NoChannelError as exc:
+        raise SkipDelivery(str(exc)) from exc
+    msg = await channel.send(content, silent=True, allowed_mentions=discord.AllowedMentions(
+        everyone=False, roles=False, users=[discord.Object(id=user_id)]))
+    return msg.id
+
+
+async def post_note(bot: MomentumBot, user_id: int, sender: int, note: str) -> int:
+    """A note to a boat-mate, in their channel for everyone, with the writer's own name and picture (owner
+    2026-12-28). Only the boat-mate is tagged. The bot posts it when Discord refuses."""
+    from ..texts import buddies as txt
+    from . import as_member
+    gid = bot.cfg.guild.guild_id
+    try:
+        channel = await bot.publisher.personal_channel(gid, user_id)
+    except NoChannelError as exc:
+        raise SkipDelivery(str(exc)) from exc
+    allowed = discord.AllowedMentions(everyone=False, roles=False, users=[discord.Object(id=user_id)])
+    msg = await as_member.send(bot, channel, gid, sender, allowed_mentions=allowed,
+                               content=txt.NOTE_POST.format(buddy=f"<@{user_id}>", note=note))
+    if msg is None:
+        msg = await channel.send(txt.NOTE_POST_BY_BOT.format(sender=mention(sender), buddy=f"<@{user_id}>", note=note),
+                                 allowed_mentions=allowed)
+    return msg.id
 
 
 async def send_private(bot: MomentumBot, user_id: int, content: str, buttons: Sequence[Sequence[str]] = (), *,

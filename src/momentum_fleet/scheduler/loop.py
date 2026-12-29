@@ -392,8 +392,16 @@ class Worker:
                 raise notify.SkipDelivery("buddies are turned off")
             if not await self.bot.repos.buddies.buddies_of(self.bot.cfg.guild.guild_id, WeekId.parse(week), int(uid)):
                 raise notify.SkipDelivery("no longer in a buddy group")
-        return await notify.send_buddy(self.bot, int(item.payload["user_id"]), item.payload["content"],
-                                       item.payload.get("buttons", []), skip=item.payload.get("skip", True))
+        content = item.payload["content"]
+        if item.payload.get("public"):
+            return await notify.post_both(self.bot, int(item.payload["user_id"]), content)
+        if "note_from" in item.payload:
+            return await notify.post_note(self.bot, int(item.payload["user_id"]), int(item.payload["note_from"]), content)
+        if "boat" in item.payload:
+            content = content.replace("{boat}", await notify.boat_links(self.bot, item.payload["boat"]))
+        return await notify.send_buddy(self.bot, int(item.payload["user_id"]), content,
+                                       item.payload.get("buttons", []), skip=item.payload.get("skip", True),
+                                       silent="boat" not in item.payload)
 
     async def _dm(self, item: OutboxItem) -> int:
         await self._check_conditions(item.payload)
@@ -405,7 +413,7 @@ class Worker:
                                          private_only=bool(item.payload.get("private_only")))
 
     async def _delete_msg(self, item: OutboxItem) -> int:
-        """Delayed delete of quiet messages (the 🐪 Hump Day Hype reminder, Thursday 9 PM), or of one
+        """Delayed delete of quiet messages (an unused ⚓ day on deck, the next day at 9 PM), or of one
         message by its channel and id (the quick-goal ⏰ ping, owner 2026-12-12)."""
         if "message_id" in item.payload:
             try:

@@ -90,14 +90,36 @@ async def test_only_the_pilot_member_gets_a_private_thread(bot):
         assert any("Welcome aboard!" in x for x in channel_texts(bot, u))
 
 
-async def test_nobody_else_is_tagged_and_the_thread_is_reused(bot):
+async def deck(bot):
+    """Tick to A's first day on deck; returns (weekday, A's buddy)."""
     await tick_at(bot, chi(2027, 1, 4, 13))
-    await tick_at(bot, chi(2027, 1, 6, 18))
+    (buddy,) = await bot.repos.buddies.buddies_of(GUILD, W1, A)
+    day = (await bot.buddy_svc.turns(W1, tuple(sorted((A, buddy)))))[A][0]
+    await tick_at(bot, chi(2027, 1, 4 + day, 18))
+    return day, buddy
+
+
+async def test_nobody_else_is_tagged_and_the_thread_is_reused(bot):
+    _, buddy = await deck(bot)
     assert len(home(bot).threads) == 1
     for m in thread_msgs(bot):
         assert set(private_thread._MENTION.findall(m.content)) <= {str(A)}
-    [hype] = [m for m in thread_msgs(bot) if "Hump Day Hype!" in m.content]
-    assert "**Name" in hype.content and all(b.style is discord.ButtonStyle.secondary for b in hype.view.children)
+    [turn] = [m for m in thread_msgs(bot) if "day on deck!" in m.content]
+    assert f"**[Name{buddy}](https://discord.com/channels/{GUILD}/{500 + buddy})**" in turn.content
+    assert len(turn.view.children) == 5 and all(b.style is discord.ButtonStyle.secondary for b in turn.view.children)
+
+
+async def test_cheer_and_answer_in_the_thread_then_public_in_the_channel(bot):
+    day, buddy = await deck(bot)
+    bot.cfg = dataclasses.replace(bot.cfg, reminder_threads=frozenset({A, buddy}))
+    await press(bot, f"mf:bd:dk:{W1}:{A}:{day}:five", A)
+    got = list(home(bot, buddy).threads[0].messages.values())[-1]
+    assert f"🙌 **Name{A}** sent you a high five!" in got.content
+    assert ids(got.view) == [f"mf:bd:bk:{W1}:{buddy}:{A}:{day}", f"mf:msg:skip:{buddy}"]
+    assert not any("high five" in t for t in channel_texts(bot, buddy))
+    await press(bot, f"mf:bd:bk:{W1}:{buddy}:{A}:{day}", buddy)
+    assert channel_texts(bot, A)[-1].startswith("🙌 ") and "high-fived!" in channel_texts(bot, A)[-1]
+    assert not any("high-fived!" in m.content for m in thread_msgs(bot))
 
 
 async def test_cheers_are_plain_text_in_the_thread(bot):
@@ -110,23 +132,29 @@ async def test_cheers_are_plain_text_in_the_thread(bot):
     assert len(list(home(bot, buddy).messages.values())[-1].view.children) == 5
 
 
+async def test_a_note_goes_to_the_channel_not_the_thread(bot):
+    day, buddy = await deck(bot)
+    bot.cfg = dataclasses.replace(bot.cfg, reminder_threads=frozenset({A, buddy}))
+    await press(bot, f"mf:bd:ntm:{W1}:{A}:{day}", A, modal=True, fields={f"note{buddy}": "Go team"})
+    assert channel_texts(bot, buddy)[-1].endswith("Go team")
+    assert not any("Go team" in m.content for t in home(bot, buddy).threads for m in t.messages.values())
+
+
 async def test_reminder_is_deleted_from_the_thread_once_done(bot):
-    await tick_at(bot, chi(2027, 1, 4, 13))
-    await tick_at(bot, chi(2027, 1, 6, 18))
-    await press(bot, f"mf:bd:hhm:{W1}:{A}", A, modal=True, fields={"note": "Go!"})
-    assert not any("Hump Day Hype!" in m.content for m in thread_msgs(bot))
+    day, _ = await deck(bot)
+    await press(bot, f"mf:bd:dk:{W1}:{A}:{day}:row", A)
+    assert not any("day on deck!" in m.content for m in thread_msgs(bot))
 
 
 async def test_reminder_sent_before_the_thread_was_on_is_deleted_from_the_channel(bot):
     pilot = bot.cfg
     bot.cfg = dataclasses.replace(pilot, reminder_threads=frozenset())
-    await tick_at(bot, chi(2027, 1, 4, 13))
-    await tick_at(bot, chi(2027, 1, 6, 18))
-    assert any("Hump Day Hype!" in x for x in channel_texts(bot, A))
+    day, _ = await deck(bot)
+    assert any("day on deck!" in x for x in channel_texts(bot, A))
     bot.cfg = pilot
     await private_thread.destination(bot, GUILD, A)
-    await press(bot, f"mf:bd:hhm:{W1}:{A}", A, modal=True, fields={"note": "Go!"})
-    assert not any("Hump Day Hype!" in x for x in channel_texts(bot, A))
+    await press(bot, f"mf:bd:dk:{W1}:{A}:{day}:row", A)
+    assert not any("day on deck!" in x for x in channel_texts(bot, A))
 
 
 async def test_falls_back_to_the_channel_when_threads_are_refused(bot):
