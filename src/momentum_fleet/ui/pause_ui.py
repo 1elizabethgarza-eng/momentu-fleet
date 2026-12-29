@@ -212,7 +212,7 @@ async def decide_route(bot, interaction, args) -> None:
 
 def pause_panel_view() -> discord.ui.View:
     v = c.view(timeout=None)
-    c.button(v, "Plan a Pause", c.cid("pz", "open"), style=P, emoji="🏝️")
+    c.button(v, "Plan a Pause", c.cid("pz", "open"), style=D, emoji="🏝️")
     c.button(v, "I'm back", c.cid("pz", "back"), style=S)
     return v
 
