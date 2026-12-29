@@ -213,9 +213,13 @@ def test_board_shows_quick_goals():
             BoardRow(3, ok), BoardRow(4, BoardStatus.PENDING, quick=(2, 6)),
             BoardRow(5, BoardStatus.LOST, misses=3), BoardRow(6, BoardStatus.PENDING, quick=(0, 1), quick_over=True)]
     lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
-    assert lines == ["## Tuesday Check-ins · 3/5", "-# Jan 5 · Everyone with a goals card · ⚡ quick goals",
+    assert lines == ["## Tuesday Check-ins · 3/5", "-# Jan 5 · ⚡ quick goals",
                      "✅ <@2> · ⚡ 💯", "✅ <@3>", "⏳ <@4> · ⚡ 2/6", "🛟 <@5>",
                      "✅ <@1> · 🔴 **8/10 unfinished**", "⏳ <@6> · 🔴 **0/1 unfinished**"]
+    linked = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago", quick_channel=77)[0].splitlines()
+    assert linked[1] == "-# Jan 5 · <#77>" and linked[2:] == lines[2:]        # one tap to quick-goals
+    none = render_board(date(2027, 1, 5), rows[2:3], board_tz_label="America/Chicago", quick_channel=77)[0].splitlines()
+    assert none[1] == "-# Jan 5 · Everyone with a goals card"                 # nobody set any: no link
 
 
 def test_known_names_show_as_plain_text():

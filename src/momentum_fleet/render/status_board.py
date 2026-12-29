@@ -86,14 +86,17 @@ def _name(r: BoardRow) -> str:
 
 
 BOARD_NOTE = "Everyone with a goals card"   # fits one line on a phone
-QUICK_NOTE = " · ⚡ quick goals"
+QUICK_NOTE = "⚡ quick goals"               # the channel's #link when it's set: its name has the ⚡ (owner 2026-12-28)
 
 
-def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limit: int = CONTENT_MAX) -> list[str]:
+def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limit: int = CONTENT_MAX,
+                 quick_channel: int | None = None) -> list[str]:
     """Return one or more message bodies. Mentions are rendered but callers must send with no pings."""
     done = sum(1 for r in rows if r.status == BoardStatus.CHECKED_IN)
     due = sum(1 for r in rows if r.status in DUE)
-    note = BOARD_NOTE + (QUICK_NOTE if any(r.quick for r in rows) else "")
+    note = BOARD_NOTE
+    if any(r.quick for r in rows):
+        note = f"<#{quick_channel}>" if quick_channel else QUICK_NOTE
     lines = [f"## {d:%A} Check-ins" + (f" · {done}/{due}" if due else ""), f"-# {d:%b} {d.day} · {note}"]
     for statuses in SECTIONS:
         members = sorted((r for r in rows if r.status in statuses and not _unfinished(r)),

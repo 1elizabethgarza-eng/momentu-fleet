@@ -99,7 +99,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   out of everyone due that day.
 - **Quick goals on that list**: if you set quick goals that day, your count is next to your name (⚡ 8/10; ⚡ 💯 when all are
   done). After your **🔴 Finish by** time (4 AM your time if you didn't pick one), or once you tap 🏁 Finish my
-  day, what's left shows as 🔴 8/10 unfinished and your name moves to the end of the list. No quick goals, no number. It never shows which goals.
+  day, what's left shows as 🔴 8/10 unfinished and your name moves to the end of the list. No quick goals, no number. It never shows which goals. The link
+  under the title opens **quick-goals**.
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
 

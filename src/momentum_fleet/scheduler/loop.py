@@ -498,7 +498,8 @@ class Worker:
         bot = self.bot
         d = date.fromisoformat(item.payload["date"])
         s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
-        parts = render_board(d, await bot.accountability.board_rows(d, bot.clock.now()), board_tz_label=s.board_timezone)
+        parts = render_board(d, await bot.accountability.board_rows(d, bot.clock.now()), board_tz_label=s.board_timezone,
+                             quick_channel=s.channels.get("quick_goals"))
         mid = await notify.post_parts(bot, "daily_status", "board", str(d), parts, silent=True)   # posted at midnight
         await bot.repos.renders.put(s.guild_id, "board", str(d), notify.content_hash(parts), bot.clock.now())
         return mid
@@ -561,7 +562,9 @@ class Worker:
         for back in range(0, BOARD_DAYS_KEPT_LIVE + 1):
             d = today - timedelta(days=back)
             if await self._changed("board", str(d), WeekId.of(d), BOARD_REFRESH):
-                parts = render_board(d, await bot.accountability.board_rows(d, bot.clock.now()), board_tz_label=board_tz)
+                s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
+                parts = render_board(d, await bot.accountability.board_rows(d, bot.clock.now()), board_tz_label=board_tz,
+                                     quick_channel=s.channels.get("quick_goals"))
                 await self._apply_edit("board", str(d), "daily_status", parts, notify.content_hash(parts))
 
     async def sync_leaderboards(self, board_tz: str) -> None:

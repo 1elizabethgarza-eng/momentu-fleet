@@ -13,6 +13,7 @@ from momentum_fleet.config import AppConfig
 from momentum_fleet.db.connection import Database
 from momentum_fleet.db.repos import Repos
 from momentum_fleet.db.repos.guilds import GuildSettings
+from momentum_fleet.db.repos.quick_cards import QuickGoal
 from momentum_fleet.domain.calendar import WeekId
 from momentum_fleet.domain.enrollment import Mode
 from momentum_fleet.services.admin_svc import AdminService
@@ -181,6 +182,26 @@ async def test_board_posted_then_debounced_edit(live):
     await tick_at(live, chi(2027, 1, 4, 0, 8))
     assert len(boards[0].edits) == 1                     # unchanged: no edit
     assert len([m for m in posts(live, STATUS_CH) if m.content and "· Everyone with a goals card" in m.content]) == 1
+
+
+async def test_board_links_to_quick_goals_once_someone_sets_some(tmp_path):
+    """Owner 2026-12-28: one tap from the list to quick-goals, and only on days with quick goals."""
+    bot = await make_bot(tmp_path, dry_run=False, extra_channels={"quick_goals": 960})
+    try:
+        await enroll_via_ui(bot)
+        await tick_at(bot, chi(2027, 1, 4, 0, 5))
+        (board,) = [m for m in posts(bot, STATUS_CH) if m.content and m.content.startswith("## Monday")]
+        assert "-# Jan 4 · Everyone with a goals card\n" in board.content and "<#960>" not in board.content
+        now = chi(2027, 1, 4, 9)
+        card = await bot.repos.quick_cards.create(GUILD, USER, W1.monday, "Liz", now)
+        card.goals = [QuickGoal(1, "Laundry", done=True), QuickGoal(2, "Emails")]
+        await bot.repos.quick_cards.save(card, now)
+        await tick_at(bot, now)
+        assert "-# Jan 4 · <#960>\n" in board.content and "· ⚡ 1/2" in board.content
+        await tick_at(bot, chi(2027, 1, 5, 4, 6))                 # their day is over: yesterday's list still changes
+        assert "· 🔴 **1/2 unfinished**" in board.content and "<#960>" in board.content
+    finally:
+        await bot.db.close()
 
 
 async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(live):

@@ -313,7 +313,8 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         await interaction.response.defer(ephemeral=True)
         rows = await bot.accountability.board_rows(d, bot.clock.now(), preview=True)
         await send_parts(interaction, f"**Preview** (not posted{'; DRY_RUN is on' if bot.dry_run else ''}):",
-                         render_board(d, rows, board_tz_label=s.board_timezone))
+                         render_board(d, rows, board_tz_label=s.board_timezone,
+                                      quick_channel=s.channels.get("quick_goals")))
 
     @group.command(name="preview-weekly", description="Preview Monday's weekly images privately")
     @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: last week)")
