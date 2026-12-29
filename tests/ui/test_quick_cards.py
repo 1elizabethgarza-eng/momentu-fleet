@@ -18,6 +18,7 @@ from momentum_fleet.domain.quick_list import day_of
 from momentum_fleet.render import layout
 from momentum_fleet.texts import reminders as rtxt
 from momentum_fleet.ui import as_member, quick_ui
+from momentum_fleet.ui import quick_board as qb
 from momentum_fleet.ui.reminder_ui import post_panel
 from momentum_fleet.ui.router import dispatch
 
@@ -541,3 +542,46 @@ async def test_a_goal_can_ring_after_the_finish_time(bot):
 async def test_a_goal_is_still_needed_the_first_time(bot):
     i = await save(bot, "", by="5 pm")
     assert "Tell me what the goal is" in i.last() and await mine(bot) is None
+
+
+def banner_on(m):
+    """The picture is attached, shown, and the start button is green."""
+    shown = (m.embed.image.url or "") == f"attachment://{qb.BANNER}"
+    assert shown == any(getattr(f, "filename", "") == qb.BANNER for f in m.files)
+    return shown
+
+
+async def test_the_banner_is_only_on_the_way_in(bot):
+    """Owner 2026-12-29: the button to join must be easy to find; Discord can't make it bigger."""
+    assert qb.BANNER_FILE.read_bytes()[:4] == b"\x89PNG"
+    await add(bot, "A")
+    (m,) = cards(bot)
+    assert not m.embed.image.url and m.view.children[0].style is discord.ButtonStyle.primary      # people are on it
+    await tick_goals(bot, 1)
+    done, start = cards(bot)
+    assert banner_on(start) and not banner_on(done)
+    assert start.view.children[0].style is discord.ButtonStyle.success
+    await add(bot, "B", user=OTHER)                                    # someone joined: the start card is gone
+    assert not any(banner_on(m) for m in cards(bot))
+
+
+async def test_the_4_am_line_gets_the_banner_and_gives_it_back(bot):
+    await add(bot, "Taxes\nGym")
+    await tick_goals(bot, 2)
+    await tick_at(bot, SUN_9AM + timedelta(hours=19, minutes=1))
+    (m,) = cards(bot)
+    assert banner_on(m) and m.view.children[0].style is discord.ButtonStyle.success
+    n = len(m.edits)
+    await tick_at(bot, SUN_9AM + timedelta(hours=19, minutes=2))
+    assert len(m.edits) == n                                           # not edited again every minute
+    b = await bot.repos.quick_boards.get(1)                            # a line from before the banner gets it once
+    b.render_state = ""
+    await bot.repos.quick_boards.save(b)
+    m.files, m.embed = [], discord.Embed(description="old")
+    await tick_at(bot, SUN_9AM + timedelta(hours=19, minutes=3))
+    await tick_at(bot, SUN_9AM + timedelta(hours=19, minutes=4))
+    assert banner_on(m) and len(m.edits) == n + 1
+    bot.clock.set(SUN_9AM + timedelta(days=1))
+    await add(bot, "Dishes")
+    old, new = cards(bot)
+    assert old is m and not banner_on(old) and not new.embed.image.url

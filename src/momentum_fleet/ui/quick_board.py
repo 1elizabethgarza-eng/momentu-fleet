@@ -51,6 +51,8 @@ DOTS_EVERY = timedelta(minutes=5)
 BUNDLE = timedelta(minutes=3)            # goals due this close together ring once
 TOO_LATE = timedelta(hours=1)            # after an outage: don't ring for something long past
 PING_MINUTES = 15
+BANNER = "quick_join.png"                # the bright "What are you doing today?" above the way in (owner 2026-12-29)
+BANNER_FILE = Path(__file__).resolve().parent.parent / "assets" / BANNER
 COLOR_OPEN, COLOR_SPRINT = 0xF0B232, 0x5865F2
 
 # No weekday anywhere: the crew lives in many time zones (owner 2026-12-21). "8 hours ago" is right for everyone.
@@ -169,7 +171,23 @@ def heading(people: list[QuickCard]) -> tuple[str, str | None]:
 
 def result_embed(board: QuickBoard) -> discord.Embed:
     text = f"{board.summary}\n{INVITE}" if board.summary and board.buttons else board.summary or PANEL
-    return discord.Embed(description=text, color=COLOR_OPEN)
+    return with_banner(discord.Embed(description=text, color=COLOR_OPEN)) if board.buttons \
+        else discord.Embed(description=text, color=COLOR_OPEN)
+
+
+def with_banner(e: discord.Embed) -> discord.Embed:
+    """Discord can't make a button bigger, so a bright picture points at it. Only while nobody has joined."""
+    return e.set_image(url=f"attachment://{BANNER}")
+
+
+def banner_file() -> discord.File:
+    return discord.File(BANNER_FILE, BANNER, description="What are you doing today? Tap the button below and join us")
+
+
+def _result(board: QuickBoard) -> dict[str, Any]:
+    """The finished card's one line; the banner comes and goes with the start button (only one at a time)."""
+    return {"embed": result_embed(board), "view": result_view(board),
+            "attachments": [banner_file()] if board.buttons else []}
 
 
 def _state(line: str | None, e: discord.Embed, board: QuickBoard) -> str:
@@ -298,7 +316,7 @@ async def recount(bot: MomentumBot, board: QuickBoard) -> None:
     if not await _summarize(bot, board):
         return
     try:
-        await _edit(bot, board, embed=result_embed(board), view=result_view(board), allowed_mentions=NO_MENTIONS)
+        await _edit(bot, board, **_result(board), allowed_mentions=NO_MENTIONS)
     except (discord.HTTPException, KeyError) as exc:
         log.info("Quick board %s not recounted: %s", board.id, exc)
     await bot.repos.quick_boards.save(board)
@@ -320,16 +338,15 @@ async def _close(bot: MomentumBot, board: QuickBoard, *, quiet: bool = False) ->
         elif board.message_id is None:
             raise KeyError("no message")
         else:
-            await _edit(bot, board, content=None, embed=result_embed(board), view=result_view(board),
-                        allowed_mentions=NO_MENTIONS)
+            await _edit(bot, board, content=None, **_result(board), allowed_mentions=NO_MENTIONS)
     except (discord.NotFound, KeyError):                      # deleted by hand: post it again, silently
         msg = await channel.send(embed=result_embed(board), view=result_view(board), silent=True,
-                                 allowed_mentions=NO_MENTIONS)
+                                 files=_result(board)["attachments"], allowed_mentions=NO_MENTIONS)
         board.message_id = msg.id
     except discord.HTTPException as exc:
         log.info("Quick board %s not closed yet: %s", board.id, exc)
         return                                                # the next minute tries again
-    board.closed_at, board.render_state = bot.clock.now().isoformat(), ""
+    board.closed_at, board.render_state = bot.clock.now().isoformat(), BANNER if board.buttons else ""
     await bot.repos.quick_boards.save(board)
     if not quiet and not others:
         await _clear_entry_buttons(bot, board.guild_id)
@@ -343,10 +360,10 @@ async def _clear_entry_buttons(bot: MomentumBot, guild_id: int) -> None:
         await _delete(bot, ref[0], ref[1])
         await bot.repos.messages.forget(guild_id, "reminder_panel", "main")
     for old in await bot.repos.quick_boards.with_buttons(guild_id):
-        old.buttons = False
+        old.buttons, old.render_state = False, ""
         if old.summary:
             try:
-                await _edit(bot, old, embed=result_embed(old), view=result_view(old))
+                await _edit(bot, old, **_result(old))
             except (discord.HTTPException, KeyError):
                 pass
         else:                                                 # nobody finished anything: only the buttons were left
@@ -490,6 +507,11 @@ async def tick(bot: MomentumBot) -> None:
                     await bot.repos.quick_cards.save(p, now)
                     ended.add(b.id)
             await _safely(refresh(bot, b, quiet=b.id in ended), f"card {b.id}")
+        for b in await bot.repos.quick_boards.with_buttons(gid):
+            if not b.render_state:                            # the way in from before the banner: an edit, no sound
+                b.render_state = BANNER
+                await bot.repos.quick_boards.save(b)
+                await _safely(_edit(bot, b, **_result(b), allowed_mentions=NO_MENTIONS), f"banner on {b.id}")
 
 
 async def _safely(work, what: str) -> None:

@@ -33,9 +33,9 @@ if TYPE_CHECKING:
 KIND = "reminder"
 
 
-def start_button(v: discord.ui.View) -> None:
+def start_button(v: discord.ui.View, style: discord.ButtonStyle = discord.ButtonStyle.primary) -> None:
     """The one way in, on its own row so it's the widest button (Discord has no yellow ones)."""
-    c.button(v, txt.SET_BUTTON, c.cid("qg", "new"), style=discord.ButtonStyle.primary, emoji="🎯", row=0)
+    c.button(v, txt.SET_BUTTON, c.cid("qg", "new"), style=style, emoji="🎯", row=0)
 
 
 def panel_view(see: int | None = None) -> discord.ui.View:
@@ -43,7 +43,7 @@ def panel_view(see: int | None = None) -> discord.ui.View:
     v = c.view(timeout=None)
     # Owner 2026-12-08: one button; goals now live on each member's own quick-goals card (ui/quick_ui.py).
     # The old "rem" routes stay so goals set before the change still get their question.
-    start_button(v)
+    start_button(v, discord.ButtonStyle.success)      # green = go, under the banner (owner 2026-12-29)
     if see:
         c.button(v, "See goals", c.cid("qg", "see", see), emoji="👀", row=1)
     c.button(v, "Pings", c.cid("qg", "ping"), emoji="🔕", row=1)      # ⚡ Crew pings off/on (owner 2026-12-20)
@@ -53,8 +53,9 @@ def panel_view(see: int | None = None) -> discord.ui.View:
 async def post_panel(bot: MomentumBot, channel) -> int:
     """The way in when nobody is working, without anyone's name on it: posted by /admin configure and when a shared card
     is finished; the next card replaces it (ui/quick_board.py). Never pinned: a pin leaves a "pinned a message" line."""
-    msg = await channel.send(embed=discord.Embed(description=txt.PANEL, color=0xF0B232), view=panel_view(),
-                             silent=True, allowed_mentions=NO_MENTIONS)
+    from .quick_board import banner_file, with_banner
+    msg = await channel.send(embed=with_banner(discord.Embed(description=txt.PANEL, color=0xF0B232)), view=panel_view(),
+                             files=[banner_file()], silent=True, allowed_mentions=NO_MENTIONS)
     await bot.repos.messages.put(bot.cfg.guild.guild_id, "reminder_panel", "main", channel.id, msg.id,
                                  bot.clock.now())
     return msg.id
