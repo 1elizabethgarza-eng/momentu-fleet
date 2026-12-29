@@ -191,8 +191,8 @@ async def test_leaderboard_posted_once_after_cutoff_and_edited_for_late_reports(
     assert leaderboards(live) == []                       # results after Monday noon (+ 5 min)
     await tick_at(live, chi(2027, 1, 11, 12, 5))
     lb = leaderboards(live)                               # two posts, one picture each (owner 2026-12-14)
-    assert len(lb) == 2 and lb[0].content.splitlines()[0] == "## Week 1" and "🧠" in lb[0].content
-    assert "Momentum Crew Progress" in lb[0].content and "Your Boat Placement" in lb[1].content
+    assert len(lb) == 2
+    assert not lb[0].content and not lb[1].content            # the pictures carry their own title (owner 2026-12-28)
     assert [f.filename for f in lb[0].files] == ["crew-standings-2027-W01.png"]
     assert [f.filename for f in lb[1].files] == ["momentum-weekly-2027-W01.png"]
     await tick_at(live, chi(2027, 1, 11, 12, 10))

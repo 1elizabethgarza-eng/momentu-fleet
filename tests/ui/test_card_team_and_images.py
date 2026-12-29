@@ -139,19 +139,15 @@ async def test_team_lines_skip_just_for_me_weeks(bot):
 # ------------------------------------------------------------------ Monday images
 
 
-async def test_weekly_post_has_mindset_text_and_two_images(bot):
+async def test_weekly_post_is_two_images(bot):
     await tick_at(bot, chi(2027, 1, 4, 13))
     for d in range(4, 11):
         for u in (A, B, C):
             await report(bot, u, W1.monday.replace(day=d), chi(2027, 1, d, 20))
-    text, files, h = await bot.worker.weekly_post(W1, preview=True)
-    assert text.splitlines()[1:] == ["## Week 1",
-                                     "👥 **Momentum Crew Progress**: everyone's progress on their own weekly goals",
-                                     "🧠 🟪 **Consistency** · *Small steps repeated become lasting change.*"]
-    assert "PREVIEW" in text
+    files, h = await bot.worker.weekly_post(W1, preview=True)
     assert [n for n, _ in files] == ["crew-standings-2027-W01.png", "momentum-weekly-2027-W01.png"]
     assert all(b.startswith(PNG) for _, b in files)
-    assert h == (await bot.worker.weekly_post(W1, preview=True))[2]
+    assert h == (await bot.worker.weekly_post(W1, preview=True))[1]
     assert await bot.accountability.finish_streaks(W1, [A]) == {A: 1}
 
 

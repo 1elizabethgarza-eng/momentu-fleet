@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import io
 import logging
 from typing import TYPE_CHECKING
 
@@ -326,11 +325,11 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
             await interaction.response.send_message(str(exc), ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True)
-        from ..scheduler.loop import weekly_messages
-        text, files, _ = await bot.worker.weekly_post(w, preview=True)
-        for content, part in weekly_messages(w, text, files):
-            await interaction.followup.send(content, files=[discord.File(io.BytesIO(b), filename=n) for n, b in part],
-                                            ephemeral=True, allowed_mentions=NO_MENTIONS)
+        from ..scheduler.loop import weekly_files
+        files, _ = await bot.worker.weekly_post(w, preview=True)
+        for part in files:
+            await interaction.followup.send("🔎 **PREVIEW — not posted**", files=weekly_files([part]), ephemeral=True,
+                                            allowed_mentions=NO_MENTIONS)
 
     @group.command(name="post-voice-call", description="Post the podcast's call for voice notes in the podcast channel now")
     @app_commands.check(admin_check)

@@ -83,38 +83,3 @@ def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limi
     if not rows:
         lines.append("Nobody this week yet.")
     return split_text(lines, limit)
-
-
-# ------------------------------------------------------------------ weekly challenge posts (owner 2026-12-12)
-# Two snapshots a week in #activities: Saturday, once every member's Friday check-in deadline has passed (the
-# Mon–Fri crew is done), and Monday, once Sunday's has (final). ⛵ made it · ⏳ still going · 🛟/⭐ out ·
-# 🏝️ on pause · a count of crew members not in the challenge (no names).
-
-@dataclass(frozen=True)
-class ChallengeView:
-    week: int
-    final: bool
-    made: Sequence[str] = ()                     # names (#channel links)
-    going: Sequence[str] = ()                    # Saturday only: check in on weekends too
-    out: Sequence[tuple[str, str]] = ()          # (marks, name)
-    paused: Sequence[str] = ()
-    not_in: int = 0
-
-
-CHALLENGE_NOTE = "How everyone in this week's challenge is doing"
-
-
-def render_challenge(v: ChallengeView, limit: int = CONTENT_MAX) -> list[str]:
-    title = "Final" if v.final else "So far"
-    lines = [f"## ⛵ Boat Challenge · Week {v.week} · {title}", f"-# {CHALLENGE_NOTE}"]   # owner 2026-12-19
-    if v.made:
-        lines += ["-# Made it:" if v.final else "-# Done with their week:"] + [f"⛵ {n}" for n in v.made]
-    if v.going:
-        lines += ["-# Still going (weekend check-ins):"] + [f"⏳ {n}" for n in v.going]
-    lines += [f"{m} {n}" for m, n in v.out]
-    lines += [f"🏝️ {n}" for n in v.paused]
-    if len(lines) == 2:
-        lines.append("Nobody in the challenge this week.")
-    if v.not_in:
-        lines.append(f"-# ➕ {v.not_in} crew member{'s' if v.not_in != 1 else ''} not in this week's challenge")
-    return split_text(lines, limit)

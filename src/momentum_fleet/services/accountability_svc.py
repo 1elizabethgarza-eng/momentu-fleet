@@ -36,7 +36,7 @@ from ..domain.enrollment import EnrollmentStatus
 from ..domain.scoring import attendance, score_week
 from ..render.layout import mention
 from ..render.leaderboard import LeaderRow
-from ..render.status_board import BoardRow, BoardStatus, ChallengeView
+from ..render.status_board import BoardRow, BoardStatus
 from ..texts import buddies as buddy_texts
 from ..texts import messages
 from .enrollment_svc import EnrollmentService
@@ -443,62 +443,28 @@ class AccountabilityService:
                                            guild_id=self.guild_id, payload={"date": d.isoformat()}, due=now, now=now,
                                            not_after=now + timedelta(days=1))
 
-    # ------------------------------------------------------------------ weekly challenge posts (owner 2026-12-12)
+    # ------------------------------------------------------------------ how the boats are doing
 
-    async def challenge_due(self, week: WeekId, final: bool) -> datetime | None:
-        """Saturday: every member's Friday deadline has passed; Monday (final): every member's Sunday deadline."""
+    async def boat_marks(self, week: WeekId, now: datetime) -> tuple[str, dict[int, str]]:
+        """("saturday" / "final" / "", member -> mark) for the boats picture (owner 2026-12-28; it replaces the Saturday
+        and Monday Boat Challenge posts). From Saturday, once every member's Friday deadline has passed: ✅ done,
+        ⏳ still going, 🛟 out, ⭐ out but every missed day made up. Final once every Sunday deadline has."""
         es = [e for e in await self.r.enrollments.for_week(self.guild_id, week, STATUS_LIVE) if not e.personal]
         if not es:
-            return None
-        day = week.sunday if final else week.monday + timedelta(days=4)
-        return max(checkin_deadline(day, get_zone(e.timezone), strict=False) for e in es)
-
-    async def queue_challenge_posts(self, now: datetime) -> int:
-        if self.dry_run:
-            return 0
-        n = 0
-        this = WeekId.of(now.date())
-        for week, final in ((this, False), (this.prev(), True), (this.prev(), False)):
-            due = await self.challenge_due(week, final)
-            if due is None or not due <= now < due + timedelta(days=1):
-                continue
-            n += await self.r.outbox.enqueue(
-                dedupe_key=f"challenge:{self.guild_id}:{week}:{'final' if final else 'sat'}", kind="challenge_post",
-                guild_id=self.guild_id, payload={"week": str(week), "final": final}, due=due, now=now,
-                not_after=due + timedelta(days=1))
-        return n
-
-    async def challenge_view(self, week: WeekId, final: bool, now: datetime) -> ChallengeView:
-        from ..render.status_board import marks
-        channels = {m.user_id: m.personal_channel_id for m in await self.r.members.list_bound(self.guild_id)}
-
-        def name(u: int) -> str:
-            return f"<#{channels[u]}>" if channels.get(u) else mention(u)
-        es = [e for e in await self.r.enrollments.for_week(self.guild_id, week, STATUS_LIVE) if not e.personal]
-        weeks = await self.member_weeks(es)
-        friday = week.monday + timedelta(days=4)
-        made, going, out = [], [], []
-        for e in sorted(es, key=lambda x: x.user_id):
+            return "", {}
+        fri, sun = (max(checkin_deadline(d, get_zone(e.timezone), strict=False) for e in es)
+                    for d in (week.monday + timedelta(days=4), week.sunday))
+        if now < fri:
+            return "", {}
+        weeks, out = await self.member_weeks(es), {}
+        for e in es:
             mw = weeks[e.id]
             if e.status == EnrollmentStatus.LOST:
-                misses = mw.misses(now)
-                out.append((marks(BoardStatus.LOST if misses else BoardStatus.COMEBACK, misses), name(e.user_id)))
-            elif final or not mw.required or max(mw.required) <= friday:
-                made.append(name(e.user_id))
+                out[e.user_id] = "🛟" if mw.misses(now) else "⭐"
             else:
-                going.append(name(e.user_id))
-        out.sort(key=lambda r: r[0] == "⭐")
-        inside = {e.user_id for e in es}
-        paused = []
-        for u in sorted(channels):
-            if u in inside:
-                continue
-            for p in await self.r.pauses.scheduled_for(self.guild_id, u):
-                if any(p.plan.covers(week.monday + timedelta(days=i)) for i in range(7)):
-                    paused.append(u)
-                    break
-        not_in = len([u for u in channels if u not in inside and u not in paused])
-        return ChallengeView(week.iso_week, final, made, going, out, [name(u) for u in paused], not_in)
+                left = any(d not in mw.reports and now < mw.deadline(d) for d in mw.required)
+                out[e.user_id] = "⏳" if left else "✅"
+        return ("saturday" if now < sun else "final"), out
 
     # ------------------------------------------------------------------ pauses
 

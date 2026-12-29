@@ -418,13 +418,11 @@ class Sim:
         status_ch, board_ch = self.chans[CHANNELS["daily_status"]], self.chans[CHANNELS["weekly_leaderboard"]]
         note = "· Everyone with a goals card"      # the small line under "## Monday Check-ins · 5/6"
         boards = [m for m in status_ch.messages.values() if m.content and note in m.content]
-        boat = "## ⛵ Boat Challenge"
-        challenge = [m for m in status_ch.messages.values() if m.content and m.content.startswith(boat)]
-        warnings = [m for m in status_ch.messages.values() if m.content and m not in challenge
-                    and note not in m.content]
-        # Monday: two posts per week, each "## Week N" + one picture (owner 2026-12-14); count the crew one per week.
-        leaderboards = [m for m in board_ch.messages.values() if m.content and "Momentum Crew Progress" in m.content]
-        boat_posts = [m for m in board_ch.messages.values() if m.content and "Your Boat Placement" in m.content]
+        warnings = [m for m in status_ch.messages.values() if m.content and note not in m.content]
+
+        def pictures(name):          # Monday: two posts per week, one picture each, no text (owner 2026-12-28)
+            return [m for m in board_ch.messages.values() if any(f.filename.startswith(name) for f in m.files)]
+        leaderboards, boat_posts = pictures("crew-standings-"), pictures("momentum-weekly-")
         res.facts.update(boards=len(boards), public_warnings=len(warnings), leaderboards=len(leaderboards),
                          board_edits=sum(m.edits for m in boards), leaderboard_edits=sum(m.edits for m in leaderboards))
         if self.dry_run:
@@ -434,15 +432,13 @@ class Sim:
             dates = [m.content.splitlines()[1].split("·")[0].strip() for m in boards]
             if len(dates) != len(set(dates)):
                 prob.append("duplicate status boards for a date")
-            weeks = [m.content.splitlines()[0] for m in leaderboards]
+            weeks = [m.files[0].filename for m in leaderboards]
             if any(len(m.files) != 1 for m in leaderboards + boat_posts) or len(boat_posts) != len(leaderboards):
                 prob.append("a weekly post is missing its picture")
             if len(weeks) != len(set(weeks)) or len(weeks) < self.weeks - 1:
                 prob.append(f"leaderboards posted: {weeks}")
-            for m in challenge:      # Saturday / Monday ⛵ posts (owner 2026-12-12): never ping anyone
-                am = m.allowed_mentions
-                if am is not None and (am.everyone or am.roles or am.users):
-                    prob.append("a challenge post could ping someone")
+            if any(m.content for m in leaderboards + boat_posts):
+                prob.append("a weekly picture has text above it")
             for m in warnings:
                 am = m.allowed_mentions
                 if am is None or am.everyone or am.roles or len(am.users) != 1:

@@ -157,9 +157,7 @@ WARNING_AT = ("⚠️ Final warning: **{time}**, only on a day when one more mis
               "your goals channel.")
 
 # ---------------------------------------- Momentum Weekly (text of the Monday images post; NOT approved copy)
-# Owner 2026-12-14: a big "Week N" first, easy to spot when scrolling back through the weeks.
-RECAP_TITLE = "## Week {week_no}\n👥 **Momentum Crew Progress**: everyone's progress on their own weekly goals"
-BOATS_TITLE = "## Week {week_no}\n⛵ **Your Boat Placement**: each boat's average progress on their weekly goals"
+# Owner 2026-12-28: no text above the pictures any more, they carry their own title and week.
 RECAP_INTRO = "_A quick look back at last week, straight from the bot's records._"
 RECAP_FINISHED = "👥 **{n}** member(s) finished the challenge · group average **{avg}**"
 RECAP_NOBODY = "👥 Nobody finished the challenge last week. A fresh start is one Sunday away."
@@ -169,6 +167,5 @@ RECAP_EVERY_DAY = "📅 **{n}** member(s) checked in every required day"
 RECAP_STRICT = "⚔️ **{n}** member(s) completed Strict mode"
 RECAP_COMEBACKS = "🔥 Strong Comebacks: {members}"
 RECAP_LOST = "_{n} member(s) didn't complete the challenge. Every week is a new start._"
-RECAP_MINDSET = "🧠 {square} **{name}** · *{quote}*"   # owner 2026-12-08: as short as possible
 WEEKLY_IMAGES_INTRO = "_Last week's results, straight from the bot's records: standings first, then the boats._"
 RECAP_FOOTER = "_Full results are in the weekly leaderboard. Keep going: small steps count._"

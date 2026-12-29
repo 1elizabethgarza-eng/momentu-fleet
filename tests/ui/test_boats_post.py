@@ -1,10 +1,12 @@
 """⛵ This week's boats for the whole crew, and #this-week: one sign-up list with the button (owner 2026-12-28)."""
 
 import discord
-from test_buddy_flows import GUILD, OWNER, SUN_9AM, W1, A, B, C, D, E, MentionChannel, bot, chi, join, press, tick_at
+from test_buddy_flows import GUILD, OWNER, SUN_9AM, W1, A, B, E, MentionChannel, bot, chi, join, press, report, tick_at
 from test_flows import ids
 
+from momentum_fleet.render import weekly_images as wi
 from momentum_fleet.ui import join_roll
+from momentum_fleet.ui.boats_post import look
 from momentum_fleet.ui.panels import post_setup_panel
 
 __all__ = ["bot"]
@@ -23,7 +25,7 @@ def posts(bot, cid=WEEK_CH):  # noqa: F811
 
 
 def boats(bot):  # noqa: F811
-    return [m for m in posts(bot) if "boats are ready" in m.content]
+    return [m for m in posts(bot) if any(f.filename.startswith("boats-") for f in m.files)]
 
 
 async def test_sunday_list_is_the_sign_up_post(bot):  # noqa: F811
@@ -32,44 +34,74 @@ async def test_sunday_list_is_the_sign_up_post(bot):  # noqa: F811
     assert await post_setup_panel(bot, W1) == first                          # never a second one
     [m] = posts(bot)
     theme = await bot.setup_svc.theme_for(GUILD, W1, SUN_9AM)
-    assert theme.quote in m.content and "Who's in this week?" in m.content and "W01: 4" in m.content
+    assert theme.quote in m.content and "Sign-up is open! · Week 1" in m.content and "4 signed up" in m.content
+    assert "<@" not in m.content and "<#" not in m.content                   # short: names are on Monday's picture
     assert ids(m.view) == ["mf:su:open"] and m.silent
     await join(bot, E)
     await join_roll.refresh(bot, W1)
     [m] = posts(bot)
-    assert "W01: 5" in m.content and ids(m.edits[-1]["view"]) == ["mf:su:open"] and not posts(bot, SETUP)
+    assert "5 signed up" in m.content and ids(m.edits[-1]["view"]) == ["mf:su:open"] and not posts(bot, SETUP)
 
 
 async def test_boats_take_the_place_of_the_list(bot):  # noqa: F811
     await one_channel(bot)
-    await bot.repos.members.set_pings_off(GUILD, B, True, SUN_9AM)
     await post_setup_panel(bot, W1)
     await tick_at(bot, chi(2027, 1, 4, 12, 59))
     assert not boats(bot)
     await tick_at(bot, chi(2027, 1, 4, 13))
     await tick_at(bot, chi(2027, 1, 4, 13, 1))
     [m] = boats(bot)
-    assert not any("Who's in" in x.content for x in posts(bot))
-    for n, g in enumerate(await bot.repos.buddies.groups(GUILD, W1), 1):
-        assert f"**Boat {n}**  " + "  ·  ".join(f"<@{u}>" for u in g.members) in m.content
-    assert {u.id for u in m.allowed_mentions.users} == {A, C, D}             # B turned Crew pings off
-    assert not m.allowed_mentions.everyone and not m.allowed_mentions.roles and m.silent
+    assert posts(bot) == [m] and not m.content and m.silent                  # one picture, no text above it
+    [pic] = m.files
+    assert pic.filename == "boats-2027-W01.png" and pic.fp.read(4) == b"\x89PNG"
+    assert pic.description.startswith("This week's boats, week 1: ") and pic.description.count(";") == 1
     assert ids(m.view) == ["mf:su:open"] and m.view.children[0].style is discord.ButtonStyle.secondary
     await join_roll.refresh(bot, W1)                                         # a late sign-up doesn't bring the list back
-    assert boats(bot) == [m] and not any("Who's in" in x.content for x in posts(bot))
+    assert posts(bot) == [m]
 
 
 async def test_admin_swap_updates_the_post_without_a_new_one(bot):  # noqa: F811
     await one_channel(bot)
     await tick_at(bot, chi(2027, 1, 4, 13))
     [m] = boats(bot)
-    before, n = m.content, len(posts(bot))
+    before, n = m.files[0], len(posts(bot))
     groups = await bot.repos.buddies.groups(GUILD, W1)
     a, b = groups[0].members[0], groups[1].members[0]
     await press(bot, f"mf:bd:acf:swap:{W1}:{a}:{b}", OWNER)
-    assert boats(bot) == [m] and len(posts(bot)) == n and m.content != before
-    for g in await bot.repos.buddies.groups(GUILD, W1):
-        assert "  ·  ".join(f"<@{u}>" for u in g.members) in m.content
+    assert boats(bot) == [m] and len(posts(bot)) == n and m.files[0] is not before
+
+
+async def test_saturday_and_monday_update_the_same_picture(bot):  # noqa: F811
+    """No Boat Challenge posts in who-checked-in any more: the picture shows how everyone is doing."""
+    await one_channel(bot)
+    await tick_at(bot, chi(2027, 1, 4, 13))
+    [m] = boats(bot)
+    first, seen = m.files[0], [(await look(bot, W1)).stage]
+    for d in range(4, 9):
+        await report(bot, A, W1.monday.replace(day=d), chi(2027, 1, d, 20))
+    await tick_at(bot, chi(2027, 1, 9, 11, 59))              # Friday can still be checked in until Saturday noon
+    assert m.files[0] is first
+    await tick_at(bot, chi(2027, 1, 9, 12, 5))
+    saturday = m.files[0]
+    v = await look(bot, W1)
+    assert saturday is not first and v.stage == "saturday" and v.marks[A] in "✅⏳" and v.marks[B] == "🛟"
+    await tick_at(bot, chi(2027, 1, 9, 12, 20))
+    assert m.files[0] is saturday                            # nothing changed: not drawn again
+    for d in (9, 10):
+        await report(bot, A, W1.monday.replace(day=d), chi(2027, 1, d, 20))
+    await tick_at(bot, chi(2027, 1, 11, 12, 10))
+    v = await look(bot, W1)
+    assert v.stage == "final" and v.marks[A] == "✅" and "⏳" not in v.marks.values() and m.files[0] is not saturday
+    assert boats(bot) == [m] and not m.content and seen == [""]
+    assert not any("Boat Challenge" in (x.content or "") for ch in bot.channels.values() for x in ch.messages.values())
+
+
+def test_picture_draws_one_to_many_boats():
+    for n in (1, 2, 3, 4, 5, 13):
+        crew = [wi.NewBoat(("Ana", "A very long name that never ends at all", "Ben"), ("⚓", "🍀", "not an emoji"),
+                           ("✅", "🛟", "") if n % 2 else (), strict=n == 3)] * n
+        for stage in ("", "saturday", "final"):
+            assert wi.boats_png(W1, crew, stage).startswith(b"\x89PNG")
 
 
 async def test_two_channels_still_work_as_before(bot):  # noqa: F811

@@ -54,11 +54,11 @@ BOARD_REFRESH = timedelta(minutes=5)  # boards also depend on the clock (pending
 
 
 
-def weekly_messages(week: WeekId, text: str, files: list[tuple[str, bytes]]) -> list[tuple[str, list[tuple[str, bytes]]]]:
-    """Monday's two posts (owner 2026-12-14): the whole crew's standings first, then the boat race on its own."""
-    if len(files) < 2:
-        return [(text, files)]
-    return [(text, files[:1]), (messages.BOATS_TITLE.format(week_no=week.iso_week), files[1:])]
+def weekly_files(files: list[tuple[str, bytes]]) -> list[discord.File]:
+    """The weekly pictures, with a short description for screen readers. No text above them (owner 2026-12-28)."""
+    alt = {"crew-standings": "Momentum Crew Progress", "momentum-weekly": "Your Boat Placement"}
+    return [discord.File(io.BytesIO(b), filename=n, description=alt.get(n.rsplit("-", 2)[0])) for n, b in files]
+
 
 class Worker:
     def __init__(self, bot: MomentumBot) -> None:
@@ -80,7 +80,7 @@ class Worker:
         """Messages the bot no longer sends (owner 2026-12-12: one noon reminder, no nudges, no strike warnings) but
         that may still be queued from before the update: cancelled, never sent. Safe on every start."""
         outbox, now, n = self.bot.repos.outbox, self.bot.clock.now(), 0
-        for prefix in ("remind:", "finalwarn:", "strictremind:", "buddy:nudge:", "buddy:half:"):
+        for prefix in ("remind:", "finalwarn:", "strictremind:", "buddy:nudge:", "buddy:half:", "challenge:"):
             n += await outbox.cancel_prefix(prefix, now)
         for item in await outbox.pending_prefix("strike:"):
             if item.dedupe_key.endswith((":1", ":2")):
@@ -124,7 +124,6 @@ class Worker:
         if s is not None:
             await acc.queue_leaderboard(now, s.leaderboard_delay_min)
             await acc.queue_board(now, s.board_timezone)
-            await acc.queue_challenge_posts(now)          # Saturday + Monday ⛵ posts in #activities (owner 12-12)
             await self.queue_scheduled()
         from ..ui.quick_board import tick as quick_tick
         try:
@@ -136,6 +135,7 @@ class Worker:
         if s is not None and not bot.dry_run:
             await self.sync_boards(s.board_timezone)
             await self.sync_leaderboards(s.board_timezone)
+            await self.sync_boats()
         await self.maybe_backup()
         last = self._last_pause_sweep
         if last is None or not last <= now < last + PAUSE_SWEEP_EVERY:
@@ -258,14 +258,13 @@ class Worker:
             w = w.prev()
         return best
 
-    async def weekly_post(self, week: WeekId, preview: bool = False) -> tuple[str, list[tuple[str, bytes]], str]:
-        """Monday's weekly-leaderboard post for ``week``: a short text with the new week's Mindset Minute and two
-        images (Fleet Standings, then Momentum Weekly crews). Returns (text, files, hash of the data shown)."""
+    async def weekly_post(self, week: WeekId, preview: bool = False) -> tuple[list[tuple[str, bytes]], str]:
+        """Monday's two pictures for ``week`` (Momentum Crew Progress, Your Boat Placement). Returns (files, hash of the
+        data shown)."""
         from ..render import weekly_images as wi
         bot, now = self.bot, self.bot.clock.now()
         gid, acc = bot.cfg.guild.guild_id, bot.accountability
         theme = await bot.setup_svc.theme_for(gid, week, now, freeze=True)
-        nxt = await bot.setup_svc.theme_for(gid, week.next(), now, freeze=True)
         eligible, not_completed, checkins, comebacks = await acc.recap_data(week, preview)
         out = await acc.out_rows(week, preview)
         ids = [r.user_id for r in eligible + out]
@@ -305,15 +304,11 @@ class Worker:
         if rec is not None:
             who = await self.display_names(list(rec[1]))
             record = wi.BoatRecord(rec[0], tuple(who[u] for u in rec[1]), rec[2].iso_week)
-        lines = ["🔎 **PREVIEW — not posted**"] if preview else []
-        lines += [messages.RECAP_TITLE.format(week=week, week_no=week.iso_week),
-                  messages.RECAP_MINDSET.format(square=nxt.square, name=nxt.name, quote=nxt.quote)]
-        text = "\n".join(lines)
         files = [(f"crew-standings-{week}.png", wi.standings_png(week, people, not_completed, preview=preview)),
                  (f"momentum-weekly-{week}.png", wi.crews_png(week, theme.name, len(eligible), avg, record,
                                                               crew_rows, preview=preview))]
-        h = notify.content_hash([text, repr(people), repr(crew_rows), str(not_completed), str(checkins), repr(record)])
-        return text, files, h
+        h = notify.content_hash(["no text", repr(people), repr(crew_rows), str(not_completed), str(checkins), repr(record)])
+        return files, h
 
     async def maybe_backup(self) -> None:
         """Once a day: purge abandoned drafts (30 days) and write the rotating backups."""
@@ -349,7 +344,6 @@ class Worker:
         handlers = {
             "tracker_publish": self._tracker, "setup_panel": self._setup_panel, "dm": self._dm, "post": self._post,
             "pause_return": self._pause_return, "board_create": self._board_create,
-            "challenge_post": self._challenge_post,
             "leaderboard_post": self._leaderboard_post, "buddy": self._buddy, "voice_call": self._voice_call,
             "pod_invite": self._pod_invite, "reminder": self._reminder, "qg_due": self._quick_due,
             "reminder_panel": self._reminder_panel, "monthly": self._monthly,
@@ -509,29 +503,19 @@ class Worker:
         await bot.repos.renders.put(s.guild_id, "board", str(d), notify.content_hash(parts), bot.clock.now())
         return mid
 
-    async def _challenge_post(self, item: OutboxItem) -> int:
-        """Saturday and Monday: who's in this week's challenge, who made it, who's out (owner 2026-12-12)."""
-        from ..render.status_board import render_challenge
-        bot = self.bot
-        week = WeekId.parse(item.payload["week"])
-        view = await bot.accountability.challenge_view(week, bool(item.payload["final"]), bot.clock.now())
-        scope = f"{week}:{'final' if item.payload['final'] else 'sat'}"
-        return await notify.post_parts(bot, "daily_status", "challenge", scope, render_challenge(view), silent=True)
-
     async def _leaderboard_post(self, item: OutboxItem) -> int:
         """Monday: the two weekly images (they replace the text leaderboard and the Tuesday recap)."""
         bot = self.bot
         week = WeekId.parse(item.payload["week"])
-        text, files, h = await self.weekly_post(week)
+        files, h = await self.weekly_post(week)
         channel = await notify.channel_for(bot, "weekly_leaderboard")
         first = 0
-        for i, (content, part) in enumerate(weekly_messages(week, text, files)):   # owner 2026-12-14: two posts
+        for i, part in enumerate(files):   # owner 2026-12-14: two posts
             ref = await bot.repos.messages.get(bot.cfg.guild.guild_id, "leaderboard", f"{week}:{i}")
             if ref is not None:      # already sent (a retry after a crash): never post twice
                 first = first or ref[1]
                 continue
-            msg = await channel.send(content, files=[discord.File(io.BytesIO(b), filename=n) for n, b in part],
-                                     allowed_mentions=notify.NO_MENTIONS)
+            msg = await channel.send(files=weekly_files([part]), allowed_mentions=notify.NO_MENTIONS)
             await bot.repos.messages.put(bot.cfg.guild.guild_id, "leaderboard", f"{week}:{i}", channel.id, msg.id,
                                          bot.clock.now())
             first = first or msg.id
@@ -587,10 +571,22 @@ class Worker:
                 await self._edit_weekly(week)
             week = week.prev()
 
+    async def sync_boats(self) -> None:
+        """⛵ The boats picture shows how everyone is doing from Saturday, then the final result (owner 2026-12-28)."""
+        from ..ui import boats_post
+        this = WeekId.of(self.bot.clock.now().date())
+        for week in (this, this.prev()):
+            if await self._changed(boats_post.BOATS_REF, str(week), week, BOARD_REFRESH):
+                view = await boats_post.look(self.bot, week)
+
+                async def edit(week=week, view=view) -> None:
+                    await boats_post.redraw(self.bot, week, view)
+                await self._apply_edit(boats_post.BOATS_REF, str(week), "weekly_leaderboard", [], view.key, edit)
+
     async def _edit_weekly(self, week: WeekId) -> None:
         """Late changes: redraw the images and edit the Monday post in place (silently)."""
         bot = self.bot
-        text, files, h = await self.weekly_post(week)
+        files, h = await self.weekly_post(week)
 
         async def edit() -> None:
             gid = bot.cfg.guild.guild_id
@@ -598,11 +594,10 @@ class Worker:
             if refs[0] is None:
                 return
             # Weeks posted before 2026-12-14 have both images in one message: keep editing it that way.
-            msgs = weekly_messages(week, text, files) if refs[1] is not None else [(text, files)]
-            for ref, (content, part) in zip(refs, msgs, strict=False):
+            msgs = [[f] for f in files] if refs[1] is not None else [files]
+            for ref, part in zip(refs, msgs, strict=False):
                 channel = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
                 await channel.get_partial_message(ref[1]).edit(  # type: ignore[union-attr]
-                    content=content, attachments=[discord.File(io.BytesIO(b), filename=n) for n, b in part],
-                    allowed_mentions=notify.NO_MENTIONS)
+                    content=None, attachments=weekly_files(part), allowed_mentions=notify.NO_MENTIONS)
 
         await self._apply_edit("leaderboard", str(week), "weekly_leaderboard", [], h, edit)

@@ -88,13 +88,14 @@ def board_text(week: WeekId, people: Joined, theme=None) -> str:
     """The Who's In list in weekly-leaderboard (owner request 2026-12-07): who joined this week's challenge, so
     members can see who their buddy may be. Plain text, edited in place as people join. With ``theme`` it also is the
     sign-up post."""
+    if theme:                    # owner 2026-12-28: short, no names; Monday's picture shows who's on which boat
+        n = len(people)
+        crew = "Be the first to sign up! ⚓" if n == 0 else f"⚓ **{n} signed up so far**"
+        return "\n".join([f"## 🤝 Sign-up is open! · Week {week.iso_week}",
+                          f"{theme.square} **{theme.name}**: *{theme.quote}*",
+                          "Join by **Monday 11:59 AM**, your local time.", crew])
     boats = boats_line(len(people))
-    head = [f"## 🤝 Who's in this week? · {week.short}",
-            f"{theme.square} **{theme.name}**: *{theme.quote}*", "",
-            "Sign-up is open from **Sunday 12:00 AM to Monday 11:59 AM**, your local time. The button is also on your "
-            "own goals card.",
-            ] if theme else [
-            f"🤝 **WHO'S IN THIS WEEK · {week.short}**",
+    head = [f"🤝 **WHO'S IN THIS WEEK · {week.short}**",
             "Everyone who joined this week's challenge. Your boat-mates come from this list."]
     return "\n".join([*head, "", *lines(week, people), *([boats] if boats else [])])
 

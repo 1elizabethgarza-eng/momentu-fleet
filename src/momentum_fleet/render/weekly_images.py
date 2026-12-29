@@ -5,6 +5,8 @@ the Tuesday recap:
    and boxes (only those with somebody in them), "So close to the next medal!" among them.
 2. Your Boat Placement: the boats ranked by their average, the record and the score to beat.
 
+And This Week's Boats (owner 2026-12-28): Monday's new boats, names underneath; from Saturday with how everyone is doing.
+
 Pure drawing (data in, PNG bytes out), in the look of the owner's final logos (2026-12-20): navy sea, brushed copper and
 dark wood, cut out of the logos themselves (assets/). Server fonts have no emoji, so personal emojis are Twemoji pictures.
 """
@@ -591,4 +593,68 @@ def crews_png(week: WeekId, theme_name: str, finished: int, average: Fraction | 
         d.text((W // 2, y + 24), "Small steps count.", font=font(17), fill=MUTED, anchor="mm")
     d.text((W // 2, y + 52), "Made the challenge = checked in every required day and stayed afloat all week.", font=font(14),
            fill=MUTED, anchor="mm")
+    return _png(img)
+
+
+# ------------------------------------------------------------------------------------------- 3. this week's boats
+@dataclass(frozen=True)
+class NewBoat:
+    names: Sequence[str]
+    emojis: Sequence[str]
+    marks: Sequence[str] = ()          # ✅ ⏳ ⭐ 🛟 from Saturday; "" for nobody's mark
+    strict: bool = False
+
+
+BOAT_LEGEND = (("✅", "done"), ("⏳", "still going"), ("⭐", "made it up"), ("🛟", "out this week"))
+BOAT_TOP, NAME_H, BOAT_GAP = 118, 34, 16
+
+
+def boats_png(week: WeekId, boats: Sequence[NewBoat], stage: str = "") -> bytes:
+    """One boat per boat with its crew underneath. ``stage``: "" (Monday), "saturday" or "final"."""
+    cols = {1: 1, 2: 2, 4: 2}.get(len(boats), 3)
+    rows = [boats[i:i + cols] for i in range(0, len(boats), cols)]
+    heights = [BOAT_TOP + NAME_H * max(len(b.names) for b in r) + 16 for r in rows]
+    shown = {m for b in boats for m in b.marks}
+    legend = [x for x in BOAT_LEGEND if x[0] in shown]
+    h = HEADER + sum(heights) + BOAT_GAP * len(rows) + (32 if legend else 0) + FRAME + 6
+    sub, line = {"": ("", "Find your boat and say hi to your crew mates!"),
+                 "saturday": (" · Saturday update", "There's still time to finish strong!"),
+                 "final": (" · Final", "How every boat finished the week")}[stage]
+    img = _background(h)
+    y = _header(img, "THIS WEEK'S", "BOATS", f"Week {week.iso_week}{sub}", line, False)
+    d = ImageDraw.Draw(img)
+    icon, n, lead = _boat_icon(92), 0, 34 if shown else 0
+    cw = (W - 2 * PAD - BOAT_GAP * (cols - 1)) // cols
+    for row, rh in zip(rows, heights, strict=True):
+        x0 = (W - cw * len(row) - BOAT_GAP * (len(row) - 1)) // 2
+        for b in row:
+            n += 1
+            _box(img, x0, y, x0 + cw, y + rh)
+            _boat(img, x0 + (cw - icon.width) // 2, y + 60, 92)
+            _copper_text(img, (x0 + 18, y + 14), str(n), font(24, True))
+            if b.strict:
+                _emoji(img, x0 + cw - 42, y + 28, "⚔️", 24)
+            room = cw - 40 - 32 - lead
+            for pt in range(21, 14, -1):           # the biggest size that shows every name in full
+                f = font(pt, True)
+                if max(_w(d, name, f) for name in b.names) <= room:
+                    break
+            names = [_fit(d, name, f, room) for name in b.names]
+            left = x0 + (cw - max(_w(d, name, f) for name in names) - 32 - lead) / 2
+            for i, name in enumerate(names):
+                cy = y + BOAT_TOP + 12 + NAME_H * i
+                if i < len(b.marks) and b.marks[i]:
+                    _emoji(img, left, cy, b.marks[i], 23)
+                if not _emoji(img, left + lead, cy, b.emojis[i], 24):
+                    _emoji(img, left + lead, cy, "⚓", 24)
+                d.text((left + lead + 32, cy), name, font=f, fill=WHITE, anchor="lm")
+            x0 += cw + BOAT_GAP
+        y += rh + BOAT_GAP
+    if legend:
+        f = font(16)
+        x = (W - sum(50 + _w(d, t, f) for _, t in legend) + 24) / 2
+        for e, t in legend:
+            _emoji(img, x, y + 10, e, 19)
+            d.text((x + 26, y + 10), t, font=f, fill=MUTED, anchor="lm")
+            x += 50 + _w(d, t, f)
     return _png(img)

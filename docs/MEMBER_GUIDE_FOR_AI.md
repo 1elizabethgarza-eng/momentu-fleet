@@ -28,7 +28,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **Home**: **start-here│pause** (rules, Get Started, and the Pause button) and **main-board** (chat and wins:
   every Friday around noon, US Central, a quiet post invites everyone to share theirs).
 - **Daily**: **quick-goals** (today's goals together) and **who-checked-in**. Your own check-ins are in your own channel.
-- **Weekly**: **this-week** (who's in, the boats, Monday's results) and **week-totals-and-review** (the reviews).
+- **Weekly**: **this-week** (sign-up, the boats, Monday's results) and **week-totals-and-review** (the reviews).
 - **Anytime**: **meet-the-crew**, **real-fun-things** and **treasure-map**.
 
 ## Joining a week
@@ -41,10 +41,11 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   **⚓ Set Up My Week** again, then **✏️ Edit Goals**. Fix a goal, or tap **🧹 Clean up** to remove several goals
   or categories at once (or **Clear all goals** to start fresh; removing a category keeps its goals). When done, tap
   **✅ Review & Confirm** again. **➕ Category** makes a heading (like Morning Routine) to sort your goals under. **Discard Draft** throws away changes you haven't confirmed.
-- **Who's In**: from Sunday, **this-week** lists everyone who joined, each with their personal emoji and a link to their
-  goals channel, plus the **⛵ potential boats this week** (for example "2 boats of 2 people"). It's an estimate.
-- **⛵ This week's boats**: Monday around 1 PM one post in **this-week** shows every boat and who's on it. It tags the
-  people on a boat, without a sound (not those who turned Crew pings off), and takes the place of the Who's In list.
+- **Sign-up post**: from Sunday, **this-week** has a short post with the button and how many people signed up so far.
+- **⛵ This week's boats**: Monday around 1 PM a picture in **this-week** shows every boat with its crew underneath, and
+  takes the place of the sign-up post. It tags nobody: you get your own message in 💌 My reminders. On **Saturday** (once
+  every Friday check-in deadline has passed) the same picture starts to show how everyone is doing: ✅ done, ⏳ still going,
+  ⭐ out but every missed day made up, 🛟 out this week. On Monday it becomes the final result. Updates don't notify anyone.
 - Want to get going on Sunday? Use **quick-goals** that day.
 - **Missed sign-up?** Tap **Set Up My Week** and choose a 🌱 **just-for-me week**: your own tracker for the rest of
   the week. It doesn't count in the challenge results, buddies or reminders.
@@ -94,9 +95,6 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   the challenge, ⭐ out but made every missed day up. Each late check-in takes one 👀 off
   (it stays marked late, and being out stays out). The count in its title (like 5/8) is everyone who checked in
   out of everyone due that day.
-- Two more posts in #who-checked-in each week, the **⛵ Boat Challenge**: **Saturday** (once every Friday check-in deadline has passed: the Mon–Fri
-  crew is done) and **Monday** (final): ⛵ made it, ⏳ still going (weekend check-ins), 🛟/⭐ out, 🏝️ on pause, and
-  how many crew members aren't in the challenge (no names). No separate notice when someone is out.
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
 
@@ -210,7 +208,7 @@ you're paused, your goals channel moves to the On Pause / Vacation section and r
 
 ## Mondays: weekly results
 
-Every Monday after noon **this-week** gets two posts, each starting with a big **Week N** and one picture:
+Every Monday after noon **this-week** gets two pictures:
 
 1. **Momentum Crew Progress**: everyone with goals, with their progress on their own weekly goals and the +/- change
    from their last week. ⛵ marks who made the challenge, and medals go by level to them: 🥇 90%+, 🥈 80%+,
