@@ -250,9 +250,9 @@ def test_only_check_in_days_get_letters_and_squares_and_once_a_week_gets_one_box
 
 
 def test_proof_card_says_photos_first_from_week_51():
-    """Owner 2026-12-13: Proof members see "post your photos first, then check in" on their goals card."""
+    """Owner 2026-12-13: Proof members see how to add photos on their goals card."""
     from momentum_fleet.render import tracker as tr
-    assert tr.PHOTOS_FIRST.startswith("-# 📷 Post today's photos first") and str(tr.PHOTO_LINKING_FROM) == "2026-W51"
+    assert tr.PHOTOS_FIRST.startswith("-# 📷 Post your photos, hold the post") and str(tr.PHOTO_LINKING_FROM) == "2026-W51"
 
 
 def test_a_habit_kept_on_a_rest_day_gets_its_box():

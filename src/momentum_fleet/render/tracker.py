@@ -149,7 +149,7 @@ def goal_lines(goals: Sequence[GoalDef], ctx: TrackerContext) -> list[str]:
 
 
 PHOTO_LINKING_FROM = WeekId(2026, 51)     # same as checkin_svc: photo linking back on from week 51
-PHOTOS_FIRST = "-# 📷 Post today's photos first, all in **one post**, then tap **✅ Check in**."   # owner 2026-12-13
+PHOTOS_FIRST = "-# 📷 Post your photos, hold the post, then tap **Apps → Use as Proof**."   # owner 2026-12-29
 
 
 def card_title(ctx: TrackerContext) -> str:

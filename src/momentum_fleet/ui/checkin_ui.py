@@ -85,7 +85,13 @@ def editor_text(ed: Editor, page: int) -> str:
     elif ed.proof_mode and ed.draft.pool and not positive:
         lines += ["", f"📷 **{_photos(len(ed.draft.pool))} saved!** Now pick the goals you did, then tap **✅ Done**."]
     else:
-        lines += ["", "Pick goals in the menu, then choose Done / Missed / Skip / Enter Amount."]
+        marked, left = sum(g.lineage_key in ed.draft.entries for g in eligible), bool(ed.unspecified())
+        if marked and left:           # owner 2026-12-29: let them know a few goals now and the rest later is fine
+            lines += ["", f"💾 **{marked} of {len(eligible)} saved.** Come back later for the rest, then publish."]
+        else:
+            lines += ["", "Pick the goals you did, then tap **✅ Done**."]
+            if left:
+                lines.append("-# 💾 Only did some? They save as you go. Finish later!")
     if ed.missing_proof():
         lines.append(f"📷 **Photos:** {PHOTO_HOW}")
     return truncate("\n".join(lines), EMBED_DESCRIPTION_MAX)

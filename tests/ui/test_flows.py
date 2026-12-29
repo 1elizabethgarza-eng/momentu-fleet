@@ -671,3 +671,21 @@ async def test_honor_members_are_told_no_photos_are_needed(bot):
     bot.clock.set(MON_9PM)
     with pytest.raises(UserFacingError, match="not using photos this week"):
         await offer(bot, FakeInteraction(), photo_post(bot, 904))
+
+
+async def test_some_goals_now_and_the_rest_later(bot):
+    """Owner 2026-12-29: people should know they can mark 1 of 2 now; the check-in keeps it until they publish."""
+    e, keys = await joined_week(bot)
+    bot.clock.set(MON_9PM)
+    d = f"{e.id}:2027-01-04"
+    i = await press(bot, f"mf:trk:upd:{e.id}", ephemeral=False)
+    assert "Pick the goals you did, then tap **✅ Done**.\n-# 💾 Only did some?" in i.last()
+    await press(bot, f"mf:ci:sel:{d}:0", values=[keys["Read"]])
+    i = await press(bot, f"mf:ci:st:{d}:done")
+    assert "💾 **1 of 2 saved.** Come back later for the rest, then publish." in i.last()
+    bot.clock.set(MON_9PM + timedelta(hours=11))                      # Tuesday 8 AM: still Monday's check-in
+    i = await press(bot, f"mf:trk:upd:{e.id}", ephemeral=False)
+    assert "Mon, Jan 4" in i.response.calls[0][1]["embed"].title and "1 of 2 saved" in i.last()
+    await press(bot, f"mf:ci:sel:{d}:0", values=[keys["Gym"]])
+    i = await press(bot, f"mf:ci:st:{d}:missed")
+    assert "💾" not in i.last()                                       # all marked: nothing left to come back for
