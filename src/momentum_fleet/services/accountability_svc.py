@@ -33,6 +33,7 @@ from ..domain.calendar import (
     week_finalize_instant,
 )
 from ..domain.enrollment import EnrollmentStatus
+from ..domain.quick_list import DAY_STARTS
 from ..domain.scoring import attendance, score_week
 from ..render.layout import mention
 from ..render.leaderboard import LeaderRow
@@ -436,9 +437,10 @@ class AccountabilityService:
         out = []
         for r in rows:
             card, quick, over = cards.get(r.user_id), None, False
-            if card is not None and card.goals:      # their quick goals (owner 2026-12-28): red from midnight their time
+            if card is not None and card.goals:      # their quick goals (owner 2026-12-28): red once their day ends, 4 AM
                 quick = (card.done_count, len(card.goals))
-                over = card.summary_at is not None or now >= local_instant(d + timedelta(days=1), time(0), zones[r.user_id])
+                ends = local_instant(d + timedelta(days=1), time(DAY_STARTS), zones[r.user_id])
+                over = card.summary_at is not None or now >= ends
             out.append(dataclasses.replace(r, channel_id=channels.get(r.user_id), quick=quick, quick_over=over))
         return out                                   # #links (owner 2026-12-09)
 

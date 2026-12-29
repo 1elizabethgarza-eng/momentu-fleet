@@ -63,7 +63,7 @@ async def test_one_life_ring_once_out_then_a_star_but_still_out(live):
 
 
 async def test_quick_goals_next_to_the_name(live):
-    """Red from midnight their time (owner 2026-12-28), or once they finish their day; no quick goals, no number."""
+    """Red from 4 AM their time (owner 2026-12-28), or once they finish their day; no quick goals, no number."""
     await enroll_via_ui(live)
     d, noon, cards = day(4), chi(2027, 1, 4, 12), live.repos.quick_cards
     who = f"⏳ <#{PERSONAL}>"
@@ -73,8 +73,8 @@ async def test_quick_goals_next_to_the_name(live):
     card.goals = [QuickGoal(i, f"Goal {i}", done=i < 3) for i in range(1, 5)]
     await cards.save(card, noon)
     assert await board(live, d, noon) == [f"{who} · ⚡ 2/4"]
-    assert await board(live, d, chi(2027, 1, 4, 23, 59)) == [f"{who} · ⚡ 2/4"]
-    assert await board(live, d, chi(2027, 1, 5, 0)) == [f"{who} · 🔴 **2/4 unfinished**"]
+    assert await board(live, d, chi(2027, 1, 5, 3, 59)) == [f"{who} · ⚡ 2/4"]
+    assert await board(live, d, chi(2027, 1, 5, 4)) == [f"{who} · 🔴 **2/4 unfinished**"]
     assert await board(live, day(5), noon) == [who]                  # another day, another list
     card.summary_at = noon.isoformat()                               # 🏁 Finish my day
     await cards.save(card, noon)
@@ -82,7 +82,7 @@ async def test_quick_goals_next_to_the_name(live):
     for g in card.goals:
         g.done = True
     await cards.save(card, noon)
-    assert await board(live, d, chi(2027, 1, 5, 1)) == [f"{who} · ⚡ 💯"]
+    assert await board(live, d, chi(2027, 1, 5, 5)) == [f"{who} · ⚡ 💯"]
 
 
 def test_medals_by_level_and_out_members_drawn():
