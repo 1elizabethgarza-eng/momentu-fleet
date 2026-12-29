@@ -43,7 +43,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - **Who's In**: from Sunday, **this-week** lists everyone who joined, each with their personal emoji and a link to their
   goals channel, plus the **⛵ potential boats this week** (for example "2 boats of 2 people"). It's an estimate.
 - **⛵ This week's boats**: Monday around 1 PM one post in **this-week** shows every boat and who's on it. It tags the
-  people on a boat (not those who turned Crew pings off) and takes the place of the Who's In list.
+  people on a boat, without a sound (not those who turned Crew pings off), and takes the place of the Who's In list.
 - Want to get going on Sunday? Use **quick-goals** that day.
 - **Missed sign-up?** Tap **Set Up My Week** and choose a 🌱 **just-for-me week**: your own tracker for the rest of
   the week. It doesn't count in the challenge results, buddies or reminders.

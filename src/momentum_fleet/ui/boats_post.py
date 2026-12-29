@@ -1,6 +1,7 @@
 """⛵ This week's boats, for the whole crew (owner 2026-12-28): one post in weekly-leaderboard as soon as Monday's boats
-are made. It tags the people on a boat (not those who turned ⚡ Crew pings off) and takes the place of the Who's In
-list. When an admin changes a boat the post is edited, which never notifies anyone.
+are made. It tags the people on a boat, without a sound since it is night for some of them (not those who turned
+⚡ Crew pings off), and takes the place of the Who's In list.
+When an admin changes a boat the post is edited, which never notifies anyone.
 """
 
 from __future__ import annotations
@@ -49,7 +50,7 @@ async def post(bot: MomentumBot, week: WeekId) -> int:
     channel = await channel_for(bot, "weekly_leaderboard")
     async with _lock:                        # not while someone's sign-up is editing the list
         text, who = await _content(bot, week)
-        msg = await channel.send(text, allowed_mentions=who, view=_view())
+        msg = await channel.send(text, allowed_mentions=who, view=_view(), silent=True)
         await bot.repos.messages.put(gid, BOATS_REF, str(week), channel.id, msg.id, bot.clock.now())
         old = await bot.repos.messages.get(gid, BOARD_REF, str(week))
         if old is not None:

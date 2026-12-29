@@ -53,7 +53,7 @@ async def test_boats_take_the_place_of_the_list(bot):  # noqa: F811
     for n, g in enumerate(await bot.repos.buddies.groups(GUILD, W1), 1):
         assert f"**Boat {n}**  " + "  ·  ".join(f"<@{u}>" for u in g.members) in m.content
     assert {u.id for u in m.allowed_mentions.users} == {A, C, D}             # B turned Crew pings off
-    assert not m.allowed_mentions.everyone and not m.allowed_mentions.roles and not m.silent
+    assert not m.allowed_mentions.everyone and not m.allowed_mentions.roles and m.silent
     assert ids(m.view) == ["mf:su:open"] and m.view.children[0].style is discord.ButtonStyle.secondary
     await join_roll.refresh(bot, W1)                                         # a late sign-up doesn't bring the list back
     assert boats(bot) == [m] and not any("Who's in" in x.content for x in posts(bot))
