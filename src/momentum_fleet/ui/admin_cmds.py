@@ -230,7 +230,7 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
     from ..domain.calendar import WeekId, format_date, get_zone, local_date
     from ..render.status_board import render_board
     from . import components as c
-    from .pause_ui import first_post, welcome_text, welcome_view
+    from .pause_ui import first_post, pause_banner, welcome_view
     from .publisher import NO_MENTIONS
 
     async def send_parts(interaction: discord.Interaction, header: str, parts: list[str]) -> None:
@@ -242,7 +242,7 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
     @app_commands.check(admin_check)
     async def post_pause_panel(interaction: discord.Interaction) -> None:
         top = await first_post(interaction.channel)
-        msg = await interaction.channel.send(welcome_text(top), view=welcome_view(top), allowed_mentions=NO_MENTIONS)
+        msg = await interaction.channel.send(view=welcome_view(top), file=pause_banner(), allowed_mentions=NO_MENTIONS)
         await bot.repos.messages.put(interaction.guild_id, "pause_panel", "main", msg.channel.id, msg.id,
                                      bot.clock.now())
         await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,

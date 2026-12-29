@@ -6,6 +6,7 @@ Everything is stateless: the planned dates travel in the confirm button's custom
 from __future__ import annotations
 
 from datetime import date, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import discord
@@ -221,26 +222,38 @@ async def decide_route(bot, interaction, args) -> None:
 
 
 # Discord opens a channel at the bottom, so its last post welcomes new people and sends them to the top. It's also where
-# members pause: they never have to read the rules first (owner 2026-12-29).
-WELCOME_TITLE = "# Welcome aboard! 👋"
+# members pause: they never have to read the rules first. Two boxes, green for new people and yellow for the pause; the
+# banner does the shouting because Discord's buttons have one size (owner 2026-12-29).
 READ_FIRST = "📖 Read this first"
-GOING_AWAY = "**Going away?** Tap ⏸️ **Plan a Pause**\n**Back early?** Tap **I'm back**"
+PAUSE_BANNER = "going_away.png"
+PAUSE_BANNER_FILE = Path(__file__).resolve().parent.parent / "assets" / PAUSE_BANNER
+COLOR_WELCOME, COLOR_PAUSE = 0x2EA056, 0xFABE32
 
 
 def welcome_text(top_url: str | None) -> str:
-    steps = ["**New here?** Two steps:", f"1. Tap **{READ_FIRST}** (it takes you to the top)",
-             "2. Tap ⚓ **Get Started**"] if top_url else ["**New here?** Tap ⚓ **Get Started**"]
-    return "\n".join([WELCOME_TITLE, *steps, "", GOING_AWAY])
+    steps = ["## New here?", f"1. Tap **{READ_FIRST}** (it takes you to the top)",
+             "2. Tap ⚓ **Get Started**"] if top_url else ["## New here?", "Tap ⚓ **Get Started**"]
+    return "\n".join(["# Welcome aboard! 👋", *steps])
 
 
-def welcome_view(top_url: str | None) -> discord.ui.View:
-    v = c.view(timeout=None)
+def pause_banner() -> discord.File:
+    return discord.File(PAUSE_BANNER_FILE, PAUSE_BANNER)
+
+
+def welcome_view(top_url: str | None) -> discord.ui.LayoutView:
+    """The whole post: send it with pause_banner() and no other text (Discord allows none next to boxes)."""
+    ui = discord.ui
+    start, pause = ui.ActionRow(), ui.ActionRow()
     if top_url:
-        c.link(v, READ_FIRST, top_url, row=0)
-    c.button(v, "Get Started", c.cid("gs", "open"), style=S, emoji="⚓", row=0)       # the only green one
-    # Gray, so the yellow ⏸️ stands out; the same emoji is in the channel's name (owner 2026-12-29).
-    c.button(v, "Plan a Pause", c.cid("pz", "open"), emoji="⏸️", row=1)
-    c.button(v, "I'm back", c.cid("pz", "back"), row=1)
+        c.link(start, READ_FIRST, top_url)
+    c.button(start, "Get Started", c.cid("gs", "open"), style=S, emoji="⚓")
+    c.button(pause, "Plan a Pause", c.cid("pz", "open"), style=P, emoji="⏸️")      # gray was hard to see
+    c.button(pause, "I'm back", c.cid("pz", "back"), style=S)
+    banner = ui.MediaGallery(discord.MediaGalleryItem(
+        f"attachment://{PAUSE_BANNER}", description="Going away? Take a break. Your spot is safe."))
+    v = ui.LayoutView(timeout=None)
+    v.add_item(ui.Container(ui.TextDisplay(welcome_text(top_url)), start, accent_colour=COLOR_WELCOME))
+    v.add_item(ui.Container(banner, ui.TextDisplay("Back early? Tap **I'm back**"), pause, accent_colour=COLOR_PAUSE))
     return v
 
 
