@@ -409,3 +409,10 @@ async def test_a_forgotten_member_leaves_the_top_of_the_card(named):
     await quick_ui.qb.tick(named)
     (m,) = posts(named, QUICK)
     assert not hasattr(m, "username") and m.embed.description == rtxt.PANEL
+
+
+def test_the_form_tells_when_unfinished_goals_turn_red():
+    """Owner 2026-12-28: the hour is each member's own, so they're told while they add their goals."""
+    form = quick_ui._form("mf:qg:newm")
+    text = "\n".join(x.content for x in form.children if isinstance(x, discord.ui.TextDisplay))
+    assert "🔴 At midnight your time" in text and "4 AM your time" in text

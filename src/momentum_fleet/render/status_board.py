@@ -32,7 +32,7 @@ class BoardRow:
     channel_id: int | None = None   # their goals channel: shown as a tappable #link that never says "Unknown User"
     misses: int = 0            # required days past their deadline, still unreported this week (👀 each, one 🛟 once out)
     quick: tuple[int, int] | None = None   # that day's quick goals: (done, all); None = didn't set any
-    quick_over: bool = False   # their evening came (or they finished their day): what's left shows in red, at the end
+    quick_over: bool = False   # it's past midnight for them (or they finished their day): what's left shows in red
 
 
 # Owner 2026-12-12: ✅ checked in · ⏳ still has time · 👀 one per missed check-in (each late check-in takes one off) ·
@@ -71,7 +71,7 @@ def _unfinished(r: BoardRow) -> bool:
 
 
 def _quick(r: BoardRow) -> str:
-    """Owner 2026-12-28: "⚡ 8/10" by day, 💯 when all are done, "🔴 8/10 unfinished" from the evening."""
+    """Owner 2026-12-28: "⚡ 8/10" by day, 💯 when all are done, "🔴 8/10 unfinished" from midnight."""
     if r.quick is None:
         return ""
     done, total = r.quick

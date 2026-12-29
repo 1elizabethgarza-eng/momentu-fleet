@@ -37,7 +37,9 @@ LIST_LABEL = "Your goals, one per line"
 # Above the box, so it stays while they type (owner 2026-12-21); Discord allows 100 characters.
 LIST_HELP = "Want a ping? Add a time. Posting photo proof? Add 📷 or (photo). Example: Gym 3 pm (photo)"
 # In the box, not on the card (owner 2026-12-21).
-CLEARS = "-# 🕓 Goals clear at 4 AM your time. You can bring back the unfinished ones."
+# The red circle's hour, so nobody wonders why theirs is red and another's isn't yet (owner 2026-12-28).
+CLEARS = ("-# 🔴 At midnight your time, unfinished goals show in red on who-checked-in.\n"
+          "-# 🕓 Goals clear at 4 AM your time. You can bring back the unfinished ones.")
 LIST_PLACEHOLDER = "Examples:\nLaundry 3 pm\nDishes in 30 min\nGym 📷"
 # Only for lists opened before 2026-12-20: the ❔ button is gone, its examples looked like someone's goals (owner).
 TIMES = ("❔ **Examples of how to add a time (or add none):**\n"

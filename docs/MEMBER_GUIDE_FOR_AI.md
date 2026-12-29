@@ -98,8 +98,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   (it stays marked late, and being out stays out). The count in its title (like 5/8) is everyone who checked in
   out of everyone due that day.
 - **Quick goals on that list**: if you set quick goals that day, your count is next to your name (⚡ 8/10; ⚡ 💯 when all are
-  done). From 9 PM your time, or once you finish your day, what's left shows as 🔴 8/10 unfinished and your name moves to the
-  end of the list; finish them and it changes. No quick goals, no number. It never shows which goals.
+  done). From midnight your time, or once you finish your day, what's left shows as 🔴 8/10 unfinished and your name moves to the
+  end of the list; finish them before 4 AM and it changes. No quick goals, no number. It never shows which goals.
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
 

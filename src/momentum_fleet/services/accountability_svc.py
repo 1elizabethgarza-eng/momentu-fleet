@@ -44,7 +44,6 @@ from .enrollment_svc import EnrollmentService
 log = logging.getLogger(__name__)
 
 STATUS_LIVE = (EnrollmentStatus.ENROLLED, EnrollmentStatus.LOST)
-QUICK_EVENING = time(21, 0)     # their own time: unfinished quick goals show in red on who-checked-in
 
 
 @dataclass(frozen=True)
@@ -437,9 +436,9 @@ class AccountabilityService:
         out = []
         for r in rows:
             card, quick, over = cards.get(r.user_id), None, False
-            if card is not None and card.goals:      # their quick goals (owner 2026-12-28): red from 9 PM their time
+            if card is not None and card.goals:      # their quick goals (owner 2026-12-28): red from midnight their time
                 quick = (card.done_count, len(card.goals))
-                over = card.summary_at is not None or now >= local_instant(d, QUICK_EVENING, zones[r.user_id])
+                over = card.summary_at is not None or now >= local_instant(d + timedelta(days=1), time(0), zones[r.user_id])
             out.append(dataclasses.replace(r, channel_id=channels.get(r.user_id), quick=quick, quick_over=over))
         return out                                   # #links (owner 2026-12-09)
 
