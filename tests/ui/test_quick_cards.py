@@ -211,6 +211,36 @@ async def test_day_resets_at_4_am_quietly_and_goals_can_come_back(bot):
     assert "**Liz** · 0/1" in new.embed.description
 
 
+async def test_joining_offers_the_goals_left_from_before(bot):
+    """Owner 2026-12-29: the morning card has no ✅ My goals yet, so 🎯 Add your goals and join offers them."""
+    await add(bot, "Taxes\nGym\nLaundry")
+    await tick_goals(bot, 2)
+    bot.clock.set(SUN_9AM + timedelta(days=1))
+    i = await press(bot, "mf:qg:new")
+    assert i.last() == "**↪️ You have 2 goals left from before:**\n⬜ Taxes\n⬜ Laundry"
+    carry, new = ids(i.view())
+    assert carry.startswith("mf:qg:carry:") and new == "mf:qg:more"
+    i = await press(bot, new)
+    assert i.response.calls[0][0] == "modal"                         # new ones: the usual form
+    i = await press(bot, carry)
+    assert "⬜ Taxes" in i.last() and "⬜ Laundry" in i.last() and "Gym" not in i.last()
+    i = await press(bot, "mf:qg:new")
+    assert i.response.calls[0][0] == "modal"                         # brought back: asked only once
+
+
+async def test_new_goals_first_and_the_old_ones_can_still_come(bot):
+    await add(bot, "Taxes")
+    bot.clock.set(SUN_9AM + timedelta(days=1))
+    i = await press(bot, "mf:qg:morem", modal=True, fields={"list": "Dishes", "by": ""})
+    assert "⬜ Dishes" in i.last()
+    (carry,) = [x for x in ids(i.edited[-1]["view"]) if x.startswith("mf:qg:carry:")]
+    i = await press(bot, carry)
+    assert "⬜ Dishes" in i.last() and "⬜ Taxes" in i.last()
+    bot.clock.set(SUN_9AM + timedelta(days=6))
+    i = await press(bot, "mf:qg:new")
+    assert i.response.calls[0][0] == "modal"                         # forgotten after 3 days
+
+
 async def test_one_card_across_time_zones(bot):
     """Owner 2026-12-21: people live in different time zones, so whoever starts next joins the open card."""
     await add(bot, "Early")

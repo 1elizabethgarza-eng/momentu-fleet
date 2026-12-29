@@ -210,7 +210,8 @@ It's posted with the name and picture of whoever starts it; when others join, th
 - When everyone is done, the card shrinks to one line: "🎉 4 of you finished 15 goals". A start card with
   no names on it shows up below: anyone can tap **🎯 Add your goals and join**. No need to wait for a certain day or time;
   people are in different time zones, and everyone shares the open card.
-- Your day resets at **4 AM your time**. Unfinished goals drop off quietly; **↪️ Bring back** in ✅ My goals adds them
+- Your day resets at **4 AM your time**. Unfinished goals drop off quietly; next time you tap
+  **🎯 Add your goals and join**, **↪️ Bring back** (also in ✅ My goals) adds them
   again (for 3 days).
 - **⚡ Crew pings:** the crew gets one ping when someone joins for the first time that day. Too many? Tap **🔕 Pings** in
   ✅ My goals to turn them off (tap again to turn them back on).

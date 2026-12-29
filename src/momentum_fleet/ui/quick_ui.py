@@ -18,6 +18,7 @@ import discord
 
 from ..db.repos.quick_cards import QuickCard, QuickGoal
 from ..domain.quick_list import day_of, read_list, read_time
+from ..render.layout import EMBED_DESCRIPTION_MAX, truncate
 from . import components as c
 from . import quick_board as qb
 from . import quick_photos
@@ -37,7 +38,8 @@ LIST_LABEL = "Your goals, one per line"
 # Above the box, so it stays while they type (owner 2026-12-21); Discord allows 100 characters.
 LIST_HELP = "Want a ping? Add a time. Posting photo proof? Add 📷 or (photo). Example: Gym 3 pm (photo)"
 # In the box, not on the card (owner 2026-12-21).
-CLEARS = "-# 🕓 Goals clear at 4 AM your time. You can bring back the unfinished ones."
+CLEARS = "-# 🕓 Goals clear at 4 AM your time. Next time, you can bring back the unfinished ones."
+LEFT = "**↪️ You have {goals} left from before:**"
 # Their own finish time for the day (owner 2026-12-28), with the same 🔴 that shows up on who-checked-in.
 BY_LABEL = "🔴 Finish by (optional)"
 BY_HELP = "Not all done by then? 🔴 shows by your name on who-checked-in. Empty = 4 AM your time."
@@ -222,6 +224,23 @@ def _form(custom_id: str, by: str = "", need_goal: bool = True) -> discord.ui.Mo
 
 @route("qg", "new")
 async def open_new(bot, interaction, args) -> None:
+    """The form; with goals left from before, first the offer to bring them back (owner 2026-12-29: ✅ My goals isn't
+    on the card until someone joins, so there was no way to find them)."""
+    card, zone = await _today(bot, interaction)
+    if card is None or not card.goals:
+        prev = await _yesterdays(bot, interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id,
+                                 day_of(bot.clock.now(), zone), card)
+        if prev is not None:
+            left = prev.open_goals
+            lines = [LEFT.format(goals="1 goal" if len(left) == 1 else f"{len(left)} goals"),
+                     *[f"⬜ {g.what}" for g in left[:MAX_GOALS]]]
+            v = c.view()
+            c.button(v, f"Bring back {len(left)}", c.cid("qg", "carry", prev.id), emoji="↪️",
+                     style=discord.ButtonStyle.success)
+            c.button(v, "Add new goals", c.cid("qg", "more"), emoji="📝")
+            await interaction.response.send_message(embed=discord.Embed(
+                description=truncate("\n".join(lines), EMBED_DESCRIPTION_MAX), color=qb.COLOR_OPEN), view=v, ephemeral=True)
+            return
     await _open_form(bot, interaction, c.cid("qg", "newm"))
 
 
