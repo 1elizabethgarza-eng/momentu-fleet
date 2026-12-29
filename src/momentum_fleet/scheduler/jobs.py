@@ -42,6 +42,22 @@ def reflection_due(tz_name: str, now: datetime) -> tuple[str, WeekId, datetime] 
     return slot, WeekId.of(today), at
 
 
+WINS_WEEKDAY = 4           # Friday: a quiet day on main-board (owner 2026-12-28)
+WINS_TIME = time(12, 0)
+
+
+def wins_due(tz_name: str, now: datetime) -> tuple[WeekId, datetime] | None:
+    """(this week, instant) when "Share your wins" is due on main-board: Friday noon, same 6-hour grace."""
+    tz = get_zone(tz_name)
+    today = now.astimezone(tz).date()
+    if today.weekday() != WINS_WEEKDAY:
+        return None
+    at = local_instant(today, WINS_TIME, tz)
+    if not at <= now < at + ANNOUNCEMENT_GRACE:
+        return None
+    return WeekId.of(today), at
+
+
 VOICE_CALL_WEEKDAY = 3     # Thursday
 VOICE_CALL_TIME = time(9, 0)
 

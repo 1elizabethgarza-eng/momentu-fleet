@@ -25,7 +25,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 ## Where things are
 
-- **Home**: **start-here│pause** (rules, Get Started, and the Pause button) and **main-board** (chat and wins).
+- **Home**: **start-here│pause** (rules, Get Started, and the Pause button) and **main-board** (chat and wins:
+  every Friday around noon, US Central, a quiet post invites everyone to share theirs).
 - **Daily**: **quick-goals** (today's goals together) and **who-checked-in**. Your own check-ins are in your own channel.
 - **Weekly**: **this-week** (who's in, the boats, Monday's results) and **week-totals-and-review** (the reviews).
 - **Anytime**: **meet-the-crew**, **real-fun-things** and **treasure-map**.

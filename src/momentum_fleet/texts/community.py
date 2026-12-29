@@ -33,6 +33,14 @@ RULES = (
     "Tap **Get Started** to introduce yourself, get your own goals channel, and set your time zone and mode."
 )
 
+# 🎉 Fridays on main-board, one a week in turn (owner 2026-12-28; #celebrate-wins is hidden now)
+WINS = (
+    "🎉 **Celebrate your wins!**\nWhat went well this week? Big or small, tell us here and let's cheer for each other! 🥳",
+    "🎉 **It's Friday, time to celebrate!**\nName one thing you're proud of this week. Showing up counts too! 💛",
+    "🎉 **Win of the week?**\nShare yours here, even a tiny one. Words, a photo, anything goes! 📸",
+    "🎉 **Celebrate your wins!**\nDid a crew mate do something great this week? Cheer for them here, and share your own! 🙌",
+)
+
 GET_STARTED_DONE = (
     "✅ **You're set up.** Time zone: **{timezone}** · Mode: **{mode}**.\n"
     "Next: join this week's challenge with **Set Up My Week**. You can change these any time with **/setup**."

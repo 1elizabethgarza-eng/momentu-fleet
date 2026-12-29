@@ -27,7 +27,7 @@ from ..domain import pause as pause_rules
 from ..domain.calendar import WeekId, format_local, get_zone, local_date, registration_closes
 from ..render.status_board import render_board
 from ..render.theme_post import render_reflection
-from ..texts import messages
+from ..texts import community, messages
 from ..ui import notify
 from ..ui.names import refresh_names
 from ..ui.publisher import NoChannelError
@@ -36,6 +36,7 @@ from .jobs import (
     announcement_due,
     reflection_due,
     voice_call_due,
+    wins_due,
 )
 
 if TYPE_CHECKING:
@@ -179,6 +180,14 @@ class Worker:
                     now=now, payload={"week": str(week)}, not_after=at + ANNOUNCEMENT_GRACE):
                 from ..ui.podcast_ui import send_invites
                 await send_invites(self.bot, week)    # a few members personally invited, fair rotation
+        wins = wins_due(s.announcement_timezone, now)
+        if wins and s.channel("main_board"):   # Friday noon, no sound: #celebrate-wins moved here (owner 2026-12-28)
+            week, at = wins
+            text = community.WINS[week.iso_week % len(community.WINS)]
+            await outbox.enqueue(
+                dedupe_key=f"wins:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
+                payload={"channel_key": "main_board", "content": text, "silent": True},
+                not_after=at + ANNOUNCEMENT_GRACE)
         # The Tuesday recap was folded into Monday's two images (owner request 2026-12-07).
         if s.reflection_prompts:  # off by default (master spec §4)
             slot_due = reflection_due(s.announcement_timezone, now)
@@ -429,7 +438,8 @@ class Worker:
     async def _post(self, item: OutboxItem) -> int:
         await self._check_conditions(item.payload)
         return await notify.post(self.bot, item.payload["channel_key"], item.payload["content"],
-                                 item.payload.get("mention_user_id"), item.payload.get("buttons", []))
+                                 item.payload.get("mention_user_id"), item.payload.get("buttons", []),
+                                 silent=item.payload.get("silent", False))
 
     async def _reminder(self, item: OutboxItem) -> int:
         from ..ui.reminder_ui import deliver
