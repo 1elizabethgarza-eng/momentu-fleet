@@ -28,11 +28,11 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 ## Where things are
 
-- **Home**: **start-here│pause** (rules, Get Started, and the Pause button) and **main-board** (chat and wins:
+- **HOME**: **start-here⏸️pause** (rules and guide at the top; Get Started and the Pause button in the last post) and **main-board** (chat and wins:
   every Friday around noon, US Central, a quiet post invites everyone to share theirs).
-- **Daily**: **quick-goals** (today's goals together) and **who-checked-in**. Your own check-ins are in your own channel.
-- **Weekly**: **this-week** (sign-up, the boats, Monday's results) and **week-totals-and-review** (the reviews).
-- **Anytime**: **meet-the-crew**, **real-fun-things** and **treasure-map**.
+- **GOALS**: **quick-goals** (today's goals together), **who-checked-in**, **this-week** (sign-up, the boats, Monday's
+  results) and **totals-and-review** (the reviews). Your own check-ins are in your own channel.
+- **HANGOUT**: **meet-the-crew**, **real-fun-things** and **treasure-map**.
 
 ## Joining a week
 
@@ -220,7 +220,7 @@ It's posted with the name and picture of whoever starts it; when others join, th
 
 ## Pause / vacation
 
-Use the **Pause** button in **start-here│pause** or **/pause** to plan a break, and **/resume** to end it early. While
+Tap **⏸️ Plan a Pause** in the last post of **start-here⏸️pause** (no need to scroll up) or use **/pause** to plan a break, and **/resume** to end it early. While
 you're paused, your goals channel moves to the On Pause / Vacation section and returns to its spot when you're back. Quiet for 13 days without a pause? You get a private note, and a day later your channel moves to Inactive. After 30 days you get one last note, and a week later the channel leaves the crew's list (only you and the owner see it). Nothing is deleted: set your goals (a week or **Just for me**) and it comes back at the bottom. Checking in, quick goals or writing in your channel all count as active.
 
 ## Mondays: weekly results
@@ -240,7 +240,7 @@ Every Monday after noon **this-week** gets two pictures:
 When you check in for the last day of your week, a small "🏁 Week N done!" message with your totals appears in
 **💌 My reminders**, with **📝 Write my review**. Four short questions: what went well, the best moment of your
 week, what was hardest, and your focus for next week. **Answer at least one; one sentence is enough.** You can add
-a photo (optional). It's posted quietly in **week-totals-and-review** as a card with your picture, your week's %
+a photo (optional). It's posted quietly in **totals-and-review** as a card with your picture, your week's %
 in big letters (aim for 70% or more) and each goal with its total, so share only what you want the crew to see. Anyone can reply under a card, in writing or with
 a voice message (Discord's mic button). Posting it clears that message.
 **It comes before your new goals (required):** look back first, then plan. If you were in last week's challenge and

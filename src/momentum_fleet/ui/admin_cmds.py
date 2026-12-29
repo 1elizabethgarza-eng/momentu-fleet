@@ -230,7 +230,7 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
     from ..domain.calendar import WeekId, format_date, get_zone, local_date
     from ..render.status_board import render_board
     from . import components as c
-    from .pause_ui import PAUSE_PANEL_TEXT, pause_panel_view
+    from .pause_ui import first_post, welcome_text, welcome_view
     from .publisher import NO_MENTIONS
 
     async def send_parts(interaction: discord.Interaction, header: str, parts: list[str]) -> None:
@@ -238,10 +238,11 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         for part in parts[:8]:
             await interaction.followup.send(part, ephemeral=True, allowed_mentions=NO_MENTIONS)
 
-    @group.command(name="post-pause-panel", description="Post the Pause / Vacation panel in this channel")
+    @group.command(name="post-pause-panel", description="Post the welcome + pause buttons in this channel")
     @app_commands.check(admin_check)
     async def post_pause_panel(interaction: discord.Interaction) -> None:
-        msg = await interaction.channel.send(PAUSE_PANEL_TEXT, view=pause_panel_view(), allowed_mentions=NO_MENTIONS)
+        top = await first_post(interaction.channel)
+        msg = await interaction.channel.send(welcome_text(top), view=welcome_view(top), allowed_mentions=NO_MENTIONS)
         await bot.repos.messages.put(interaction.guild_id, "pause_panel", "main", msg.channel.id, msg.id,
                                      bot.clock.now())
         await bot.repos.audit.record(guild_id=interaction.guild_id, actor_id=interaction.user.id,

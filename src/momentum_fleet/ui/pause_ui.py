@@ -47,7 +47,9 @@ def pause_modal(editing: int = 0, start: str = "", ret: str = "") -> discord.ui.
 
 DAYS_SHOWN = 25          # Discord shows 25 options at most
 NOT_SURE = "open"        # "Not sure yet": the pause runs until they tap I'm back (stored as the longest pause)
-PICK_START = "⏸️ **Plan a pause.** Pick your first day off."
+PICK_START = ("⏸️ **Plan a pause.** Pick your first day off.\n-# No reminders while you're away, and one private "
+              "welcome-back message when you return. Joining again is always your choice.")
+NOT_ABOARD = "You're not in the crew yet, so there's nothing to pause. 🙂 Tap ⚓ **Get Started** first."
 PICK_BACK = "⏸️ First day off: **{start}**. When are you back?"
 
 
@@ -119,7 +121,15 @@ async def _review(bot, interaction, start: date, ret: date, editing: int | None,
 
 async def status_screen(bot: MomentumBot, interaction: discord.Interaction) -> None:
     """Show the member's planned pause (with Change / I'm back) or the day picker."""
-    pauses = await bot.repos.pauses.scheduled_for(_gid(bot, interaction), interaction.user.id)
+    gid, uid = _gid(bot, interaction), interaction.user.id
+    pauses = await bot.repos.pauses.scheduled_for(gid, uid)
+    member = await bot.repos.members.get(gid, uid)
+    if not pauses and (member is None or not member.personal_channel_id) \
+            and await bot.repos.members.prefs_for(gid, uid, WeekId(9999, 1)) is None:
+        v = c.view()
+        c.button(v, "Get Started", c.cid("gs", "open"), style=S, emoji="⚓")
+        await reply(interaction, NOT_ABOARD, view=v)
+        return
     if not pauses:
         await reply(interaction, PICK_START, view=start_view(await _today(bot, interaction)))
         return
@@ -210,19 +220,35 @@ async def decide_route(bot, interaction, args) -> None:
 # ------------------------------------------------------------------ panel and commands
 
 
-def pause_panel_view() -> discord.ui.View:
+# Discord opens a channel at the bottom, so its last post welcomes new people and sends them to the top. It's also where
+# members pause: they never have to read the rules first (owner 2026-12-29).
+WELCOME_TITLE = "# Welcome aboard! 👋"
+READ_FIRST = "📖 Read this first"
+GOING_AWAY = "**Going away?** Tap ⏸️ **Plan a Pause**\n**Back early?** Tap **I'm back**"
+
+
+def welcome_text(top_url: str | None) -> str:
+    steps = ["**New here?** Two steps:", f"1. Tap **{READ_FIRST}** (it takes you to the top)",
+             "2. Tap ⚓ **Get Started**"] if top_url else ["**New here?** Tap ⚓ **Get Started**"]
+    return "\n".join([WELCOME_TITLE, *steps, "", GOING_AWAY])
+
+
+def welcome_view(top_url: str | None) -> discord.ui.View:
     v = c.view(timeout=None)
+    if top_url:
+        c.link(v, READ_FIRST, top_url, row=0)
+    c.button(v, "Get Started", c.cid("gs", "open"), style=S, emoji="⚓", row=0)       # the only green one
     # Gray, so the yellow ⏸️ stands out; the same emoji is in the channel's name (owner 2026-12-29).
-    c.button(v, "Plan a Pause", c.cid("pz", "open"), emoji="⏸️")
-    c.button(v, "I'm back", c.cid("pz", "back"), style=S)
+    c.button(v, "Plan a Pause", c.cid("pz", "open"), emoji="⏸️", row=1)
+    c.button(v, "I'm back", c.cid("pz", "back"), row=1)
     return v
 
 
-PAUSE_PANEL_TEXT = (
-    "⏸️ **Pause / Vacation**\n"
-    "Going away? Plan a pause privately. Weeks you haven't joined are skipped with no reminders, and on your "
-    "return date you'll get one private welcome-back message. Joining again is always your choice."
-)
+async def first_post(channel) -> str | None:
+    """Link to the channel's oldest post."""
+    async for m in channel.history(limit=1, oldest_first=True):
+        return m.jump_url
+    return None
 
 
 def register(bot: MomentumBot) -> None:
