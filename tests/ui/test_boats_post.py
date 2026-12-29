@@ -43,6 +43,23 @@ async def test_sunday_list_is_the_sign_up_post(bot):  # noqa: F811
     assert "5 signed up" in m.content and ids(m.edits[-1]["view"]) == ["mf:su:open"] and not posts(bot, SETUP)
 
 
+async def test_the_sunday_8_am_post_tags_everyone_once(bot):  # noqa: F811
+    """Owner 2026-12-29: a ping on Sundays. Someone signed up at 7 AM, so the quiet list is already there."""
+    await one_channel(bot)
+    await join_roll.refresh(bot, W1)
+    [quiet] = posts(bot)
+    assert quiet.silent and "@everyone" not in quiet.content
+    for minute in (0, 1, 30):
+        await tick_at(bot, chi(2027, 1, 3, 8, minute))
+    [m] = posts(bot)                                                         # one list, a new post: edits don't ping
+    assert m.id != quiet.id and m.content.startswith("@everyone\n## 🤝 Sign-up is open!") and not m.silent
+    assert ids(m.view) == ["mf:su:open"]
+    assert join_roll.EVERYONE.everyone and not join_roll.EVERYONE.roles and not join_roll.EVERYONE.users
+    await join(bot, E)
+    await join_roll.refresh(bot, W1)
+    assert posts(bot) == [m] and "5 signed up" in m.content
+
+
 async def test_boats_take_the_place_of_the_list(bot):  # noqa: F811
     await one_channel(bot)
     await post_setup_panel(bot, W1)

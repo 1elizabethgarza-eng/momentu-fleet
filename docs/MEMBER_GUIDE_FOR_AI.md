@@ -44,7 +44,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   **⚓ Set Up My Week** again, then **✏️ Edit Goals**. Fix a goal, or tap **🧹 Clean up** to remove several goals
   or categories at once (or **Clear all goals** to start fresh; removing a category keeps its goals). When done, tap
   **✅ Review & Confirm** again. **➕ Category** makes a heading (like Morning Routine) to sort your goals under. **Discard Draft** throws away changes you haven't confirmed.
-- **Sign-up post**: from Sunday, **this-week** has a short post with the button and how many people signed up so far.
+- **Sign-up post**: from Sunday, **this-week** has a short post with the button and how many people signed up so far. At 8 AM (Chicago time) it tags
+  everyone once.
 - **⛵ This week's boats**: Monday around 1 PM a picture in **this-week** shows every boat with its crew underneath, and
   takes the place of the sign-up post. It tags nobody: you get your own message in 💌 My reminders. On **Saturday** (once
   every Friday check-in deadline has passed) the same picture starts to show how everyone is doing: ✅ done, ⏳ still going,

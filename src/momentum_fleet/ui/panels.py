@@ -38,14 +38,14 @@ def setup_panel_view() -> discord.ui.View:
     return v
 
 
-async def post_setup_panel(bot: MomentumBot, week: WeekId) -> int:
+async def post_setup_panel(bot: MomentumBot, week: WeekId, ping: bool = False) -> int:
     s = await bot.repos.guilds.get(bot.cfg.guild.guild_id)
     cid = s.channel("new_week_goals") if s else 0
     if not cid:
         raise NoChannelError("new_week_goals channel is not configured (/admin configure).")
     from .join_roll import BOARD_REF, one_channel, refresh_board
     if await one_channel(bot):              # #this-week: the Who's In list is the sign-up post (owner 2026-12-28)
-        await refresh_board(bot, week)
+        await refresh_board(bot, week, ping)
         ref = await bot.repos.messages.get(s.guild_id, BOARD_REF, str(week))
         if ref is None:
             raise NoChannelError(f"The Who's In list for {week} could not be posted.")

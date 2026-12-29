@@ -472,7 +472,7 @@ class Worker:
 
     async def _setup_panel(self, item: OutboxItem) -> int:
         from ..ui.panels import post_setup_panel
-        return await post_setup_panel(self.bot, WeekId.parse(item.payload["week"]))
+        return await post_setup_panel(self.bot, WeekId.parse(item.payload["week"]), ping=True)
 
     async def _pause_return(self, item: OutboxItem) -> int:
         bot = self.bot

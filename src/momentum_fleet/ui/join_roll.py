@@ -77,6 +77,9 @@ def boats_line(n: int) -> str:
             "Boats are set Monday ~1 PM, so this can still change as people join.")
 
 
+EVERYONE = discord.AllowedMentions(everyone=True, users=False, roles=False)
+
+
 async def one_channel(bot: MomentumBot) -> bool:
     """True once new_week_goals points to the same channel as weekly_leaderboard (#this-week, owner 2026-12-28): then
     the Who's In list is the only sign-up post, with the week's theme and one button, and there is no setup card."""
@@ -100,9 +103,10 @@ def board_text(week: WeekId, people: Joined, theme=None) -> str:
     return "\n".join([*head, "", *lines(week, people), *([boats] if boats else [])])
 
 
-async def refresh_board(bot: MomentumBot, week: WeekId) -> None:
+async def refresh_board(bot: MomentumBot, week: WeekId, ping: bool = False) -> None:
     """Post the week's Who's In list in weekly-leaderboard (silently) or edit it. Never raises. On Monday the boats
-    post takes its place (ui/boats_post.py)."""
+    post takes its place (ui/boats_post.py). ``ping`` is the Sunday 8 AM announcement (owner 2026-12-29): it tags
+    everyone, on a new post, because an edit never notifies anyone (an early sign-up may have posted the list)."""
     from .panels import setup_panel_view
     gid = bot.cfg.guild.guild_id
     try:
@@ -115,7 +119,7 @@ async def refresh_board(bot: MomentumBot, week: WeekId) -> None:
                 kw = {"view": setup_panel_view()}
             text = board_text(week, await joined(bot, week), theme)
             ref = await bot.repos.messages.get(gid, BOARD_REF, str(week))
-            if ref is not None:
+            if ref is not None and not ping:
                 try:
                     channel = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
                     await channel.get_partial_message(ref[1]).edit(content=text, allowed_mentions=NO_MENTIONS, **kw)
@@ -127,8 +131,17 @@ async def refresh_board(bot: MomentumBot, week: WeekId) -> None:
             if not cid:
                 return
             channel = bot.get_channel(cid) or await bot.fetch_channel(cid)
-            msg = await channel.send(text, allowed_mentions=NO_MENTIONS, silent=True, **kw)
+            if ping:
+                msg = await channel.send(f"@everyone\n{text}", allowed_mentions=EVERYONE, silent=False, **kw)
+            else:
+                msg = await channel.send(text, allowed_mentions=NO_MENTIONS, silent=True, **kw)
             await bot.repos.messages.put(gid, BOARD_REF, str(week), channel.id, msg.id, bot.clock.now())
+            if ref is not None and ping:     # the quiet list from an early sign-up: the new post takes its place
+                old = bot.get_channel(ref[0]) or await bot.fetch_channel(ref[0])
+                try:
+                    await old.get_partial_message(ref[1]).delete()
+                except discord.NotFound:
+                    pass
     except (discord.HTTPException, KeyError, AttributeError):
         log.warning("Who's-in list for %s in weekly-leaderboard not updated", week, exc_info=True)
 
