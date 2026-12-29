@@ -4,9 +4,10 @@ recovery, the member's own card mark, medals by level."""
 from fractions import Fraction
 
 import pytest
-from test_flows import PERSONAL, W1, enroll_via_ui
+from test_flows import GUILD, PERSONAL, USER, W1, enroll_via_ui
 from test_phase3_flows import chi, make_bot, report, tick_at
 
+from momentum_fleet.db.repos.quick_cards import QuickGoal
 from momentum_fleet.render import weekly_images as wi
 from momentum_fleet.render.status_board import render_board
 
@@ -59,6 +60,29 @@ async def test_one_life_ring_once_out_then_a_star_but_still_out(live):
     assert await live.tracker_svc.status_mark(e, now) == "⭐"
     # Monday's image still lists them, below the challenge crew, without a medal
     assert [r.user_id for r in await live.accountability.out_rows(W1)] == [e.user_id]
+
+
+async def test_quick_goals_next_to_the_name(live):
+    """Red from 9 PM their time, or as soon as they finish their day; no number without quick goals."""
+    await enroll_via_ui(live)
+    d, noon, cards = day(4), chi(2027, 1, 4, 12), live.repos.quick_cards
+    who = f"⏳ <#{PERSONAL}>"
+    assert await board(live, d, noon) == [who]
+    card = await cards.create(GUILD, USER, d, "Liz", noon)
+    assert await board(live, d, noon) == [who]                       # a card with no goals yet
+    card.goals = [QuickGoal(i, f"Goal {i}", done=i < 3) for i in range(1, 5)]
+    await cards.save(card, noon)
+    assert await board(live, d, noon) == [f"{who} · ⚡ 2/4"]
+    assert await board(live, d, chi(2027, 1, 4, 20, 59)) == [f"{who} · ⚡ 2/4"]
+    assert await board(live, d, chi(2027, 1, 4, 21)) == [f"{who} · 🔴 **2/4 unfinished**"]
+    assert await board(live, day(5), noon) == [who]                  # another day, another list
+    card.summary_at = noon.isoformat()                               # 🏁 Finish my day
+    await cards.save(card, noon)
+    assert await board(live, d, noon) == [f"{who} · 🔴 **2/4 unfinished**"]
+    for g in card.goals:
+        g.done = True
+    await cards.save(card, noon)
+    assert await board(live, d, chi(2027, 1, 4, 22)) == [f"{who} · ⚡ 💯"]
 
 
 def test_medals_by_level_and_out_members_drawn():

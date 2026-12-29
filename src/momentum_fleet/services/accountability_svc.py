@@ -10,7 +10,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 from dataclasses import dataclass
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from fractions import Fraction
 
 from ..db.repos import Repos
@@ -44,6 +44,7 @@ from .enrollment_svc import EnrollmentService
 log = logging.getLogger(__name__)
 
 STATUS_LIVE = (EnrollmentStatus.ENROLLED, EnrollmentStatus.LOST)
+QUICK_EVENING = time(21, 0)     # their own time: unfinished quick goals show in red on who-checked-in
 
 
 @dataclass(frozen=True)
@@ -432,7 +433,15 @@ class AccountabilityService:
                           else BoardStatus.PENDING if now < mw.deadline(d) else BoardStatus.OVERDUE)
                 rows.append(BoardRow(e.user_id, status, mw.reports.get(d, True), strict=e.strict, misses=misses))
         channels = {m.user_id: m.personal_channel_id for m in await self.r.members.list_bound(self.guild_id)}
-        return [dataclasses.replace(r, channel_id=channels.get(r.user_id)) for r in rows]   # #links (owner 2026-12-09)
+        cards, zones = await self.r.quick_cards.on_day(self.guild_id, d), {e.user_id: weeks[e.id].tz for e in es}
+        out = []
+        for r in rows:
+            card, quick, over = cards.get(r.user_id), None, False
+            if card is not None and card.goals:      # their quick goals (owner 2026-12-28): red from 9 PM their time
+                quick = (card.done_count, len(card.goals))
+                over = card.summary_at is not None or now >= local_instant(d, QUICK_EVENING, zones[r.user_id])
+            out.append(dataclasses.replace(r, channel_id=channels.get(r.user_id), quick=quick, quick_over=over))
+        return out                                   # #links (owner 2026-12-09)
 
     async def queue_board(self, now: datetime, board_tz: str) -> bool:
         """At each board-timezone midnight, open the board for 'today' (check-ins are due the same day)."""

@@ -110,6 +110,12 @@ class QuickCardRepo:
                                    (guild_id, user_id, day.isoformat()))
         return _card(r) if r else None
 
+    async def on_day(self, guild_id: int, day: date) -> dict[int, QuickCard]:
+        """Everyone's card for that day, for who-checked-in (each member's own day)."""
+        rows = await self.db.fetchall("SELECT * FROM quick_card WHERE guild_id = ? AND local_date = ?",
+                                      (guild_id, day.isoformat()))
+        return {c.user_id: c for c in map(_card, rows)}
+
     async def latest_before(self, guild_id: int, user_id: int, day: date) -> QuickCard | None:
         r = await self.db.fetchone(
             "SELECT * FROM quick_card WHERE guild_id = ? AND user_id = ? AND local_date < ? AND deleted_at IS NULL "

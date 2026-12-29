@@ -31,6 +31,8 @@ class BoardRow:
     personal: bool = False     # late joiner ("just for me" week): listed and counted like everyone (owner 2026-12-09)
     channel_id: int | None = None   # their goals channel: shown as a tappable #link that never says "Unknown User"
     misses: int = 0            # required days past their deadline, still unreported this week (👀 each, one 🛟 once out)
+    quick: tuple[int, int] | None = None   # that day's quick goals: (done, all); None = didn't set any
+    quick_over: bool = False   # their evening came (or they finished their day): what's left shows in red, at the end
 
 
 # Owner 2026-12-12: ✅ checked in · ⏳ still has time · 👀 one per missed check-in (each late check-in takes one off) ·
@@ -64,22 +66,41 @@ def marks(status: BoardStatus, misses: int) -> str:
 DUE = (BoardStatus.CHECKED_IN, BoardStatus.PENDING, BoardStatus.UPCOMING, BoardStatus.OVERDUE)
 
 
+def _unfinished(r: BoardRow) -> bool:
+    return r.quick is not None and r.quick_over and r.quick[0] < r.quick[1]
+
+
+def _quick(r: BoardRow) -> str:
+    """Owner 2026-12-28: "⚡ 8/10" by day, 💯 when all are done, "🔴 8/10 unfinished" from the evening."""
+    if r.quick is None:
+        return ""
+    done, total = r.quick
+    if done >= total:
+        return " · ⚡ 💯"
+    return f" · 🔴 **{done}/{total} unfinished**" if r.quick_over else f" · ⚡ {done}/{total}"
+
+
 def _name(r: BoardRow) -> str:
     who = f"<#{r.channel_id}>" if r.channel_id else mention(r.user_id)
     return f"{who} {STRICT_BADGE}" if r.strict else who
 
 
 BOARD_NOTE = "Everyone with a goals card"   # fits one line on a phone
+QUICK_NOTE = " · ⚡ quick goals"
 
 
 def render_board(d: date, rows: Sequence[BoardRow], *, board_tz_label: str, limit: int = CONTENT_MAX) -> list[str]:
     """Return one or more message bodies. Mentions are rendered but callers must send with no pings."""
     done = sum(1 for r in rows if r.status == BoardStatus.CHECKED_IN)
     due = sum(1 for r in rows if r.status in DUE)
-    lines = [f"## {d:%A} Check-ins" + (f" · {done}/{due}" if due else ""), f"-# {d:%b} {d.day} · {BOARD_NOTE}"]
+    note = BOARD_NOTE + (QUICK_NOTE if any(r.quick for r in rows) else "")
+    lines = [f"## {d:%A} Check-ins" + (f" · {done}/{due}" if due else ""), f"-# {d:%b} {d.day} · {note}"]
     for statuses in SECTIONS:
-        members = sorted((r for r in rows if r.status in statuses), key=lambda r: (-r.misses, r.user_id))
-        lines += [f"{marks(r.status, r.misses)} {_name(r)}" for r in members]   # one person per line (2026-12-09)
+        members = sorted((r for r in rows if r.status in statuses and not _unfinished(r)),
+                         key=lambda r: (-r.misses, r.user_id))
+        lines += [f"{marks(r.status, r.misses)} {_name(r)}{_quick(r)}" for r in members]   # one person per line
+    left = sorted((r for r in rows if _unfinished(r)), key=lambda r: (r.quick[0] / r.quick[1], r.user_id), reverse=True)
+    lines += [f"{marks(r.status, r.misses)} {_name(r)}{_quick(r)}" for r in left]
     if not rows:
         lines.append("Nobody this week yet.")
     return split_text(lines, limit)

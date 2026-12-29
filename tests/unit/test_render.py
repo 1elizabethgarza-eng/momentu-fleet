@@ -203,6 +203,21 @@ def test_board_marks_one_per_missed_check_in():
                      "👀👀 <@4>", "👀 <@8>", "🛟 <@3>", "⭐ <@2>"]
 
 
+def test_board_shows_quick_goals():
+    """Owner 2026-12-28: "⚡ 8/10" by day, 💯 for all of them, "unfinished" in red at the end of the list at night."""
+    from datetime import date
+
+    from momentum_fleet.render.status_board import BoardRow, BoardStatus, render_board
+    ok = BoardStatus.CHECKED_IN
+    rows = [BoardRow(1, ok, quick=(8, 10), quick_over=True), BoardRow(2, ok, quick=(5, 5), quick_over=True),
+            BoardRow(3, ok), BoardRow(4, BoardStatus.PENDING, quick=(2, 6)),
+            BoardRow(5, BoardStatus.LOST, misses=3), BoardRow(6, BoardStatus.PENDING, quick=(0, 1), quick_over=True)]
+    lines = render_board(date(2027, 1, 5), rows, board_tz_label="America/Chicago")[0].splitlines()
+    assert lines == ["## Tuesday Check-ins · 3/5", "-# Jan 5 · Everyone with a goals card · ⚡ quick goals",
+                     "✅ <@2> · ⚡ 💯", "✅ <@3>", "⏳ <@4> · ⚡ 2/6", "🛟 <@5>",
+                     "✅ <@1> · 🔴 **8/10 unfinished**", "⏳ <@6> · 🔴 **0/1 unfinished**"]
+
+
 def test_known_names_show_as_plain_text():
     """Owner 2026-12-09: muted mentions showed as "@Unknown User"; a known name is shown in bold instead."""
     from momentum_fleet.render import layout
