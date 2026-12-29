@@ -39,6 +39,7 @@ LIST_LABEL = "Your goals, one per line"
 LIST_HELP = "Want a ping? Add a time. Posting photo proof? Add 📷 or (photo). Example: Gym 3 pm (photo)"
 # In the box, not on the card (owner 2026-12-21).
 CLEARS = "-# 🕓 Goals clear at 4 AM your time. Next time, you can bring back the unfinished ones."
+SOME_PLACEHOLDER = "Or pick only some…"
 LEFT = "**↪️ You have {goals} left from before:**"
 # Their own finish time for the day (owner 2026-12-28), with the same 🔴 that shows up on who-checked-in.
 BY_LABEL = "🔴 Finish by (optional)"
@@ -235,9 +236,13 @@ async def open_new(bot, interaction, args) -> None:
             lines = [LEFT.format(goals="1 goal" if len(left) == 1 else f"{len(left)} goals"),
                      *[f"⬜ {g.what}" for g in left[:MAX_GOALS]]]
             v = c.view()
-            c.button(v, f"Bring back {len(left)}", c.cid("qg", "carry", prev.id), emoji="↪️",
-                     style=discord.ButtonStyle.success)
-            c.button(v, "Add new goals", c.cid("qg", "more"), emoji="📝")
+            many = len(left) > 1
+            c.button(v, f"Bring back {'all ' if many else ''}{len(left)}", c.cid("qg", "carry", prev.id), emoji="↪️",
+                     style=discord.ButtonStyle.success, row=0)
+            c.button(v, "Add new goals", c.cid("qg", "more"), emoji="📝", row=0)
+            if many:
+                c.select(v, c.cid("qg", "some", prev.id), [(g.what, str(g.id), "") for g in left[:MAX_GOALS]],
+                         placeholder=SOME_PLACEHOLDER, multi=True, row=1)
             await interaction.response.send_message(embed=discord.Embed(
                 description=truncate("\n".join(lines), EMBED_DESCRIPTION_MAX), color=qb.COLOR_OPEN), view=v, ephemeral=True)
             return
@@ -307,6 +312,20 @@ async def submit_more(bot, interaction, args) -> None:
 @route("qg", "carry")
 async def carry(bot, interaction, args) -> None:
     """Yesterday's unfinished goals come along (without their old times)."""
+    await _bring_back(bot, interaction, args)
+
+
+@route("qg", "some")
+async def carry_some(bot, interaction, args) -> None:
+    """Only the ones they picked (owner 2026-12-29); the others are let go."""
+    picked = set(c.select_values(interaction))
+    if not picked:                                            # opened and closed without a pick
+        await interaction.response.defer()
+        return
+    await _bring_back(bot, interaction, args, picked)
+
+
+async def _bring_back(bot, interaction, args, only: set[str] | None = None) -> None:
     await interaction.response.defer()
     async with bot.quick_lock:
         now = bot.clock.now()
@@ -322,7 +341,7 @@ async def carry(bot, interaction, args) -> None:
         if not card.carried and prev.id != card.id:
             have = {g.what for g in card.goals}
             room = MAX_GOALS - len(card.shown)
-            for g in [g for g in prev.open_goals if g.what not in have][:room]:
+            for g in [g for g in prev.open_goals if g.what not in have and (only is None or str(g.id) in only)][:room]:
                 card.goals.append(QuickGoal(card.next_id(), g.what, round=card.round, coming=g.coming))
             card.carried = True
             await _changed(bot, card, interaction.channel_id)

@@ -212,7 +212,7 @@ It's posted with the name and picture of whoever starts it; when others join, th
   people are in different time zones, and everyone shares the open card.
 - Your day resets at **4 AM your time**. Unfinished goals drop off quietly; next time you tap
   **🎯 Add your goals and join**, **↪️ Bring back** (also in ✅ My goals) adds them
-  again (for 3 days).
+  again (for 3 days). You can pick only some from the list there; the others are let go.
 - **⚡ Crew pings:** the crew gets one ping when someone joins for the first time that day. Too many? Tap **🔕 Pings** in
   ✅ My goals to turn them off (tap again to turn them back on).
 - Plain messages in quick-goals are still welcome; the card is optional.

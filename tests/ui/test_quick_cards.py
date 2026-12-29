@@ -218,14 +218,35 @@ async def test_joining_offers_the_goals_left_from_before(bot):
     bot.clock.set(SUN_9AM + timedelta(days=1))
     i = await press(bot, "mf:qg:new")
     assert i.last() == "**↪️ You have 2 goals left from before:**\n⬜ Taxes\n⬜ Laundry"
-    carry, new = ids(i.view())
-    assert carry.startswith("mf:qg:carry:") and new == "mf:qg:more"
+    carry, new, some = ids(i.view())
+    assert carry.startswith("mf:qg:carry:") and new == "mf:qg:more" and some.startswith("mf:qg:some:")
+    assert i.view().children[0].label == "Bring back all 2"
     i = await press(bot, new)
     assert i.response.calls[0][0] == "modal"                         # new ones: the usual form
     i = await press(bot, carry)
     assert "⬜ Taxes" in i.last() and "⬜ Laundry" in i.last() and "Gym" not in i.last()
     i = await press(bot, "mf:qg:new")
     assert i.response.calls[0][0] == "modal"                         # brought back: asked only once
+
+
+async def test_bring_back_only_some(bot):
+    await add(bot, "Taxes\nGym\nLaundry")
+    bot.clock.set(SUN_9AM + timedelta(days=1))
+    i = await press(bot, "mf:qg:new")
+    pick = i.view().children[-1]
+    value = next(o.value for o in pick.options if o.label == "Laundry")
+    await press(bot, pick.custom_id, values=[])                      # closed without picking: nothing happens
+    assert ids((await press(bot, "mf:qg:new")).view())[-1] == pick.custom_id
+    i = await press(bot, pick.custom_id, values=[value])
+    assert "⬜ Laundry" in i.last() and "Taxes" not in i.last() and "Gym" not in i.last()
+    assert not [x for x in ids(i.edited[-1]["view"]) if x.startswith("mf:qg:carry:")]     # the others are let go
+
+
+async def test_one_goal_left_has_no_pick_list(bot):
+    await add(bot, "Taxes")
+    bot.clock.set(SUN_9AM + timedelta(days=1))
+    i = await press(bot, "mf:qg:new")
+    assert "1 goal left" in i.last() and i.view().children[0].label == "Bring back 1" and len(i.view().children) == 2
 
 
 async def test_new_goals_first_and_the_old_ones_can_still_come(bot):
