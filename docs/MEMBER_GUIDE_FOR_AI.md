@@ -28,11 +28,12 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 
 ## Where things are
 
-- **HOME**: **start-here⏸️pause** (rules and guide at the top; Get Started and the Pause button in the last post) and **main-board** (chat and wins:
-  every Friday around noon, US Central, a quiet post invites everyone to share theirs).
+- **HOME**: **start-here⏸️pause** (rules and guide at the top; Get Started and the Pause button in the last post) and **main-board**
+  (chat and news).
 - **GOALS**: **quick-goals** (today's goals together), **who-checked-in**, **this-week** (sign-up, the boats, Monday's
   results) and **totals-and-review** (the reviews). Your own check-ins are in your own channel.
-- **HANGOUT**: **meet-the-crew**, **real-fun-things** and **treasure-map**.
+- **HANGOUT**: **meet-the-crew**, **real-fun-things** (wins, photos, memes and fun plans: every Friday around noon, US
+  Central, a quiet post invites everyone to share) and **treasure-map**.
 
 ## Joining a week
 

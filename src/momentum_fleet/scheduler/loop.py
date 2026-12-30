@@ -188,12 +188,13 @@ class Worker:
                 from ..ui.podcast_ui import send_invites
                 await send_invites(self.bot, week)    # a few members personally invited, fair rotation
         wins = wins_due(s.announcement_timezone, now)
-        if wins and s.channel("main_board"):   # Friday noon, no sound: #celebrate-wins moved here (owner 2026-12-28)
+        fun = "fun_things" if s.channel("fun_things") else "main_board"
+        if wins and s.channel(fun):   # Friday noon, no sound: share a win, a photo, a meme... (owner 2026-12-29)
             week, at = wins
             text = community.WINS[week.iso_week % len(community.WINS)]
             await outbox.enqueue(
                 dedupe_key=f"wins:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
-                payload={"channel_key": "main_board", "content": text, "silent": True},
+                payload={"channel_key": fun, "content": text, "silent": True},
                 not_after=at + ANNOUNCEMENT_GRACE)
         # The Tuesday recap was folded into Monday's two images (owner request 2026-12-07).
         if s.reflection_prompts:  # off by default (master spec §4)

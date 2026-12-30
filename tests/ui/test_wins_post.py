@@ -1,20 +1,20 @@
-"""🎉 Friday on main-board: share your wins (owner 2026-12-28; #celebrate-wins is hidden now)."""
+"""🎉 Friday on real-fun-things: share a win, a photo, a meme or a fun plan (owner 2026-12-29)."""
 
 from test_buddy_flows import GUILD, OWNER, SUN_9AM, MentionChannel, bot, chi, tick_at
 
 from momentum_fleet.texts.community import WINS
 
 __all__ = ["bot"]
-BOARD = 810
+BOARD, FUN = 810, 811
 
 
-async def wins(bot):  # noqa: F811
-    return [m for m in bot.channels[BOARD].messages.values() if m.content in WINS]
+async def wins(bot, channel=FUN):  # noqa: F811
+    return [m for m in bot.channels[channel].messages.values() if m.content in WINS]
 
 
 async def test_one_quiet_post_every_friday_at_noon(bot):  # noqa: F811
-    bot.channels[BOARD] = MentionChannel(BOARD, "main-board")
-    await bot.admin_svc.set_channel(GUILD, OWNER, "main_board", BOARD, SUN_9AM)
+    bot.channels[FUN] = MentionChannel(FUN, "real-fun-things")
+    await bot.admin_svc.set_channel(GUILD, OWNER, "fun_things", FUN, SUN_9AM)
     await tick_at(bot, chi(2027, 1, 7, 12))                 # Thursday
     await tick_at(bot, chi(2027, 1, 8, 11, 59))
     assert not await wins(bot)
@@ -29,7 +29,15 @@ async def test_one_quiet_post_every_friday_at_noon(bot):  # noqa: F811
 
 
 async def test_never_late_at_night_after_downtime(bot):  # noqa: F811
-    bot.channels[BOARD] = MentionChannel(BOARD, "main-board")
-    await bot.admin_svc.set_channel(GUILD, OWNER, "main_board", BOARD, SUN_9AM)
+    bot.channels[FUN] = MentionChannel(FUN, "real-fun-things")
+    await bot.admin_svc.set_channel(GUILD, OWNER, "fun_things", FUN, SUN_9AM)
     await tick_at(bot, chi(2027, 1, 8, 18))
     assert not await wins(bot)
+
+
+async def test_only_in_one_channel_and_main_board_until_the_new_one_is_set(bot):  # noqa: F811
+    for key, cid in (("main_board", BOARD), ("fun_things", FUN)):
+        bot.channels[cid] = MentionChannel(cid, key)
+        await bot.admin_svc.set_channel(GUILD, OWNER, key, cid, SUN_9AM)
+        await tick_at(bot, chi(2027, 1, 8 if key == "main_board" else 15, 12))
+    assert len(await wins(bot, BOARD)) == 1 and len(await wins(bot)) == 1

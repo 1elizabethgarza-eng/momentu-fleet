@@ -33,12 +33,12 @@ RULES = (
     "Tap **Get Started** to introduce yourself, get your own goals channel, and set your time zone and mode."
 )
 
-# 🎉 Fridays on main-board, one a week in turn (owner 2026-12-28; #celebrate-wins is hidden now)
+# 🎉 Fridays on real-fun-things, one a week in turn. Open on purpose: wins, photos, memes, fun plans (owner 2026-12-29)
 WINS = (
-    "🎉 **Celebrate your wins!**\nWhat went well this week? Big or small, tell us here and let's cheer for each other! 🥳",
-    "🎉 **It's Friday, time to celebrate!**\nName one thing you're proud of this week. Showing up counts too! 💛",
-    "🎉 **Win of the week?**\nShare yours here, even a tiny one. Words, a photo, anything goes! 📸",
-    "🎉 **Celebrate your wins!**\nDid a crew mate do something great this week? Cheer for them here, and share your own! 🙌",
+    "🎉 **It's Friday!**\nShare anything from your week: a win, a photo, a meme or a fun plan. 😄",
+    "🎉 **What made you smile this week?**\nA photo, a meme, a little win... anything goes! 📸",
+    "🎉 **Any fun plans coming up?**\nTell us about them, or share something good from your week. 🥳",
+    "🎉 **Time to celebrate!**\nShare a win, big or small, or cheer for a crew mate who did something great. 🙌",
 )
 
 GET_STARTED_DONE = (
