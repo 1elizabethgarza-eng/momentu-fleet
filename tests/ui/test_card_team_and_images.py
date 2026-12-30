@@ -97,8 +97,8 @@ async def test_crew_goals_then_boat_rank_after_pairing_and_hourly_refresh(bot):
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
     assert "⬛⬛⬛⬛⬛  0% · **⛵ Your Boat 🥇 1st**" in lines                      # every boat at 0%: tied first
-    assert lines[-2] == " · ".join(f"⏳ <#{500 + u}>" + ("" if u == A else " 0%")      # ⏳ not yet (⛵ once in);
-                                   for u in sorted([A, buddy]))                         # buddies show their % (owner 12-12)
+    # one line each, % first, the card's owner too (owner 2026-12-29); ⏳ not yet (⛵ once in)
+    assert lines[-3:-1] == [f"⏳ **0%** <#{500 + u}>" for u in sorted([A, buddy])]
     assert lines[-1].startswith("-# Crew Goals and Your Boat are averages")            # small gray note
     e_a = await bot.repos.enrollments.for_member_week(GUILD, A, W1)
     assert f"mf:bd:boat:{W1}:{A}" in ids(msg.view)                                    # ⛵ My Boat

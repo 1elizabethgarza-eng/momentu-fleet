@@ -203,11 +203,12 @@ class TrackerService:
             names = []
             for u in sorted(u for u in [e.user_id, *crew] if u in shown):
                 m = await self.r.members.get(e.guild_id, u)
-                pct = f" {format_percent(pcts[u], 0)}" if u != e.user_id and u in pcts else ""   # owner 2026-12-12
-                names.append(f"{icons[shown[u]]} " + (f"<#{m.personal_channel_id}>" if m and m.personal_channel_id
-                                                       else mention(u)) + pct)
+                # one person per line, % first, the card's owner too: clear on a phone (owner 2026-12-29)
+                pct = f"**{format_percent(pcts[u], 0)}** " if u in pcts else ""
+                names.append(f"{icons[shown[u]]} {pct}" + (f"<#{m.personal_channel_id}>" if m and m.personal_channel_id
+                                                            else mention(u)))
             if names:
-                lines.append(" · ".join(names))
+                lines += names
                 lines.append(AVERAGES_NOTE)
         elif await self.crew_coming(e, now):      # owner 2026-12-13: boat wording, each member's own time
             from ..domain.buddies import pairing_instant
