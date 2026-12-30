@@ -99,7 +99,6 @@ PERSONAL_TRACKER_TAG = "🌱 Just for me"
 REFLECTION_LINE = "👇 Share how today went in the chat"
 CARD_FOOTER = "⚓ Momentum Crew"
 # Under the boat-mates on the goals card, until members get used to it (owner 2026-12-12: may remove later).
-AVERAGES_NOTE = "-# Crew Goals and Your Boat are averages of everyone still in the challenge."
 CREW_COMING = "⛵ Your boat sets sail Monday at {time}"     # {time}: a Discord timestamp, local to each reader
 CREW_COMING_SOON = "⛵ Your boat sets sail Monday afternoon"
 

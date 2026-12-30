@@ -80,11 +80,12 @@ def test_card_view_button_label_follows_the_style():
 
 
 async def test_crew_goals_then_boat_rank_after_pairing_and_hourly_refresh(bot):
-    """Owner 2026-12-10/12: all weekly %. Crew Goals = everyone still in; ⛵ Your Boat = the boat's average, ranked."""
+    """Owner 2026-12-10/12: all weekly %. Crew = everyone still in; ⛵ Your Boat = the boat's average, ranked.
+    One line without bars or small print (owner 2026-12-29)."""
     await tick_at(bot, chi(2027, 1, 4, 12))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0% · **Crew Goals**" in lines
+    assert "Crew 0%" in lines
     boats = f"⛵ Your boat sets sail Monday at <t:{int(chi(2027, 1, 4, 13).timestamp())}:t>"     # each reader's own time
     assert lines[-1] == boats and msg.embed.title.startswith("⚓ goals-41 · Week 1")
     assert not any(getattr(x, "label", None) == "My Boat" for x in msg.view.children)
@@ -96,10 +97,9 @@ async def test_crew_goals_then_boat_rank_after_pairing_and_hourly_refresh(bot):
     await tick_at(bot, chi(2027, 1, 4, 14, 1))
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
-    assert "⬛⬛⬛⬛⬛  0% · **⛵ Your Boat 🥇 1st**" in lines                      # every boat at 0%: tied first
+    assert "⛵ **Your Boat 0% · 🥇 1st** · Crew 0%" in lines                        # every boat at 0%: tied first
     # one line each, % first, the card's owner too (owner 2026-12-29); ⏳ not yet (⛵ once in)
-    assert lines[-3:-1] == [f"⏳ **0%** <#{500 + u}>" for u in sorted([A, buddy])]
-    assert lines[-1].startswith("-# Crew Goals and Your Boat are averages")            # small gray note
+    assert lines[-2:] == [f"⏳ **0%** <#{500 + u}>" for u in sorted([A, buddy])]
     e_a = await bot.repos.enrollments.for_member_week(GUILD, A, W1)
     assert f"mf:bd:boat:{W1}:{A}" in ids(msg.view)                                    # ⛵ My Boat
     edits = len(msg.edits)
@@ -115,9 +115,9 @@ async def test_crew_goals_then_boat_rank_after_pairing_and_hourly_refresh(bot):
     await tick_at(bot, chi(2027, 1, 4, 16, 3))
     assert len(msg.edits) == edits + 1
     lines = (await card(bot, A))[1].embed.description.split("\n")
-    crew = next(x for x in lines if x.endswith("· **Crew Goals**"))
-    assert not crew.startswith("⬛⬛⬛⬛⬛  0%")                                      # their goal counts
-    assert any(x.endswith("· **⛵ Your Boat 🥈 2nd**") for x in lines)              # the other boat is ahead
+    crew = next(x for x in lines if x.startswith("⛵ **Your Boat"))
+    assert not crew.endswith("Crew 0%")                                      # their goal counts
+    assert "🥈 2nd**" in crew              # the other boat is ahead
     assert e_a.id
 
 
@@ -129,11 +129,10 @@ def test_rank_labels():
 
 async def test_team_lines_skip_just_for_me_weeks(bot):
     e = await bot.repos.enrollments.for_member_week(GUILD, A, W1)
-    theme = await bot.setup_svc.theme_for(GUILD, W1, bot.clock.now(), freeze=True)
     now = bot.clock.now()
-    assert await bot.tracker_svc.team_lines(e, theme, now)
+    assert await bot.tracker_svc.team_lines(e, now)
     from dataclasses import replace
-    assert await bot.tracker_svc.team_lines(replace(e, personal=True), theme, now) == ()
+    assert await bot.tracker_svc.team_lines(replace(e, personal=True), now) == ()
 
 
 # ------------------------------------------------------------------ Monday images

@@ -89,7 +89,7 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
 - One row of squares per goal (one square per day). Tap **Numbers only** to hide the squares, or **Show squares** to
   bring them back.
 - **My Progress**: your % for the week.
-- **Crew Goals**: the average weekly % of everyone still in the challenge.
+- **Crew** (at the end of the Your Boat line): the average weekly % of everyone still in the challenge.
 - **⛵ Your Boat**: your boat's average weekly %, and its place among all the boats (🥇🥈🥉 for the top three,
   then 4th, 5th…; ties share a place; people who are out don't count). Then one line per person on your boat, you
   too: their mark, their weekly % and a link to their channel (⛵ checked in, ⏳ not yet, 😴 rest day, 🛟 out of this week's challenge, ⭐ out but made every missed day up).

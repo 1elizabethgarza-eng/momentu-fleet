@@ -18,11 +18,11 @@ from ..domain.checkin import Entry
 from ..domain.enrollment import EnrollmentStatus
 from ..domain.goals import GoalDef
 from ..domain.scoring import WeeklyScore, format_percent, score_week
-from ..domain.themes import Theme, progress_bar
+from ..domain.themes import Theme
 from ..render import tracker as tracker_render
 from ..render.layout import mention
 from ..render.receipt import render_receipt
-from ..texts.messages import AVERAGES_NOTE, CREW_COMING, CREW_COMING_SOON
+from ..texts.messages import CREW_COMING, CREW_COMING_SOON
 from .enrollment_svc import EnrollmentService
 
 MEDALS = {1: "🥇", 2: "🥈", 3: "🥉"}
@@ -86,7 +86,7 @@ class TrackerService:
         return WeekData(e, goals, entries, await self.r.checkins.reports(e.id),
                         await self.r.evidence.for_enrollment(e.id), theme, line,
                         await self.r.members.numbers_only(e.guild_id, e.user_id),
-                        await self.team_lines(e, theme, now) if with_badges else (),
+                        await self.team_lines(e, now) if with_badges else (),
                         await self.owner_name(e), await self.channel_of(e),
                         await self.r.members.card_color(e.guild_id, e.user_id),
                         await self.setup.monthly.month_notes(e.guild_id, e.user_id, e.week,
@@ -168,9 +168,9 @@ class TrackerService:
                 out[x.user_id] = sc.progress
         return out
 
-    async def team_lines(self, e: Enrollment, theme: Theme, now: datetime) -> tuple[str, ...]:
+    async def team_lines(self, e: Enrollment, now: datetime) -> tuple[str, ...]:
         """Under My Progress on the goals card (owner 2026-12-10/12), all weekly %:
-        Crew Goals = average of everyone still in; ⛵ Your Boat = the boat's average, ranked against the other boats
+        Crew = average of everyone still in; ⛵ Your Boat = the boat's average, ranked against the other boats
         (🥇🥈🥉 for the top three, ties share the rank); then the boat-mates' channels with ⛵ checked in / ⏳ not
         yet / 😴 rest day / 🛟 out / ⭐ out, every missed day made up. People who are out don't count in averages or ranks.
         Not for "just for me" weeks."""
@@ -179,8 +179,9 @@ class TrackerService:
         pcts = await self.weekly_percents(e.guild_id, e.week)
         if not pcts:
             return ()
-        lines = [f"{progress_bar(float(_avg(pcts.values())), theme)}  "
-                 f"{format_percent(_avg(pcts.values()), 0)} · **Crew Goals**"]
+        # Owner 2026-12-29: one line, no bars and no small print, so the only bar below the goals is their own
+        crew_pct = f"Crew {format_percent(_avg(pcts.values()), 0)}"
+        lines = [crew_pct]
         crew = await self.r.buddies.buddies_of(e.guild_id, e.week, e.user_id)
         if crew:
             boats = [[u for u in g.members if u in pcts] for g in await self.r.buddies.groups(e.guild_id, e.week)]
@@ -189,8 +190,7 @@ class TrackerService:
             if mine:
                 avg = _avg(pcts[u] for u in mine)
                 rank = 1 + sum(1 for a in averages if a > avg)
-                lines.append(f"{progress_bar(float(avg), theme)}  {format_percent(avg, 0)} · "
-                             f"**⛵ Your Boat {rank_label(rank)}**")
+                lines = [f"⛵ **Your Boat {format_percent(avg, 0)} · {rank_label(rank)}** · {crew_pct}"]
             status = await self.open_status(e.guild_id, e.week, now)
             icons = {"done": "⛵", "due": "⏳", "rest": "😴", "out": "🛟", "back": "⭐"}  # owner 2026-12-09/12
             shown = dict(status)
@@ -209,7 +209,6 @@ class TrackerService:
                                                             else mention(u)))
             if names:
                 lines += names
-                lines.append(AVERAGES_NOTE)
         elif await self.crew_coming(e, now):      # owner 2026-12-13: boat wording, each member's own time
             from ..domain.buddies import pairing_instant
             es = await self.r.enrollments.for_week(e.guild_id, e.week, (EnrollmentStatus.ENROLLED,))
