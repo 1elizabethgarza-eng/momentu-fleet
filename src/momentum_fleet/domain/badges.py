@@ -42,7 +42,7 @@ def badge_line(current: WeekId, progress: Fraction | None, past: Sequence[PastWe
     if progress is not None and progress > 0 and (best is None or progress > best) and past:
         parts.append("🏆 New personal best!")
     elif best is not None and best > 0:
-        parts.append(f"🏆 Best so far: {format_percent(best, 0)}")
+        parts.append(f"🏆 My best so far: {format_percent(best, 0)}")
     if progress is not None and progress >= 100:
         parts.append("✨ Perfect week!")
     return " · ".join(parts)

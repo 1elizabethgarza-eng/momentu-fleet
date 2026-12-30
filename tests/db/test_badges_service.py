@@ -40,7 +40,7 @@ async def test_tracker_badges_from_past_weeks(repos):
     current = await week(repos, 5, done_days=2)
     svc = TrackerService(repos, EnrollmentService(repos, load_library(ROOT / "themes.toml")))
     wd = await svc.week_data(current.id, NOW)
-    assert wd.badges == "🔥 2-week check-in streak · 🏆 Best so far: 100%"
+    assert wd.badges == "🔥 2-week check-in streak · 🏆 My best so far: 100%"
     assert svc.tracker_context(wd, NOW).badges == wd.badges
     first = await svc.week_data((await repos.enrollments.for_member_week(GUILD, USER, WeekId(2027, 2))).id, NOW)
     assert first.badges == ""                  # nothing earlier to compare with
