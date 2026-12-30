@@ -47,8 +47,7 @@ BACKUP_HOUR = 18         # Sunday 6 PM, the member's local time
 ANSWER_MAX = 400
 MAX_GOAL_LINES = 8
 
-AIM = 70                 # percent: goals that are hard enough, but not too hard (owner 2026-12-29)
-REACHED, KEEP_GOING = f"⭐ {AIM}% or more!", f"Aim for {AIM}% 💪"      # never red: everyone's on a different journey
+BAR_CELLS = 5            # %, bar and count fit one line next to the picture on a phone
 
 OFFER_TEXT = "🏁 **Week {week} done!** · {totals}"
 BUTTON = "Write my review"
@@ -180,21 +179,19 @@ async def skip(bot, interaction, args) -> None:
     await _drop_offer(bot, e, interaction)
 
 
-def big_percent(progress: Fraction | None, completed: int, total: int, theme) -> list[str]:
-    """The week's % first and in the biggest letters Discord has, with a bar (owner 2026-12-29)."""
+def percent_line(progress: Fraction | None, completed: int, total: int, theme) -> list[str]:
+    """One line: the week's %, a bar, and goals done. Many people post, so the card stays short (owner 2026-12-29)."""
     if progress is None:                          # no goals: no number to show
         return []
-    shown = format_percent(progress, 0)
-    note = REACHED if int(shown.rstrip("%")) >= AIM else KEEP_GOING
-    return [f"# {shown}", progress_bar(float(progress), theme, 10).replace(theme.square, "🟩"),
-            f"-# {note} · {completed}/{total} goals", ""]
+    bar = progress_bar(float(progress), theme, BAR_CELLS).replace(theme.square, "🟩")
+    return [f"### {format_percent(progress, 0)} {bar} {completed}/{total}"]
 
 
 async def totals_card(bot: MomentumBot, e: Enrollment) -> discord.Embed:
-    """First part: picture and name, Week N, the overall % big, each goal with its total (owner 2026-12-12)."""
+    """First part: picture and name, Week N, the overall % and bar, each goal with its total (owner 2026-12-12)."""
     wd = await bot.tracker_svc.week_data(e.id, bot.clock.now(), with_badges=False)
     s = score_week(list(wd.goals), list(wd.entries), e.week)
-    lines = big_percent(s.progress, s.completed, s.total, wd.theme)
+    lines = percent_line(s.progress, s.completed, s.total, wd.theme)
     for g in wd.goals[:MAX_GOAL_LINES]:
         actual = goal_actual(g, wd.entries, e.week)
         label = f"{g.emoji} {g.display_title()}" if g.emoji else g.display_title()

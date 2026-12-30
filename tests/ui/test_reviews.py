@@ -54,7 +54,7 @@ async def test_offer_then_review_card_posted_silently_and_edited_on_rewrite(live
     (post,) = [m for m in posts(live, BOARD_CH) if m.content and m.content.startswith("🏁")]
     assert post.silent and post.content == f"🏁 <@{USER}>"
     top, answers = post.embeds
-    assert "Week 1" in top.title and top.description.startswith("# ") and "/2 goals" in top.description and not top.fields
+    assert "Week 1" in top.title and top.description.startswith("### ") and "/2" in top.description.splitlines()[0] and not top.fields
     assert answers.description == "### 🌟 What went well?\n> Good week.\n### 🎯 Focus for next week\n> More sleep."
     assert not answers.thumbnail.url and not post.files                # no photo: nothing about it on the card
     assert not [m for m in posts(live, PERSONAL) if m.content and "Week 1 done" in m.content]   # offer gone
@@ -234,13 +234,10 @@ def test_the_form_fits_discords_limits():
     assert len(review_ui.answers_card(long, discord.Color.red()).description) < 4096
 
 
-def test_the_percent_is_big_and_kind():
-    """Owner 2026-12-29: people focus on the number and aim for 70%; a hard week is never shown as a failure."""
+def test_the_percent_bar_and_count_share_one_line():
+    """Owner 2026-12-29: many people post, so the card is as short as it can be."""
     theme = SimpleNamespace(square="🟧")
-    top, bar, note, blank = review_ui.big_percent(Fraction(77), 3, 6, theme)
-    assert (top, bar, blank) == ("# 77%", "🟩" * 8 + "⬛" * 2, "") and note == "-# ⭐ 70% or more! · 3/6 goals"
-    top, bar, note, _ = review_ui.big_percent(Fraction(44), 2, 12, theme)
-    assert top == "# 44%" and bar.count("🟩") == 4 and note == "-# Aim for 70% 💪 · 2/12 goals"
-    assert "⭐" in review_ui.big_percent(Fraction(70), 1, 2, theme)[2]
-    assert review_ui.big_percent(Fraction(100), 9, 9, theme)[1] == "🟩" * 10
-    assert review_ui.big_percent(None, 0, 0, theme) == []
+    assert review_ui.percent_line(Fraction(77), 3, 6, theme) == ["### 77% 🟩🟩🟩🟩⬛ 3/6"]
+    assert review_ui.percent_line(Fraction(44), 2, 12, theme) == ["### 44% 🟩🟩⬛⬛⬛ 2/12"]
+    assert review_ui.percent_line(Fraction(100), 9, 9, theme) == ["### 100% 🟩🟩🟩🟩🟩 9/9"]
+    assert review_ui.percent_line(None, 0, 0, theme) == []
