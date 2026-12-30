@@ -36,7 +36,7 @@ RULES = (
 # 🎉 Fridays on real-fun-things, one a week in turn. Open on purpose: wins, photos, memes, fun plans; every third one is
 # a celebration, for the old #celebrate-wins (owner 2026-12-29)
 WINS = (
-    "😄 **It's Friday!**\nShare anything from your week: a win, a photo, a meme or a fun plan.",
+    "😄 **It's Friday!**\nWhat's your good news this week?",
     "😊 **What made you smile this week?**\nA photo, a meme, a little win... anything goes!",
     "🎉 **Celebrate your wins!**\nWhat went well this week? Big or small, let's cheer for each other!",
     "😂 **Meme Friday!**\nDrop a meme that sums up your week.",
@@ -53,6 +53,8 @@ WINS = (
     "🎉 **Win of the week?**\nShare yours, even a tiny one. Tiny wins count!",
     "💛 **What are you thankful for this week?**\nBig or tiny, tell us here.",
 )
+# Under every one, so nobody wonders if theirs fits (owner 2026-12-29: "all the positive stuff", in few words)
+GOOD_STUFF = "-# ✨ All the good stuff goes here: wins, trips, plans, new things, memes."
 
 GET_STARTED_DONE = (
     "✅ **You're set up.** Time zone: **{timezone}** · Mode: **{mode}**.\n"

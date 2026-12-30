@@ -2,14 +2,14 @@
 
 from test_buddy_flows import GUILD, OWNER, SUN_9AM, MentionChannel, bot, chi, tick_at
 
-from momentum_fleet.texts.community import WINS
+from momentum_fleet.texts.community import GOOD_STUFF, WINS
 
 __all__ = ["bot"]
 BOARD, FUN = 810, 811
 
 
 async def wins(bot, channel=FUN):  # noqa: F811
-    return [m for m in bot.channels[channel].messages.values() if m.content in WINS]
+    return [m for m in bot.channels[channel].messages.values() if (m.content or "").removesuffix("\n" + GOOD_STUFF) in WINS]
 
 
 async def test_one_quiet_post_every_friday_at_noon(bot):  # noqa: F811
@@ -21,6 +21,7 @@ async def test_one_quiet_post_every_friday_at_noon(bot):  # noqa: F811
     for minute in (0, 1, 30):
         await tick_at(bot, chi(2027, 1, 8, 12, minute))
     [first] = await wins(bot)
+    assert first.content.endswith(GOOD_STUFF)
     assert first.silent and not first.allowed_mentions.users and not first.allowed_mentions.everyone
     await tick_at(bot, chi(2027, 1, 9, 12))                 # Saturday
     assert len(await wins(bot)) == 1

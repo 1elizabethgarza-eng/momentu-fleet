@@ -191,7 +191,7 @@ class Worker:
         fun = "fun_things" if s.channel("fun_things") else "main_board"
         if wins and s.channel(fun):   # Friday noon, no sound: share a win, a photo, a meme... (owner 2026-12-29)
             week, at = wins
-            text = community.WINS[week.iso_week % len(community.WINS)]
+            text = community.WINS[week.iso_week % len(community.WINS)] + "\n" + community.GOOD_STUFF
             await outbox.enqueue(
                 dedupe_key=f"wins:{s.guild_id}:{week}", kind="post", guild_id=s.guild_id, due=at, now=now,
                 payload={"channel_key": fun, "content": text, "silent": True},
