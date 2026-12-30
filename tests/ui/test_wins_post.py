@@ -41,3 +41,8 @@ async def test_only_in_one_channel_and_main_board_until_the_new_one_is_set(bot):
         await bot.admin_svc.set_channel(GUILD, OWNER, key, cid, SUN_9AM)
         await tick_at(bot, chi(2027, 1, 8 if key == "main_board" else 15, 12))
     assert len(await wins(bot, BOARD)) == 1 and len(await wins(bot)) == 1
+
+
+def test_twelve_different_invites():
+    assert len(set(WINS)) == len(WINS) == 12
+    assert all(len(text) < 200 and "@" not in text for text in WINS)

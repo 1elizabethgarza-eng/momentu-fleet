@@ -39,6 +39,14 @@ WINS = (
     "🎉 **What made you smile this week?**\nA photo, a meme, a little win... anything goes! 📸",
     "🎉 **Any fun plans coming up?**\nTell us about them, or share something good from your week. 🥳",
     "🎉 **Time to celebrate!**\nShare a win, big or small, or cheer for a crew mate who did something great. 🙌",
+    "😂 **Meme Friday!**\nDrop a meme that sums up your week.",
+    "📸 **Photo Friday!**\nShow us one photo from your week: your view, your food, your pet, anything.",
+    "🎶 **What song got you through this week?**\nShare it here so we can all listen.",
+    "🍲 **What did you eat this week that was really good?**\nA photo or a recipe is a bonus!",
+    "🎬 **Watching or reading anything good?**\nTell us, someone here may need a new favorite.",
+    "🛋️ **Anything new?**\nA new plant, a new haircut, a tidy corner at home... show us!",
+    "🌍 **What's it like where you are?**\nShare a photo or a little story from your part of the world.",
+    "💛 **What are you thankful for this week?**\nBig or tiny, tell us here.",
 )
 
 GET_STARTED_DONE = (
