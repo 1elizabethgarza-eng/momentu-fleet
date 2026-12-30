@@ -12,6 +12,7 @@ from PIL import Image
 from test_flows import GUILD, PERSONAL, USER, W1, FakeInteraction, enroll_via_ui, ids, press
 from test_phase3_flows import BOARD_CH, chi, make_bot, posts
 
+from momentum_fleet.db.repos.evidence import Evidence
 from momentum_fleet.domain import enrollment as enr
 from momentum_fleet.domain.enrollment import EnrollmentStatus
 from momentum_fleet.ui import podcast_ui, review_ui
@@ -54,7 +55,9 @@ async def test_offer_then_review_card_posted_silently_and_edited_on_rewrite(live
     (post,) = [m for m in posts(live, BOARD_CH) if m.content and m.content.startswith("🏁")]
     assert post.silent and post.content == f"🏁 <@{USER}>"
     top, answers = post.embeds
-    assert "Week 1" in top.title and top.description.startswith("### ") and "/2" in top.description.splitlines()[0] and not top.fields
+    assert "Week 1" in top.title and not top.fields
+    last = top.description.splitlines()[-1]                            # the total comes last, in one line
+    assert last.startswith("### ") and last.endswith("/2") and "📷" not in top.description
     assert answers.description == "### 🌟 What went well?\n> Good week.\n### 🎯 Focus for next week\n> More sleep."
     assert not answers.thumbnail.url and not post.files                # no photo: nothing about it on the card
     assert not [m for m in posts(live, PERSONAL) if m.content and "Week 1 done" in m.content]   # offer gone
@@ -241,3 +244,16 @@ def test_the_percent_bar_and_count_share_one_line():
     assert review_ui.percent_line(Fraction(44), 2, 12, theme) == ["### 44% 🟩🟩⬛⬛⬛ 2/12"]
     assert review_ui.percent_line(Fraction(100), 9, 9, theme) == ["### 100% 🟩🟩🟩🟩🟩 9/9"]
     assert review_ui.percent_line(None, 0, 0, theme) == []
+
+
+async def test_a_camera_by_each_goal_that_had_a_photo(live):
+    eid = await enroll_via_ui(live)
+    e = await live.repos.enrollments.get(eid)
+    first, second = await live.repos.enrollments.goals(eid)
+    now = live.clock.now()
+    await live.repos.evidence.replace_for_date(
+        guild_id=e.guild_id, user_id=e.user_id, goal_ids=[first.goal_id], local_date=W1.monday, now=now,
+        items=[Evidence(n, 902, PERSONAL, first.goal_id, W1.monday) for n in (901, 903)])
+    lines = (await review_ui.totals_card(live, e)).description.splitlines()
+    assert lines[0].endswith(" 📷") and lines[0].count("📷") == 1        # once, however many photos
+    assert "📷" not in lines[1] and lines[-1].startswith("### ")

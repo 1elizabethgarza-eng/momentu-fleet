@@ -188,16 +188,19 @@ def percent_line(progress: Fraction | None, completed: int, total: int, theme) -
 
 
 async def totals_card(bot: MomentumBot, e: Enrollment) -> discord.Embed:
-    """First part: picture and name, Week N, the overall % and bar, each goal with its total (owner 2026-12-12)."""
+    """First part: picture and name, Week N, each goal with its total, then the overall % (owner 2026-12-12)."""
     wd = await bot.tracker_svc.week_data(e.id, bot.clock.now(), with_badges=False)
     s = score_week(list(wd.goals), list(wd.entries), e.week)
-    lines = percent_line(s.progress, s.completed, s.total, wd.theme)
+    proofed = {ev.goal_id for ev in wd.evidence}      # a photo takes more effort: 📷 by that goal (owner 2026-12-29)
+    lines = []
     for g in wd.goals[:MAX_GOAL_LINES]:
         actual = goal_actual(g, wd.entries, e.week)
         label = f"{g.emoji} {g.display_title()}" if g.emoji else g.display_title()
-        lines.append(f"{'✅' if actual >= g.target else '◻️'} {label} · {format_amount(actual)}/{format_amount(g.target)}")
+        lines.append(f"{'✅' if actual >= g.target else '◻️'} {label} · {format_amount(actual)}/{format_amount(g.target)}"
+                     + (" 📷" if g.goal_id in proofed else ""))
     if len(wd.goals) > MAX_GOAL_LINES:
         lines.append(f"-# +{len(wd.goals) - MAX_GOAL_LINES} more")
+    lines += percent_line(s.progress, s.completed, s.total, wd.theme)
     color = SQUARE_COLORS.get(wd.card_color or "", wd.theme.accent_int)
     name = NAMES.get(e.user_id) or wd.owner_name or "Member"
     embed = discord.Embed(title=f"{wd.emoji or '⚓'} {name} · Week {e.week.iso_week}", description="\n".join(lines),
