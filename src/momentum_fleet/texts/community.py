@@ -33,19 +33,24 @@ RULES = (
     "Tap **Get Started** to introduce yourself, get your own goals channel, and set your time zone and mode."
 )
 
-# 🎉 Fridays on real-fun-things, one a week in turn. Open on purpose: wins, photos, memes, fun plans (owner 2026-12-29)
+# 🎉 Fridays on real-fun-things, one a week in turn. Open on purpose: wins, photos, memes, fun plans; every third one is
+# a celebration, for the old #celebrate-wins (owner 2026-12-29)
 WINS = (
-    "🎉 **It's Friday!**\nShare anything from your week: a win, a photo, a meme or a fun plan. 😄",
-    "🎉 **What made you smile this week?**\nA photo, a meme, a little win... anything goes! 📸",
-    "🎉 **Any fun plans coming up?**\nTell us about them, or share something good from your week. 🥳",
-    "🎉 **Time to celebrate!**\nShare a win, big or small, or cheer for a crew mate who did something great. 🙌",
+    "😄 **It's Friday!**\nShare anything from your week: a win, a photo, a meme or a fun plan.",
+    "😊 **What made you smile this week?**\nA photo, a meme, a little win... anything goes!",
+    "🎉 **Celebrate your wins!**\nWhat went well this week? Big or small, let's cheer for each other!",
     "😂 **Meme Friday!**\nDrop a meme that sums up your week.",
+    "🥳 **Any fun plans coming up?**\nTell us about them, or share something good from your week.",
+    "🎉 **Time to celebrate!**\nName one thing you're proud of this week. Showing up counts too! 💛",
     "📸 **Photo Friday!**\nShow us one photo from your week: your view, your food, your pet, anything.",
     "🎶 **What song got you through this week?**\nShare it here so we can all listen.",
+    "🎉 **Celebrate a crew mate!**\nWho did something great this week? Cheer for them here. 🙌",
     "🍲 **What did you eat this week that was really good?**\nA photo or a recipe is a bonus!",
     "🎬 **Watching or reading anything good?**\nTell us, someone here may need a new favorite.",
+    "🎉 **Something to celebrate?**\nA birthday, a trip, a new job, a finished project... tell us!",
     "🛋️ **Anything new?**\nA new plant, a new haircut, a tidy corner at home... show us!",
     "🌍 **What's it like where you are?**\nShare a photo or a little story from your part of the world.",
+    "🎉 **Win of the week?**\nShare yours, even a tiny one. Tiny wins count!",
     "💛 **What are you thankful for this week?**\nBig or tiny, tell us here.",
 )
 

@@ -43,6 +43,7 @@ async def test_only_in_one_channel_and_main_board_until_the_new_one_is_set(bot):
     assert len(await wins(bot, BOARD)) == 1 and len(await wins(bot)) == 1
 
 
-def test_twelve_different_invites():
-    assert len(set(WINS)) == len(WINS) == 12
+def test_every_third_invite_is_a_celebration():
+    assert len(set(WINS)) == len(WINS) == 16
+    assert [i for i, text in enumerate(WINS) if text.startswith("🎉")] == [2, 5, 8, 11, 14]
     assert all(len(text) < 200 and "@" not in text for text in WINS)
