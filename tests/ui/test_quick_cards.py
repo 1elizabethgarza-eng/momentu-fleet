@@ -504,10 +504,13 @@ async def test_finish_by_turns_red_at_their_own_time(bot):
     assert f["by"].component.default == "5 PM" and not f["list"].component.required
     await at(bot, 16, 59)
     assert not await red(bot)
-    await at(bot, 17)
+    await at(bot, 17, 9)                                      # a quiet 9-minute buffer (owner 2026-12-30)
+    assert not await red(bot)
+    i = await save(bot, by="8 pm", more=True)                 # but it's too late to move it
+    assert "already passed" in shown(i) and (await mine(bot)).finish_by == five and not await red(bot)
+    assert "5:09" not in shown(i) and "9 min" not in shown(i)
+    await at(bot, 17, 10)
     assert await red(bot)
-    i = await save(bot, by="8 pm", more=True)                 # too late to move it
-    assert "already passed" in shown(i) and (await mine(bot)).finish_by == five and await red(bot)
     await press(bot, f"mf:qg:tick:{(await mine(bot)).id}", values=["1", "2"])
     assert not await red(bot)                                 # finished after all: 💯
     await save(bot, "One more", by="5 PM", more=True)         # everything was done: new goals don't start out red

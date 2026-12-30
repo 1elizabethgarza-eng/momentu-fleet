@@ -443,7 +443,7 @@ class AccountabilityService:
                 quick = (card.done_count, len(card.goals))
                 ends = local_instant(d + timedelta(days=1), time(DAY_STARTS), zones[r.user_id])
                 over = card.summary_at is not None or now >= ends or (
-                    card.finish_by is not None and now.timestamp() >= card.finish_by)          # their 🔴 Finish by
+                    card.red_at is not None and now.timestamp() >= card.red_at)                # their 🔴 Finish by
             out.append(dataclasses.replace(r, channel_id=channels.get(r.user_id), quick=quick, quick_over=over))
         return out                                   # #links (owner 2026-12-09)
 

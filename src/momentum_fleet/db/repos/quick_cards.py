@@ -9,6 +9,8 @@ from datetime import date, datetime
 from ..connection import Database
 from .common import ts
 
+FINISH_GRACE = 10 * 60    # seconds after 🔴 Finish by
+
 
 @dataclass
 class QuickGoal:
@@ -47,6 +49,11 @@ class QuickCard:
     carried: bool = False
     pinged: bool = False
     finish_by: int | None = None    # 🔴 their own finish time, Unix seconds; None = when their day ends, 4 AM
+
+    @property
+    def red_at(self) -> int | None:
+        """When an unfinished list turns 🔴: 5:00 PM still counts through 5:09 (owner 2026-12-30). Members aren't told."""
+        return None if self.finish_by is None else self.finish_by + FINISH_GRACE
 
     @property
     def done_count(self) -> int:
