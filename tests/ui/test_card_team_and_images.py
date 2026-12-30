@@ -98,7 +98,7 @@ async def test_crew_goals_then_boat_rank_after_pairing_and_hourly_refresh(bot):
     _, msg = await card(bot, A)
     lines = msg.embed.description.split("\n")
     assert "⛵ **Your Boat 0% · 🥇 1st** · Crew 0%" in lines                        # every boat at 0%: tied first
-    # one line each, % first, the card's owner too (owner 2026-12-29); ⏳ not yet (⛵ once in)
+    # one line each, % first, the card's owner too (owner 2026-12-29); ⏳ not yet (✅ once in, ⛵ is only the boat)
     assert lines[-2:] == [f"⏳ **0%** <#{500 + u}>" for u in sorted([A, buddy])]
     e_a = await bot.repos.enrollments.for_member_week(GUILD, A, W1)
     assert f"mf:bd:boat:{W1}:{A}" in ids(msg.view)                                    # ⛵ My Boat
@@ -117,6 +117,10 @@ async def test_crew_goals_then_boat_rank_after_pairing_and_hourly_refresh(bot):
     lines = (await card(bot, A))[1].embed.description.split("\n")
     crew = next(x for x in lines if x.startswith("⛵ **Your Boat"))
     assert not crew.endswith("Crew 0%")                                      # their goal counts
+    await bot.repos.checkins.publish(enrollment_id=e_a.id, local_date=W1.monday, required=True,
+                                     submitted_at=chi(2027, 1, 4, 16), on_time=True, entries=[], goal_ids={})
+    names = (await bot.tracker_svc.team_lines(e_a, bot.clock.now()))[1:]
+    assert any(x.startswith("✅ ") and x.endswith(f"<#{500 + A}>") for x in names) and "⛵" not in "".join(names)
     assert "🥈 2nd**" in crew              # the other boat is ahead
     assert e_a.id
 
