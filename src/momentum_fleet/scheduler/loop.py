@@ -354,7 +354,7 @@ class Worker:
             "pod_invite": self._pod_invite, "reminder": self._reminder, "qg_due": self._quick_due,
             "reminder_panel": self._reminder_panel, "monthly": self._monthly,
             "delete_msg": self._delete_msg, "boats_post": self._boats_post,
-            "crew_news": self._crew_news,
+            "crew_news": self._crew_news, "qg_soon": self._quick_soon,
         }
         try:
             handler = handlers.get(item.kind)
@@ -456,6 +456,10 @@ class Worker:
     async def _quick_due(self, item: OutboxItem) -> int:
         # one may still be queued from before 2026-12-20: quick_board.tick rings for due goals now
         raise notify.SkipDelivery("goal pings come from the shared card now")
+
+    async def _quick_soon(self, item: OutboxItem) -> int:
+        from ..ui.quick_board import send_soon
+        return await send_soon(self.bot, item.dedupe_key, item.payload)
 
     async def _reminder_panel(self, item: OutboxItem) -> int:
         # one may still be queued from before 2026-12-20: the panel now moves when someone uses quick goals

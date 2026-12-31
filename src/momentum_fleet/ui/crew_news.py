@@ -1,7 +1,8 @@
 """📻 Crew News (owner request 2026-12-30): a few minutes to listen to, under Monday's results, with a play button.
 
 Off until ``features.crew_news`` is true and GOOGLE_TTS_KEY is set. No audio (no key, limit reached, Google down) just
-means no show that week: the pictures are posted before it. Members can leave: their name and words are never used.
+means no show that week: the pictures are posted before it. Members who ask the owner to be left out (members.
+crew_news_off) never have their name or words in it; there's no button for it (owner 2026-12-30).
 """
 
 from __future__ import annotations
@@ -16,11 +17,9 @@ import discord
 from ..domain import crew_news as rules
 from ..domain.calendar import WeekId
 from ..services.voice_svc import VoiceError, speak
-from . import components as c
 from . import notify
 from .review_ui import POST as REVIEW_POST
 from .review_ui import QUESTIONS
-from .router import reply, route
 
 if TYPE_CHECKING:
     from ..bot import MomentumBot
@@ -29,10 +28,6 @@ log = logging.getLogger(__name__)
 
 REF = "crew_news"
 TEXT = "📻 **Crew News · Week {n}**\nPress play and hear how our week went."
-LEAVE = "Leave me out"
-OUT = ("🔇 **You're left out of Crew News.** Your name and your words won't be in the next ones. "
-       "Tap **Leave me out** again any time to come back.")
-BACK = "📻 **You're back in Crew News.** Tap **Leave me out** again if you change your mind."
 
 
 def _answers(msg) -> dict[str, str]:
@@ -124,12 +119,6 @@ def audio_file(week: WeekId, audio: bytes) -> discord.File:
     return discord.File(io.BytesIO(audio), f"crew-news-week-{week.iso_week}.mp3")
 
 
-def view() -> discord.ui.View:
-    v = c.view()
-    c.button(v, LEAVE, c.cid("news", "out"), emoji="🔇")
-    return v
-
-
 async def post(bot: MomentumBot, week: WeekId) -> int:
     """Post the show once, without a sound, in the channel of Monday's results."""
     gid = bot.cfg.guild.guild_id
@@ -140,7 +129,7 @@ async def post(bot: MomentumBot, week: WeekId) -> int:
     show = await make(bot, week)
     if show is None:
         raise notify.SkipDelivery("nobody had goals that week")
-    msg = await channel.send(TEXT.format(n=week.iso_week), files=[audio_file(week, show[1])], view=view(), silent=True,
+    msg = await channel.send(TEXT.format(n=week.iso_week), files=[audio_file(week, show[1])], silent=True,
                              allowed_mentions=notify.NO_MENTIONS)
     await bot.repos.messages.put(gid, REF, str(week), channel.id, msg.id, bot.clock.now())
     return msg.id
@@ -155,11 +144,3 @@ async def preview(bot: MomentumBot, week: WeekId) -> dict:
     if show is None:
         return {"content": "📻 Nobody had goals that week."}
     return {"content": "📻 **PREVIEW — not posted**", "files": [audio_file(week, show[1])]}
-
-
-@route("news", "out")
-async def leave(bot, interaction, args) -> None:
-    gid, uid = interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id
-    off = uid not in await bot.repos.members.news_off(gid)
-    await bot.repos.members.set_news_off(gid, uid, off, bot.clock.now())
-    await reply(interaction, OUT if off else BACK)

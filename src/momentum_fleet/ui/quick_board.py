@@ -20,7 +20,7 @@ Everything that changes a card runs under ``bot.quick_lock``; the functions here
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -32,7 +32,7 @@ from ..domain.quick_list import day_of
 from ..domain.themes import EMPTY_SQUARE
 from ..render.layout import AVATARS, NAMES
 from ..texts.reminders import INVITE, PANEL
-from . import as_member, crew_pings
+from . import as_member, crew_pings, notify
 from . import components as c
 from .publisher import NO_MENTIONS
 
@@ -64,6 +64,8 @@ JOINED = "🤝 **{name}** joined 👀"
 CLOSED_MANY = "🎉 **{people} of you finished {goals} goals** · {when}"
 CLOSED_ONE = "🎉 **{name}** finished {goals} goal{s} · {when}"
 DUE_PING = "⏰ <@{uid}> · {what}"
+SOON = timedelta(minutes=30)             # the private reminder before 🔴 Finish by (owner 2026-12-30)
+SOON_PING = "⏰ **{n} quick goal{s} left.** You have until <t:{at}:t>.{where}"
 TIME_UP = "⏱️ Time's up! {who}"
 
 
@@ -478,6 +480,36 @@ async def _ring_due(bot: MomentumBot, card: QuickCard, board: QuickBoard | None)
         channel_id = board.channel_id if board else card.channel_id
         if channel_id:
             await _ring(bot, card.guild_id, channel_id, DUE_PING.format(uid=card.user_id, what=what), [card.user_id])
+
+
+# ------------------------------------------------------------------ the reminder before 🔴 Finish by
+
+
+async def queue_soon(bot: MomentumBot, card: QuickCard) -> None:
+    """One private reminder, SOON before their finish time. Not when that's already here: they just picked it."""
+    now = bot.clock.now()
+    if not card.finish_by or card.finish_by - SOON.total_seconds() <= now.timestamp():
+        return
+    at = datetime.fromtimestamp(card.finish_by, UTC)
+    await bot.repos.outbox.enqueue(dedupe_key=f"qgsoon:{card.id}:{card.finish_by}", kind="qg_soon", now=now,
+                                   guild_id=card.guild_id, due=at - SOON, not_after=at,
+                                   payload={"card_id": card.id, "finish_by": card.finish_by})
+
+
+async def send_soon(bot: MomentumBot, key: str, payload: dict) -> int:
+    """With a sound, in their own private reminders; it goes away an hour after the finish time."""
+    card = await bot.repos.quick_cards.get(int(payload["card_id"]))
+    if (card is None or card.finish_by != payload["finish_by"] or card.summary_at or card.dropped or card.deleted_at
+            or not card.open_goals):
+        raise notify.SkipDelivery("finished, or the finish time changed")
+    s = await bot.repos.guilds.get(card.guild_id)
+    quick, n = s.channels.get("quick_goals") if s else None, len(card.open_goals)
+    msg_id = await notify.to_goals_channel(bot, card.user_id, SOON_PING.format(
+        n=n, s="" if n == 1 else "s", at=card.finish_by, where=f" <#{quick}>" if quick else ""), silent=False)
+    await bot.repos.outbox.enqueue(dedupe_key=f"{key}:gone", kind="delete_msg", guild_id=card.guild_id,
+                                   now=bot.clock.now(), due=datetime.fromtimestamp(card.finish_by, UTC) + timedelta(hours=1),
+                                   payload={"user_id": card.user_id, "keys": [key]})
+    return msg_id
 
 
 # ------------------------------------------------------------------ every minute

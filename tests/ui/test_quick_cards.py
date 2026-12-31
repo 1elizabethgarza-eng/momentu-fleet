@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 import discord
 import pytest
 from test_checkin_post import HookChannel
-from test_flows import GUILD, USER, FakeInteraction, enroll_via_ui, ids
+from test_flows import GUILD, PERSONAL, USER, FakeInteraction, enroll_via_ui, ids
 from test_phase3_flows import SUN_9AM, make_bot, posts, tick_at
 from test_reminders import QuickChannel
 
@@ -532,6 +532,51 @@ async def test_finish_by_can_change_before_it_passes(bot):
     assert (await mine(bot)).finish_by == before
     await save(bot, by="", more=True)
     assert (await mine(bot)).finish_by is None
+
+
+def soon(bot):
+    return [m for m in posts(bot, PERSONAL) if "quick goal" in (m.content or "")]
+
+
+async def test_one_private_reminder_before_the_finish_time(bot):
+    """Owner 2026-12-30: "For the quick goals I like the reminder"."""
+    await enroll_via_ui(bot)
+    await at(bot, 9)
+    await save(bot, "Laundry\nEmails\nGym", by="5 pm")
+    await press(bot, f"mf:qg:tick:{(await mine(bot)).id}", values=["1"])
+    await at(bot, 16, 29)
+    await bot.worker.tick()
+    assert not soon(bot)
+    for minute in (30, 31, 50):
+        await at(bot, 16, minute)
+        await bot.worker.tick()
+    (m,) = soon(bot)
+    five = (await mine(bot)).finish_by
+    assert f"**2 quick goals left.** You have until <t:{five}:t>." in m.content and not m.silent
+    assert "Laundry" not in m.content and "Emails" not in m.content and not rings(bot)
+    await at(bot, 18, 1)
+    await bot.worker.tick()
+    assert not soon(bot)                                      # and it cleans up after itself
+
+
+async def test_no_reminder_when_it_is_not_needed(bot):
+    await enroll_via_ui(bot)
+    await at(bot, 9)
+    await save(bot, "Laundry", by="5 pm")
+    await save(bot, by="7:30 pm", more=True)                  # moved: nothing at 4:30
+    await at(bot, 16, 30)
+    await bot.worker.tick()
+    assert not soon(bot)
+    await press(bot, f"mf:qg:tick:{(await mine(bot)).id}", values=["1"])
+    await at(bot, 19, 0)                                      # finished: nothing at 7:00
+    await bot.worker.tick()
+    assert not soon(bot)
+    await at(bot, 9, day=5)
+    await save(bot, "Dishes")                                 # no finish time
+    await at(bot, 20, day=5)
+    await save(bot, by="8:20 pm", more=True)                  # picked minutes before
+    await bot.worker.tick()
+    assert not soon(bot)
 
 
 async def test_a_goal_can_ring_after_the_finish_time(bot):

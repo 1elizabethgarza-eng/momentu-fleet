@@ -283,6 +283,7 @@ async def _add(bot, interaction) -> tuple[QuickCard, str | None]:
             card.goals.append(QuickGoal(card.next_id(), i.what, int(i.due.timestamp()) if i.due else None, round=rnd,
                                         coming=i.photo))
         await _changed(bot, card, interaction.channel_id)
+        await qb.queue_soon(bot, card)
     notes = [NO_TIMER.format(what=i.what) for i in items[:room] if i.late]
     if len(items) > room:
         notes.append(SOME_LEFT_OUT.format(n=len(items) - room, max=MAX_GOALS))

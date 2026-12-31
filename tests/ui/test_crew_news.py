@@ -1,4 +1,4 @@
-"""📻 Crew News on Mondays: off by default, once a week, never over the limit, and members can leave (owner 2026-12-30)."""
+"""📻 Crew News on Mondays: off by default, once a week, never over the limit, members can be left out (owner 2026-12-30)."""
 
 import base64
 import dataclasses
@@ -8,8 +8,7 @@ import aiohttp
 import discord
 import pytest
 from test_boats_post import WEEK_CH, one_channel, posts
-from test_buddy_flows import GUILD, W1, A, B, C, D, bot, chi, press, report, tick_at
-from test_flows import ids
+from test_buddy_flows import GUILD, W1, A, B, C, D, bot, chi, report, tick_at
 
 from momentum_fleet.config import load
 from momentum_fleet.services import voice_svc
@@ -79,7 +78,7 @@ async def test_monday_show_under_the_pictures_once(bot, google):  # noqa: F811
     assert m.silent and m.content == "📻 **Crew News · Week 1**\nPress play and hear how our week went."
     [mp3] = m.files
     assert mp3.filename == "crew-news-week-1.mp3" and mp3.fp.read() == b"ID3 sound"
-    assert ids(m.view) == ["mf:news:out"]
+    assert not m.view                                                  # no buttons (owner 2026-12-30)
     assert "Ana said: I walked every day." in text and "Ana, you are not alone" in text and "secret" not in text
     assert await bot.repos.voice_usage.used("2027-01") == len(text.encode())
 
@@ -102,10 +101,10 @@ async def test_leaving_removes_name_and_words(bot, google):  # noqa: F811
     await ready(bot)
     await review(bot, A, went_well="My private win")
     assert "Ana" in (await crew_news.make(bot, W1))[0]
-    assert "left out" in (await press(bot, "mf:news:out", A)).last()
+    await bot.repos.members.set_news_off(GUILD, A, True, bot.clock.now())        # they told the owner
     text, _ = await crew_news.make(bot, W1)
     assert "Ana" not in text and "private win" not in text and "See you next Monday" in text
-    assert "back in Crew News" in (await press(bot, "mf:news:out", A)).last()
+    await bot.repos.members.set_news_off(GUILD, A, False, bot.clock.now())
     assert "My private win" in (await crew_news.make(bot, W1))[0]
 
 

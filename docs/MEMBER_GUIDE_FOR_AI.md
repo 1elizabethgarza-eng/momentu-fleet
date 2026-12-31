@@ -198,6 +198,7 @@ It's posted with the name and picture of whoever starts it; when others join, th
 - **🔴 Finish by** (optional, in the same box where you add your goals): your own finish time for the day, like "5 pm". If
   something is left by then, 🔴 shows by your name on who-checked-in; finish them all and it turns into 💯. To change it,
   tap **✅ My goals** → **📝 Add** before that time (you don't have to add a goal). It's just for that day. Empty = 4 AM.
+  If goals are still open 30 minutes before your time, you get one private reminder. Finished already? No reminder.
   The times on single goals still ring as usual, even after it.
 - **👀 See goals**: a quick peek at what everyone is working on, or got done.
 - **📷 Add photo** (optional, in ✅ My goals): show that you really did it. The card only shows a small count like 📷 2;
