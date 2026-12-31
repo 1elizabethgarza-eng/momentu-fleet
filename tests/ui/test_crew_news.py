@@ -8,7 +8,8 @@ import aiohttp
 import discord
 import pytest
 from test_boats_post import WEEK_CH, one_channel, posts
-from test_buddy_flows import GUILD, W1, A, B, C, D, bot, chi, report, tick_at
+from test_buddy_flows import GUILD, W1, A, B, C, D, bot, chi, press, report, tick_at
+from test_flows import ids
 
 from momentum_fleet.config import load
 from momentum_fleet.services import voice_svc
@@ -78,7 +79,7 @@ async def test_monday_show_under_the_pictures_once(bot, google):  # noqa: F811
     assert m.silent and m.content == "📻 **Crew News · Week 1**\nPress play and hear how our week went."
     [mp3] = m.files
     assert mp3.filename == "crew-news-week-1.mp3" and mp3.fp.read() == b"ID3 sound"
-    assert not m.view                                                  # no buttons (owner 2026-12-30)
+    assert ids(m.view) == ["mf:news:out"] and m.view.children[0].label == "Opt out"
     assert "Ana said: I walked every day." in text and "Ana, you are not alone" in text and "secret" not in text
     assert await bot.repos.voice_usage.used("2027-01") == len(text.encode())
 
@@ -101,10 +102,23 @@ async def test_leaving_removes_name_and_words(bot, google):  # noqa: F811
     await ready(bot)
     await review(bot, A, went_well="My private win")
     assert "Ana" in (await crew_news.make(bot, W1))[0]
-    await bot.repos.members.set_news_off(GUILD, A, True, bot.clock.now())        # they told the owner
+    s = await bot.repos.guilds.get(GUILD)
+    s.admin_user_ids = {D}
+    await bot.repos.guilds.save(s, bot.clock.now())
+
+    def told():
+        return [m.content for m in bot.channels[500 + D].messages.values() if "Crew News" in (m.content or "")]
+    i = await press(bot, "mf:news:out", A)
+    assert "You're out" in i.last()
+    await press(bot, "mf:news:out", A)                                 # twice by accident: still out, one message
+    await bot.worker.tick()
+    [line] = told()
+    assert f"<@{D}>" in line and "opted out" in line and f"<@{A}>" not in line
     text, _ = await crew_news.make(bot, W1)
     assert "Ana" not in text and "private win" not in text and "See you next Monday" in text
-    await bot.repos.members.set_news_off(GUILD, A, False, bot.clock.now())
+    assert "back in" in (await press(bot, "mf:news:back", A)).last()
+    await bot.worker.tick()
+    assert len(told()) == 2 and "is back" in told()[1]
     assert "My private win" in (await crew_news.make(bot, W1))[0]
 
 
