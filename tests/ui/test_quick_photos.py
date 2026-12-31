@@ -17,19 +17,26 @@ from momentum_fleet.ui.router import dispatch
 
 @pytest.fixture
 def send(bot, monkeypatch):  # noqa: F811
-    async def upload(goal, data=None, user=USER, card_of=USER):
+    async def upload(goal, data=None, user=USER, card_of=USER, old_form=False):
         data = photo((3000, 2000)) if data is None else data
 
         async def fetch(interaction, att):
-            return data
+            return broken.get(int(att["id"]) - 70, data)
         monkeypatch.setattr(podcast_ui, "fetch_attachment", fetch)
         i = FakeInteraction(f"mf:qg:phup:{(await mine(bot, card_of)).id}", modal=True, fields={}, user=user)
         i.channel_id, i.channel = QUICK, bot.channels[QUICK]
-        i.data["components"] = [{"type": 18, "component": {"type": 3, "custom_id": "goal", "values": [str(goal)]}},
-                                {"type": 18, "component": {"type": 19, "custom_id": "photo", "values": ["7"]}}]
-        i.data["resolved"] = {"attachments": {"7": {"id": "7", "filename": "a.png", "size": len(data)}}}
+        spots = [goal] if isinstance(goal, int) else goal                            # several at once
+        i.data["components"] = [{"type": 18, "component": {"type": 19, "custom_id": f"p{g}", "values": [str(70 + g)]}}
+                                for g in spots]
+        if old_form:
+            i.data["components"] = [{"type": 18, "component": {"type": 3, "custom_id": "goal", "values": [str(goal)]}},
+                                    {"type": 18, "component": {"type": 19, "custom_id": "photo",
+                                                               "values": [str(70 + goal)]}}]
+        i.data["resolved"] = {"attachments": {str(70 + g): {"id": str(70 + g), "filename": "a.png", "size": len(data)}
+                                              for g in spots}}
         assert await dispatch(bot, i)
         return i
+    broken = upload.broken = {}
     return upload
 
 
@@ -43,10 +50,10 @@ async def test_a_photo_is_counted_on_the_card_and_opened_privately(bot, send):  
     await tick_goals(bot, 2)
     i = await press(bot, "mf:qg:ph:1")
     modal = i.response.calls[0][1]["modal"]
-    chosen = [o.label for o in modal.children[0].component.options if o.default]
-    assert modal.custom_id == "mf:qg:phup:1" and chosen == ["Laundry"]           # the finished one without a photo
+    assert modal.custom_id == "mf:qg:phup:1" and [x.text for x in modal.children] == ["Kitchen", "Laundry", "Plan"]
+    assert not any(x.component.required for x in modal.children) and len(modal.children[0].description) <= 100
     i = await send(2)
-    assert i.edited[-1]["content"] == "📷 Photo added to **Laundry**." and "✅ ~~Laundry~~ 📷" in i.last()
+    assert i.edited[-1]["content"] == "📷 Photo added. **Laundry** is checked off! ✅" and "✅ ~~Laundry~~ 📷" in i.last()
     (m,) = posts(bot, QUICK)
     assert "**Liz** · 1/3 · 📷 1" in m.embed.description and not m.files         # the picture isn't in the channel
     with Image.open(quick_photos.folder(bot) / "1-2.jpg") as im:
@@ -58,6 +65,35 @@ async def test_a_photo_is_counted_on_the_card_and_opened_privately(bot, send):  
     assert sent["ephemeral"] and len(sent["files"]) == 1 and "view" not in sent   # just for who tapped
     assert sent["embeds"][0].description == "✅ Laundry" and sent["embeds"][0].image.url == "attachment://photo0.jpg"
     assert len(posts(bot, QUICK)) == 1                                            # nothing new, nobody pinged
+
+
+async def test_several_photos_in_one_go(bot, send):  # noqa: F811
+    """Owner 2026-12-30: "select the goal and then put the picture and then go back"."""
+    await add(bot, "Kitchen\nGym 📷\nPlan\nRead")
+    send.broken[3] = b"nope"
+    i = await send([1, 2, 3])
+    note = i.edited[-1]["content"]
+    assert note.startswith("📷 Photos added. **Kitchen, Gym** are checked off! ✅")
+    assert "couldn't use the photo for Plan" in note
+    assert files(bot) == ["1-1.jpg", "1-2.jpg"] and "⬜ Plan" in i.last() and "⬜ Read" in i.last()
+    assert "**Liz** · 2/4" in posts(bot, QUICK)[0].embed.description
+    modal = (await press(bot, "mf:qg:ph:1")).response.calls[0][1]["modal"]
+    assert [x.text for x in modal.children] == ["Plan", "Read"]                    # only what's still missing one
+    assert "at least one goal" in (await send([])).last()
+    await send(4, old_form=True)                                                  # a form opened before the update
+    assert (await mine(bot)).goal(4).photo and (await mine(bot)).goal(4).done
+
+
+async def test_a_long_list_asks_which_goals_first(bot, send):  # noqa: F811
+    await add(bot, "\n".join(f"G{n}" for n in range(1, 8)))
+    i = await press(bot, "mf:qg:ph:1")
+    (name, kw), = [x for x in i.response.calls if "view" in x[1]]
+    pick, back = kw["view"].children
+    assert name != "modal" and len(pick.options) == 7 and (pick.min_values, pick.max_values) == (1, 5)
+    modal = (await press(bot, pick.custom_id, values=["2", "7"])).response.calls[0][1]["modal"]
+    assert [x.text for x in modal.children] == ["G2", "G7"]
+    assert "belong to someone else" in (await press(bot, pick.custom_id, values=["2"], user=OTHER)).last()
+    assert "⬜ G1" in (await press(bot, back.custom_id)).last()
 
 
 async def test_no_photos_no_button(bot):  # noqa: F811
@@ -133,14 +169,15 @@ async def test_the_card_with_names_counts_photos_too(named, send):  # noqa: F811
     await add(named, "A\nB")
     await send(1)
     (m,) = posts(named, QUICK)
-    assert "**Liz** · 0/2 · 📷 1" in m.embed.description and m.username == "Liz"
+    assert "**Liz** · 1/2 · 📷 1" in m.embed.description and m.username == "Liz"
     assert io.BytesIO((quick_photos.folder(named) / "1-1.jpg").read_bytes()).read(2) == b"\xff\xd8"
 
 
 async def test_photo_proof_no_photo_no_check_mark(bot, send):  # noqa: F811
     """Owner 2026-12-21: if it isn't checked off, the others see it at a glance."""
     label, _by, clears = (await press(bot, "mf:qg:new")).response.calls[0][1]["modal"].children
-    assert "(photo)" in label.description and len(label.description) <= 100      # stays above the box while typing
+    assert "like: Gym 3 pm" in label.description and "📷" in label.component.placeholder
+    assert _by.description.startswith("One deadline for all your goals") and len(_by.description) <= 100
     assert "4 AM your time" in clears.content
     i = await add(bot, "Gym 3 pm (photo)\nRead")
     assert "⬜ Gym · <t:" in i.last() and i.last().count("📷 photo coming") == 1
@@ -151,7 +188,7 @@ async def test_photo_proof_no_photo_no_check_mark(bot, send):  # noqa: F811
     assert "**Liz** · 1/2 · 📷 0/1" in m.embed.description
     assert i.edited[-1]["view"].children[0].options[0].description == quick_ui.OWED
     modal = (await press(bot, "mf:qg:ph:1")).response.calls[0][1]["modal"]
-    assert [o.label for o in modal.children[0].component.options if o.default] == ["Gym"]
+    assert [x.text for x in modal.children] == ["Gym", "Read"]
     i = await send(1)
     assert i.edited[-1]["content"] == "📷 Photo added. **Gym** is checked off! ✅"
     m = posts(bot, QUICK)[0]

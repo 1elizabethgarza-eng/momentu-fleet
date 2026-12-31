@@ -2,7 +2,7 @@
 
 * **🎯 Add your goals and join**: one box, one goal per line, with an optional time at the end ("Laundry 3 pm").
 * **✅ My goals**: the member's own list, just for them: tick what's done, remove, 📝 Add, ↪️ bring back yesterday's
-  unfinished goals, 📷 Add photo (optional, ui/quick_photos.py), 🏁 Finish my day, 🔕 Pings.
+  unfinished goals, 📷 Add photos (optional, ui/quick_photos.py), 🏁 Done for today, 🔕 Pings.
 * **👀 See goals**: a private peek at everyone's goals. **⏱️ Sprint**: start one, or join the one that's running.
 * Up to 25 goals at a time (Discord's tick list shows 25); the day is the member's own, from 4 AM to 4 AM.
 Writing plain text in quick-goals still works: the card is optional.
@@ -36,14 +36,14 @@ SEE_MAX = 10            # 👀 See goals: goals listed per person
 ADD_TITLE = "Quick goals"
 LIST_LABEL = "Your goals, one per line"
 # Above the box, so it stays while they type (owner 2026-12-21); Discord allows 100 characters.
-LIST_HELP = "Want a ping? Add a time. Posting photo proof? Add 📷 or (photo). Example: Gym 3 pm (photo)"
+LIST_HELP = "Just type them. Want a ping? Add a time, like: Gym 3 pm"
 # In the box, not on the card (owner 2026-12-21).
 CLEARS = "-# 🕓 Goals clear at 4 AM your time. Next time, you can bring back the unfinished ones."
 SOME_PLACEHOLDER = "Or pick only some…"
 LEFT = "**↪️ You have {goals} left from before:**"
 # Their own finish time for the day (owner 2026-12-28), with the same 🔴 that shows up on who-checked-in.
 BY_LABEL = "🔴 Finish by (optional)"
-BY_HELP = "Not all done by then? 🔴 shows by your name on who-checked-in. Empty = 4 AM your time."
+BY_HELP = "One deadline for all your goals. Not done by then? You get 🔴 in who-checked-in. Empty = 4 AM."
 BY_PLACEHOLDER = "Example: 5 pm"
 BY_LINE = "-# 🔴 Finish by <t:{at}:t>"
 BY_PASSED = "-# 🔴 Your finish time (<t:{at}:t>) passed. Finish them all for 💯!"
@@ -65,12 +65,12 @@ NO_WHAT = "Tell me what the goal is. 🙂"
 DONE_PLACEHOLDER = "✅ Tick what you finished…"
 REMOVE_PLACEHOLDER = "🗑️ Remove a goal…"
 OWED = "📷 Needs its photo first"
-PHOTO_FIRST = "📷 **{what}** needs its photo first. Tap **📷 Add photo** below and it's checked off."
+PHOTO_FIRST = "📷 **{what}** needs its photo first. Tap **📷 Add photos** below and it's checked off."
 NOT_YOURS = "Those goals belong to someone else. 🙂"
 NOT_ON = "You're not on the card yet. Tap **🎯 Add your goals and join**. 🙂"
 CLOSED = "You finished your day. 🏁 See you tomorrow!"
 GONE = "That card is finished. Tap **🎯 Add your goals and join** to start a new one."
-FINISH_ASK = "Finish your day with **{done}/{n}**?"
+FINISH_ASK = "Done for today with **{done}/{n}**? Your list closes until tomorrow."
 SPRINT_ASK = "⏱️ How long?"
 SPRINT_IN = "⏱️ You're in! Ends <t:{end}:R>."
 SPRINT_LEFT = "⏱️ You left the sprint."
@@ -147,7 +147,7 @@ def my_goals(bot: MomentumBot, card: QuickCard, prev: QuickCard | None) -> dict:
         if prev is not None:
             c.button(v, f"Bring back {len(prev.open_goals)}", c.cid("qg", "carry", prev.id), emoji="↪️", row=3)
         if not card.all_done and card.goals:
-            c.button(v, "Finish my day", c.cid("qg", "fin", card.id), emoji="🏁", row=2)
+            c.button(v, "Done for today", c.cid("qg", "fin", card.id), emoji="🏁", row=2)
         if card.shown:
             c.button(v, quick_photos.ADD, c.cid("qg", "ph", card.id), emoji="📷", row=3)
     # at most 3 short buttons per row: a phone cuts longer rows off ("Ti…", owner 2026-12-20)
@@ -422,7 +422,7 @@ async def finish_ask(bot, interaction, args) -> None:
     """Done for the day with goals left: confirm first (a mis-tap can't be undone)."""
     card = await _own_card(bot, interaction, args)
     v = c.view()
-    c.button(v, "Yes, finish", c.cid("qg", "fiy", card.id), style=discord.ButtonStyle.primary, emoji="🏁")
+    c.button(v, "Yes, I'm done", c.cid("qg", "fiy", card.id), style=discord.ButtonStyle.primary, emoji="🏁")
     await reply(interaction, FINISH_ASK.format(done=card.done_count, n=len(card.goals)), view=v)
 
 

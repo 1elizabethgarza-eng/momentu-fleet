@@ -386,7 +386,7 @@ async def test_private_list_buttons_fit_on_a_phone(bot):
     rows = {}
     for b in i.followups[-1]["view"].children[2:]:
         rows.setdefault(b.row, []).append(b.label)
-    assert rows == {2: ["Add", "Finish my day"], 3: ["Bring back 1", "Add photo", "Pings"]}
+    assert rows == {2: ["Add", "Done for today"], 3: ["Bring back 1", "Add photos", "Pings"]}
 
 
 @pytest.fixture

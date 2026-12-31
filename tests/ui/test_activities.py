@@ -76,7 +76,7 @@ async def test_quick_goals_next_to_the_name(live):
     assert await board(live, d, chi(2027, 1, 5, 3, 59)) == [f"{who} · ⚡ 2/4"]
     assert await board(live, d, chi(2027, 1, 5, 4)) == [f"{who} · 🔴 **2/4 unfinished**"]
     assert await board(live, day(5), noon) == [who]                  # another day, another list
-    card.summary_at = noon.isoformat()                               # 🏁 Finish my day
+    card.summary_at = noon.isoformat()                               # 🏁 Done for today
     await cards.save(card, noon)
     assert await board(live, d, noon) == [f"{who} · 🔴 **2/4 unfinished**"]
     for g in card.goals:

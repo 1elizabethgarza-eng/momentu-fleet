@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 import discord
 
 from ..db.repos.quick_cards import QuickCard, QuickGoal
+from ..render.layout import truncate
 from . import components as c
 from . import photos
 from . import quick_board as qb
@@ -30,13 +31,15 @@ log = logging.getLogger(__name__)
 SIDE = 1280
 KEEP_DAYS = 7
 PER_MESSAGE = 10            # Discord's limit of pictures (and embeds) in one message
-ADD, SEE = "Add photo", "Photos"
-WHICH, YOURS = "Which goal?", "Your photo"
-HELP = f"The crew can open it from 👀 See goals. Gone after {KEEP_DAYS} days."
-PICK = "Pick the goal the photo is for. 🙂"
+SPOTS = 5                   # Discord's limit of fields on one screen
+ADD, SEE = "Add photos", "Photos"
+CHOOSE = f"📷 **Which goals do you have photos for?** Pick up to {SPOTS}."
+WHICH = "Pick your goals…"
+HELP = f"A photo checks off its goal. Skip any you want. The crew can see them for {KEEP_DAYS} days."
+PICK = "Add a photo to at least one goal. 🙂"
 BAD = "I couldn't use that photo. JPG and PNG work best."
-SAVED = "📷 Photo added to **{what}**."
-PROOF = "📷 Photo added. **{what}** is checked off! ✅"
+BAD_ONE = "-# I couldn't use the photo for {what}. JPG and PNG work best."
+SAVED = "📷 Photo{s} added. **{what}** {are} checked off! ✅"
 NONE = f"No photos here. They're kept for {KEEP_DAYS} days. 🙂"
 REMOVE = "🗑️ Remove one of my photos…"
 REMOVED = "🗑️ Photo removed."
@@ -62,40 +65,90 @@ def drop(bot: MomentumBot, card: QuickCard, goal: QuickGoal) -> None:
 # ------------------------------------------------------------------ adding
 
 
+def _form(card: QuickCard, goals: list[QuickGoal]) -> discord.ui.Modal:
+    """One spot per goal, all on one screen, none required (owner 2026-12-30: one by one was too many taps)."""
+    m = c.modal(ADD, c.cid("qg", "phup", card.id), [])
+    for n, g in enumerate(goals[:SPOTS]):
+        m.add_item(discord.ui.Label(text=truncate(g.what, 45), description=HELP if n == 0 else None,
+                                    component=discord.ui.FileUpload(custom_id=f"p{g.id}", required=False, min_values=0,
+                                                                    max_values=1)))
+    return m
+
+
+def _waiting(card: QuickCard) -> list[QuickGoal]:
+    """The goals without a photo, in their own order; all of them when each has one (a new photo replaces it)."""
+    return [g for g in card.shown if not g.photo] or card.shown
+
+
 @route("qg", "ph")
 async def add(bot, interaction, args) -> None:
     from .quick_ui import _own_card
     card = await _own_card(bot, interaction, args)
-    goals = card.shown
-    first = min(goals, key=lambda g: (g.photo, not g.owed, not g.done))     # promised with a 📷 first, then done ones
-    m = c.modal(ADD, c.cid("qg", "phup", card.id), [])
-    m.add_item(c.modal_select(WHICH, "goal", [(g.what, str(g.id)) for g in goals], default=str(first.id)))
-    m.add_item(discord.ui.Label(text=YOURS, description=HELP,
-                                component=discord.ui.FileUpload(custom_id="photo", min_values=1, max_values=1)))
-    await interaction.response.send_modal(m)
+    goals = _waiting(card)
+    if not goals:
+        raise UserFacingError(PICK)
+    if len(goals) <= SPOTS:
+        await interaction.response.send_modal(_form(card, goals))
+        return
+    v = c.view()                                              # Discord fits 5 spots on a screen: which ones?
+    v.add_item(discord.ui.Select(
+        custom_id=c.cid("qg", "phpk", card.id), placeholder=WHICH, min_values=1, max_values=SPOTS, row=0,
+        options=[discord.SelectOption(label=truncate(g.what, 100), value=str(g.id), emoji="✅" if g.done else "⬜")
+                 for g in goals[:25]]))
+    c.button(v, "Back", c.cid("qg", "phbk", card.id), emoji="↩️", row=1)
+    await interaction.response.edit_message(
+        content=None, embed=discord.Embed(description=CHOOSE, color=qb.COLOR_OPEN), view=v)
+
+
+@route("qg", "phpk")
+async def picked(bot, interaction, args) -> None:
+    from .quick_ui import _own_card
+    card = await _own_card(bot, interaction, args)
+    chosen = set(c.select_values(interaction))
+    goals = [g for g in card.shown if str(g.id) in chosen]
+    if not goals:
+        raise UserFacingError(PICK)
+    await interaction.response.send_modal(_form(card, goals))
+
+
+@route("qg", "phbk")
+async def back(bot, interaction, args) -> None:
+    from .quick_ui import _own_card, _show
+    await interaction.response.defer()
+    await _show(bot, interaction, await _own_card(bot, interaction, args))
 
 
 @route("qg", "phup")
 async def upload(bot, interaction, args) -> None:
     from .quick_ui import _own_card, _show
     await interaction.response.defer()
-    chosen = c.modal_values(interaction).get("goal", "")
-    if not chosen.isdigit():
-        raise UserFacingError(PICK)
-    photo, _ = await photos.from_form(interaction, "photo", SIDE)
-    if photo is None:
-        raise UserFacingError(BAD)
+    card, values = await _own_card(bot, interaction, args), c.modal_values(interaction)
+    # a form opened before 2026-12-30 has a goal list and one photo
+    spots = {int(values["goal"]): "photo"} if values.get("goal", "").isdigit() else {g.id: f"p{g.id}" for g in card.goals}
+    got, bad = {}, []
+    for goal_id, field in spots.items():
+        photo, failed = await photos.from_form(interaction, field, SIDE)
+        if photo is not None:
+            got[goal_id] = photo
+        elif failed:
+            bad.append(goal_id)
+    if not got:
+        raise UserFacingError(BAD if bad else PICK)
     async with bot.quick_lock:
-        card = await _own_card(bot, interaction, args)
-        goal = card.goal(int(chosen))
-        if goal is None:
+        card = await _own_card(bot, interaction, args)        # it may have changed while the photos came in
+        saved = [g for g in card.goals if g.id in got]
+        if not saved:
             raise UserFacingError(PICK)
         folder(bot).mkdir(parents=True, exist_ok=True)
-        path_of(bot, card, goal).write_bytes(photo)
-        proof, goal.photo = goal.owed, True
-        goal.done = goal.done or proof                         # the photo was all that was missing
+        for g in saved:
+            path_of(bot, card, g).write_bytes(got[g.id])
+            g.photo = g.done = True                           # the photo shows they did it (owner 2026-12-30)
         await _save(bot, card, interaction.channel_id)
-    await _show(bot, interaction, card, (PROOF if proof else SAVED).format(what=goal.what))
+    lines = [SAVED.format(what=", ".join(g.what for g in saved)[:1500], s="" if len(saved) == 1 else "s",
+                          are="is" if len(saved) == 1 else "are")]
+    if missed := [g.what for g in card.goals if g.id in bad]:
+        lines.append(BAD_ONE.format(what=", ".join(missed)[:300]))
+    await _show(bot, interaction, card, "\n".join(lines))
 
 
 async def _save(bot: MomentumBot, card: QuickCard, channel_id: int) -> None:

@@ -105,8 +105,8 @@ cheers each other on. A check-in with zero progress still counts: showing up is 
   (it stays marked late, and being out stays out). The count in its title (like 5/8) is everyone who checked in
   out of everyone due that day.
 - **Quick goals on that list**: if you set quick goals that day, your count is next to your name (⚡ 8/10; ⚡ 💯 when all are
-  done). After your **🔴 Finish by** time (4 AM your time if you didn't pick one), or once you tap 🏁 Finish my
-  day, what's left shows as 🔴 8/10 unfinished and your name moves to the end of the list. No quick goals, no number. It never shows which goals. The link
+  done). After your **🔴 Finish by** time (4 AM your time if you didn't pick one), or once you tap 🏁 Done for
+  today, what's left shows as 🔴 8/10 unfinished and your name moves to the end of the list. No quick goals, no number. It never shows which goals. The link
   under the title opens **quick-goals**.
 - Other buttons: **View Goal Details** and **View History** (or **/history** for past weeks).
 - Lost your card? Use **/tracker** for a link to it.
@@ -194,14 +194,15 @@ It's posted with the name and picture of whoever starts it; when others join, th
   name until then, so the crew sees it at a glance. Can't take the picture after all? Remove the goal and add it again
   without the 📷.
 - **✅ My goals**: your own list, only you see it. Tick what you finished (untick a mistake), remove a goal, **📝 Add**
-  more, or **🏁 Finish my day** if you're done with some left.
-- **🔴 Finish by** (optional, in the same box where you add your goals): your own finish time for the day, like "5 pm". If
+  more, or **🏁 Done for today** to close your list with some left.
+- **🔴 Finish by** (optional, in the same box where you add your goals): one deadline for all your goals that day, like "5 pm". If
   something is left by then, 🔴 shows by your name on who-checked-in; finish them all and it turns into 💯. To change it,
   tap **✅ My goals** → **📝 Add** before that time (you don't have to add a goal). It's just for that day. Empty = 4 AM.
   If goals are still open 30 minutes before your time, you get one private reminder. Finished already? No reminder.
   The times on single goals still ring as usual, even after it.
 - **👀 See goals**: a quick peek at what everyone is working on, or got done.
-- **📷 Add photo** (optional, in ✅ My goals): show that you really did it. The card only shows a small count like 📷 2;
+- **📷 Add photos** (optional, in ✅ My goals): show that you really did it. Your goals are on one screen with a photo spot
+  each: fill in one or several and submit once. A photo checks off its goal. More than 5 goals? First pick which ones. The card only shows a small count like 📷 2;
   anyone curious taps **👀 See goals**, then **📷 Photos**, and only they see the pictures. Nobody is pinged. Photos are
   deleted after 7 days; to remove one sooner, open your own photos and pick it.
 - **⏱️ Sprint**: 10, 20 or 30 minutes together, one at a time. Anyone on the card can start it, the others tap **Join
