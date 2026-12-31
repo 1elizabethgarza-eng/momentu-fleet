@@ -50,5 +50,8 @@ reminder_threads = []
 # Check-ins are posted with the member's own name and picture (through a webhook) instead of the bot's.
 # Needs Manage Webhooks; without it the bot posts as itself.
 checkins_as_member = false
+# 📻 Crew News: a short spoken show under Monday's results. Needs GOOGLE_TTS_KEY in .env (a Google Cloud key that can
+# only be used for Text-to-Speech). The bot stops itself at 50,000 letters a month, far below Google's free amount.
+crew_news = false
 # Members write last week's short review before they confirm a new week's goals.
 review_required = true

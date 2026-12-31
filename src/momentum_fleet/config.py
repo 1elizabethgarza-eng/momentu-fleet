@@ -38,6 +38,8 @@ class AppConfig:
     reminder_threads_all: bool = False               # ... or everyone
     checkins_as_member: bool = False  # check-ins show the member's name and picture; needs Manage Webhooks (12-20)
     online_dots: bool = False         # 🟢 on the quick-goals card; needs the Presence + Server Members intents (12-20)
+    crew_news: bool = False           # 📻 the spoken show under Monday's results; needs GOOGLE_TTS_KEY (owner 2026-12-30)
+    voice_key: str = ""               # secret: never print or log it
     review_required: bool = True      # last week's review before confirming a new week's goals (owner 2026-12-20)
 
     @property
@@ -204,10 +206,13 @@ def load(base_dir: Path | None = None, environ: dict[str, str] | None = None) ->
     if not isinstance(threads, bool | list) or (isinstance(threads, list)
                                                 and not all(type(u) is int for u in threads)):
         raise ConfigError("features.reminder_threads must be true, false or a list of member IDs")
+    crew_news, voice_key = features.get("crew_news", False) is True, get("GOOGLE_TTS_KEY", "") or ""
+    if crew_news and not voice_key:
+        warnings.append("crew_news is ON but GOOGLE_TTS_KEY is not set: there will be no Crew News.")
     themes_path = Path(get("THEMES_PATH", "themes.toml"))
     if not themes_path.is_absolute():
         themes_path = base / themes_path
     return AppConfig(token, env, db_path, dry_run, guild, tuple(warnings), proof_latest_post, themes_path,
                      voice_thread, server_members, frozenset() if isinstance(threads, bool) else frozenset(threads),
                      threads is True, features.get("checkins_as_member", False) is True, online_dots,
-                     features.get("review_required", True) is not False)
+                     crew_news, voice_key, features.get("review_required", True) is not False)

@@ -21,6 +21,7 @@ from .quick_boards import QuickBoardRepo
 from .quick_cards import QuickCardRepo
 from .reach import ReachRepo
 from .voice_notes import VoiceNoteRepo
+from .voice_usage import VoiceUsageRepo
 
 
 @dataclass(frozen=True)
@@ -52,6 +53,7 @@ class Repos:
     monthly: MonthlyRepo
     reach: ReachRepo
     quick_boards: QuickBoardRepo
+    voice_usage: VoiceUsageRepo
 
     @classmethod
     def of(cls, db: Database) -> Repos:
@@ -60,4 +62,4 @@ class Repos:
                    EvidenceRepo(db), WeekThemeRepo(db), StrikeRepo(db), ExemptRepo(db), OutageRepo(db),
                    SnapshotRepo(db), ExceptionRepo(db), RenderStateRepo(db), BuddyRepo(db), IntroRepo(db),
                    VoiceNoteRepo(db), QuickCardRepo(db), PlanRepo(db), MonthlyRepo(db), ReachRepo(db),
-                   QuickBoardRepo(db))
+                   QuickBoardRepo(db), VoiceUsageRepo(db))

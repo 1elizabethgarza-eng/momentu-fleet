@@ -318,9 +318,10 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
                                       quick_channel=s.channels.get("quick_goals")))
 
     @group.command(name="preview-weekly", description="Preview Monday's weekly images privately")
-    @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: last week)")
+    @app_commands.describe(week="ISO week, e.g. 2027-W02 (default: last week)",
+                           crew_news="True = also listen to that week's Crew News")
     @app_commands.check(admin_check)
-    async def preview_weekly(interaction: discord.Interaction, week: str | None = None) -> None:
+    async def preview_weekly(interaction: discord.Interaction, week: str | None = None, crew_news: bool = False) -> None:
         try:
             w = _parse_week(week, WeekId.of(bot.clock.now().date()).prev())
         except ValueError as exc:
@@ -332,6 +333,9 @@ def register_accountability(bot: MomentumBot, group: app_commands.Group, admin_c
         for part in files:
             await interaction.followup.send("🔎 **PREVIEW — not posted**", files=weekly_files([part]), ephemeral=True,
                                             allowed_mentions=NO_MENTIONS)
+        if crew_news:                       # works before the show is turned on: the owner hears it first
+            from . import crew_news as news
+            await interaction.followup.send(ephemeral=True, **await news.preview(bot, w))
 
     @group.command(name="post-voice-call", description="Post the podcast's call for voice notes in the podcast channel now")
     @app_commands.check(admin_check)

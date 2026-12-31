@@ -354,6 +354,7 @@ class Worker:
             "pod_invite": self._pod_invite, "reminder": self._reminder, "qg_due": self._quick_due,
             "reminder_panel": self._reminder_panel, "monthly": self._monthly,
             "delete_msg": self._delete_msg, "boats_post": self._boats_post,
+            "crew_news": self._crew_news,
         }
         try:
             handler = handlers.get(item.kind)
@@ -529,8 +530,24 @@ class Worker:
             await bot.repos.messages.put(bot.cfg.guild.guild_id, "leaderboard", f"{week}:{i}", channel.id, msg.id,
                                          bot.clock.now())
             first = first or msg.id
-        await bot.repos.renders.put(bot.cfg.guild.guild_id, "leaderboard", str(week), h, bot.clock.now())
+        now = bot.clock.now()
+        await bot.repos.renders.put(bot.cfg.guild.guild_id, "leaderboard", str(week), h, now)
+        if bot.cfg.crew_news and bot.cfg.voice_key:     # 📻 the spoken show, under the pictures (owner 2026-12-30)
+            await bot.repos.outbox.enqueue(dedupe_key=f"news:{bot.cfg.guild.guild_id}:{week}", kind="crew_news",
+                                           guild_id=bot.cfg.guild.guild_id, payload={"week": str(week)}, due=now, now=now,
+                                           not_after=now + timedelta(hours=12))
         return first
+
+    async def _crew_news(self, item: OutboxItem) -> int:
+        from ..services.voice_svc import VoiceError
+        from ..ui import crew_news
+        if not self.bot.cfg.crew_news:
+            raise notify.SkipDelivery("Crew News is turned off")
+        try:
+            return await crew_news.post(self.bot, WeekId.parse(item.payload["week"]))
+        except VoiceError as exc:                       # the pictures are up: just no show this week
+            log.warning("No Crew News this week: %s", exc)
+            raise notify.SkipDelivery(f"no audio: {exc}") from None
 
     # ------------------------------------------------------------------ debounced edits
 
