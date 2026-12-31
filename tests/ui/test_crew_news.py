@@ -102,23 +102,14 @@ async def test_leaving_removes_name_and_words(bot, google):  # noqa: F811
     await ready(bot)
     await review(bot, A, went_well="My private win")
     assert "Ana" in (await crew_news.make(bot, W1))[0]
-    s = await bot.repos.guilds.get(GUILD)
-    s.admin_user_ids = {D}
-    await bot.repos.guilds.save(s, bot.clock.now())
-
-    def told():
-        return [m.content for m in bot.channels[500 + D].messages.values() if "Crew News" in (m.content or "")]
-    i = await press(bot, "mf:news:out", A)
-    assert "You're out" in i.last()
-    await press(bot, "mf:news:out", A)                                 # twice by accident: still out, one message
+    before = {cid: len(ch.messages) for cid, ch in bot.channels.items()}
+    for _ in range(2):                                                 # twice by accident: still out
+        assert "You're out" in (await press(bot, "mf:news:out", A)).last()
     await bot.worker.tick()
-    [line] = told()
-    assert f"<@{D}>" in line and "opted out" in line and f"<@{A}>" not in line
+    assert before == {cid: len(ch.messages) for cid, ch in bot.channels.items()}      # nobody is told
     text, _ = await crew_news.make(bot, W1)
     assert "Ana" not in text and "private win" not in text and "See you next Monday" in text
     assert "back in" in (await press(bot, "mf:news:back", A)).last()
-    await bot.worker.tick()
-    assert len(told()) == 2 and "is back" in told()[1]
     assert "My private win" in (await crew_news.make(bot, W1))[0]
 
 

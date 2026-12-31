@@ -2,7 +2,7 @@
 
 Off until ``features.crew_news`` is true and GOOGLE_TTS_KEY is set. No audio (no key, limit reached, Google down) just
 means no show that week: the pictures are posted before it. Members can opt out (members.
-crew_news_off) never have their name or words in it: they tap Opt out, and the owner gets a message (owner 2026-12-30).
+crew_news_off) never have their name or words in it: one tap on Opt out, and nobody is told (owner 2026-12-30).
 """
 
 from __future__ import annotations
@@ -32,8 +32,6 @@ REF = "crew_news"
 TEXT = "📻 **Crew News · Week {n}**\nPress play and hear how our week went."
 OUT = "👍 **You're out of Crew News.** Your name and your words won't be in the next ones."
 BACK = "📻 **You're back in Crew News.**"
-TELL_OUT = "📻 **{name}** opted out of Crew News. It's done, you don't need to do anything."
-TELL_BACK = "📻 **{name}** is back in Crew News. It's done, you don't need to do anything."
 
 
 def _answers(msg) -> dict[str, str]:
@@ -159,22 +157,14 @@ async def preview(bot: MomentumBot, week: WeekId) -> dict:
 
 
 async def _switch(bot: MomentumBot, interaction: discord.Interaction, off: bool) -> None:
-    gid, uid, now = interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id, bot.clock.now()
-    changed = off != (uid in await bot.repos.members.news_off(gid))
-    if changed:
-        await bot.repos.members.set_news_off(gid, uid, off, now)
-    v = c.view()
-    if off:
-        c.button(v, "Put me back in", c.cid("news", "back"))
-    await reply(interaction, OUT if off else BACK, **({"view": v} if off else {}))
-    if not changed:                                 # a second tap: the owner knows already
+    gid, uid = interaction.guild_id or bot.cfg.guild.guild_id, interaction.user.id
+    await bot.repos.members.set_news_off(gid, uid, off, bot.clock.now())
+    if not off:
+        await reply(interaction, BACK)
         return
-    s = await bot.repos.guilds.get(gid)
-    name = (await bot.worker.display_names([uid]))[uid]
-    for admin in sorted(s.admin_user_ids) if s else ():
-        await bot.repos.outbox.enqueue(
-            dedupe_key=f"news-out:{gid}:{uid}:{admin}:{int(off)}:{int(now.timestamp())}", kind="dm", guild_id=gid, due=now, now=now,
-            payload={"user_id": admin, "content": (TELL_OUT if off else TELL_BACK).format(name=name)})
+    v = c.view()
+    c.button(v, "Put me back in", c.cid("news", "back"))
+    await reply(interaction, OUT, view=v)
 
 
 @route("news", "out")
