@@ -44,10 +44,12 @@ LEFT = "**↪️ You have {goals} left from before:**"
 # Their own finish time for the day (owner 2026-12-28), with the same 🔴 that shows up on who-checked-in.
 BY_LABEL = "🔴 Finish by (optional)"
 BY_HELP = "One deadline for all your goals. Not done by then? You get 🔴 in who-checked-in. Empty = 4 AM."
-BY_PLACEHOLDER = "Example: 5 pm"
+BY_PLACEHOLDER = "Example: 5 pm. You can't change it later."
+BY_SET = "🔴 **Finish by {at}** is set for today."
 BY_LINE = "-# 🔴 Finish by <t:{at}:t>"
 BY_PASSED = "-# 🔴 Your finish time (<t:{at}:t>) passed. Finish them all for 💯!"
 BY_LOCKED = "-# 🔴 Your finish time already passed, so it stays. Finish them all for 💯!"
+BY_KEPT = "-# 🔴 Your finish time stays the same. It can't be changed once it's set."
 BY_LATE = "-# 🔴 That finish time isn't left today, so I didn't change it."
 BY_UNREAD = "-# 🔴 I couldn't read that finish time. Tap **📝 Add** and try one like: 5 pm"
 RINGS_AFTER = "-# ⏰ Rings after your finish time: {what}"
@@ -179,43 +181,52 @@ def _by_text(card: QuickCard | None, zone) -> str:
 
 def _set_finish(card: QuickCard, raw: str | None, now: datetime, zone, fresh: bool) -> str | None:
     """🔴 Finish by, from the form; returns a note when it couldn't be used. Once it has passed it stays, unless
-    everything was done and these goals are ``fresh``: they'd be red the moment they're added."""
-    if raw is None:                                           # a form from before 2026-12-28
-        return None
-    raw, same = raw.strip(), raw.strip() == _by_text(card, zone)
+    everything was done and these goals are ``fresh``: they'd be red the moment they're added. Before that it can only
+    be fixed for a few minutes (owner 2026-12-30: "that's the point of this")."""
+    same = raw is None or raw.strip() == _by_text(card, zone)   # None: the form didn't ask, it's locked
     passed = card.finish_by is not None and now.timestamp() >= card.finish_by
     if passed and fresh:
-        card.finish_by = None
+        card.finish_by = card.finish_set_at = None
         passed = False
     if same:
         return None
+    raw = raw.strip()
     if passed:
         return BY_LOCKED
+    if card.finish_locked(now.timestamp()):
+        return BY_KEPT
     if not raw:
-        card.finish_by = None
+        card.finish_by = card.finish_set_at = None
         return None
     item = read_time(raw, now, zone)
     if item is None:
         return BY_UNREAD
     if item.due is None:
         return BY_LATE
+    if card.finish_by is None:                                # fixing it doesn't start the minutes again
+        card.finish_set_at = int(now.timestamp())
     card.finish_by = int(item.due.timestamp())
     return None
 
 
 async def _open_form(bot, interaction, custom_id: str) -> None:
     card, zone = await _today(bot, interaction)
-    await interaction.response.send_modal(_form(custom_id, by=_by_text(card, zone),
-                                                need_goal=card is None or not card.goals))
+    now = bot.clock.now().timestamp()
+    locked = card is not None and card.finish_locked(now) and not (card.all_done and now >= card.finish_by)
+    await interaction.response.send_modal(_form(custom_id, by=_by_text(card, zone), locked=locked,
+                                                need_goal=locked or card is None or not card.goals))
 
 
-def _form(custom_id: str, by: str = "", need_goal: bool = True) -> discord.ui.Modal:
+def _form(custom_id: str, by: str = "", need_goal: bool = True, locked: bool = False) -> discord.ui.Modal:
     m = c.modal(ADD_TITLE, custom_id, [])
     m.add_item(discord.ui.Label(text=LIST_LABEL, description=LIST_HELP, component=discord.ui.TextInput(
         custom_id="list", placeholder=LIST_PLACEHOLDER, max_length=2000, style=discord.TextStyle.paragraph,
         required=need_goal)))                                 # with goals already: they can change only the time
-    m.add_item(discord.ui.Label(text=BY_LABEL, description=BY_HELP, component=discord.ui.TextInput(
-        custom_id="by", placeholder=BY_PLACEHOLDER, default=by or None, max_length=20, required=False)))
+    if locked:
+        m.add_item(discord.ui.TextDisplay(BY_SET.format(at=by)))
+    else:
+        m.add_item(discord.ui.Label(text=BY_LABEL, description=BY_HELP, component=discord.ui.TextInput(
+            custom_id="by", placeholder=BY_PLACEHOLDER, default=by or None, max_length=20, required=False)))
     m.add_item(discord.ui.TextDisplay(CLEARS))
     return m
 

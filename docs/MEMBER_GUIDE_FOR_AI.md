@@ -196,8 +196,9 @@ It's posted with the name and picture of whoever starts it; when others join, th
 - **✅ My goals**: your own list, only you see it. Tick what you finished (untick a mistake), remove a goal, **📝 Add**
   more, or **🏁 Done for today** to close your list with some left.
 - **🔴 Finish by** (optional, in the same box where you add your goals): one deadline for all your goals that day, like "5 pm". If
-  something is left by then, 🔴 shows by your name on who-checked-in; finish them all and it turns into 💯. To change it,
-  tap **✅ My goals** → **📝 Add** before that time (you don't have to add a goal). It's just for that day. Empty = 4 AM.
+  something is left by then, 🔴 shows by your name on who-checked-in; finish them all and it turns into 💯. Pick it
+  carefully: you can fix a typo for 10 minutes (**✅ My goals** → **📝 Add**), then it stays, so it's a real deadline. You can
+  also add it later in the day if you left it empty. It's just for that day. Empty = 4 AM.
   If goals are still open 30 minutes before your time, you get one private reminder. Finished already? No reminder.
   The times on single goals still ring as usual, even after it.
 - **👀 See goals**: a quick peek at what everyone is working on, or got done.

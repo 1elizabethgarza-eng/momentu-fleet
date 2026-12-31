@@ -10,6 +10,7 @@ from ..connection import Database
 from .common import ts
 
 FINISH_GRACE = 10 * 60    # seconds after 🔴 Finish by
+FINISH_FIX = 10 * 60      # seconds to fix a typo in it; then it stays for the day (owner 2026-12-30)
 
 
 @dataclass
@@ -49,6 +50,11 @@ class QuickCard:
     carried: bool = False
     pinged: bool = False
     finish_by: int | None = None    # 🔴 their own finish time, Unix seconds; None = when their day ends, 4 AM
+    finish_set_at: int | None = None
+
+    def finish_locked(self, now: float) -> bool:
+        """Picked more than a few minutes ago (or already passed): it can't be moved or removed."""
+        return self.finish_by is not None and (now >= self.finish_by or now >= (self.finish_set_at or 0) + FINISH_FIX)
 
     @property
     def red_at(self) -> int | None:
@@ -102,7 +108,7 @@ def _card(r) -> QuickCard:
     return QuickCard(r["id"], r["guild_id"], r["user_id"], date.fromisoformat(r["local_date"]), r["name"], goals,
                      r["channel_id"], r["message_id"], r["finished_at"], r["deleted_at"], r["created_at"],
                      r["summary_at"], r["board_id"], r["active_at"], bool(r["dropped"]), bool(r["carried"]),
-                     bool(r["pinged"]), r["finish_by"])
+                     bool(r["pinged"]), r["finish_by"], r["finish_set_at"])
 
 
 class QuickCardRepo:
@@ -148,10 +154,10 @@ class QuickCardRepo:
             await self.db.execute(
                 "UPDATE quick_card SET name = ?, goals_json = ?, channel_id = ?, message_id = ?, finished_at = ?, "
                 "deleted_at = ?, summary_at = ?, board_id = ?, active_at = ?, dropped = ?, carried = ?, pinged = ?, "
-                "finish_by = ?, updated_at = ? WHERE id = ?",
+                "finish_by = ?, finish_set_at = ?, updated_at = ? WHERE id = ?",
                 (card.name, goals, card.channel_id, card.message_id, card.finished_at, card.deleted_at,
                  card.summary_at, card.board_id, card.active_at, int(card.dropped), int(card.carried),
-                 int(card.pinged), card.finish_by, ts(now), card.id))
+                 int(card.pinged), card.finish_by, card.finish_set_at, ts(now), card.id))
 
     async def on_board(self, board_id: int) -> list[QuickCard]:
         """Everyone who was on this shared card, in the order they joined."""

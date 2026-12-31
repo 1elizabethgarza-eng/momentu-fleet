@@ -519,7 +519,38 @@ async def test_finish_by_turns_red_at_their_own_time(bot):
     assert await red(bot)                                     # no finish time: 4 AM
 
 
-async def test_finish_by_can_change_before_it_passes(bot):
+async def test_finish_by_stays_once_it_is_set(bot):
+    """Owner 2026-12-30: "I don't want people to be able to edit the limit easily"."""
+    await enroll_via_ui(bot)
+    await at(bot, 9)
+    await save(bot, "Laundry")                                # left empty: it can still be added later
+    await at(bot, 11)
+    await save(bot, by="5 pm", more=True)
+    five = (await mine(bot)).finish_by
+    await at(bot, 11, 9)
+    await save(bot, by="6 pm", more=True)                     # a typo, fixed in time
+    six = (await mine(bot)).finish_by
+    assert six == five + 3600
+    f = await form(bot)
+    assert "can't change it later" in f["by"].component.placeholder
+    await at(bot, 11, 10)                                     # 10 minutes after the first time, not after the fix
+    for by in ("9 pm", "", "1 pm"):                           # from a form that was still open
+        assert "stays the same" in shown(await save(bot, by=by, more=True)) and (await mine(bot)).finish_by == six
+    f = await form(bot)
+    assert "by" not in f and f["list"].component.required     # not even a box: only the time
+    i = await press(bot, "mf:qg:more")
+    texts = [x.content for x in i.response.calls[0][1]["modal"].children if isinstance(x, discord.ui.TextDisplay)]
+    assert "🔴 **Finish by 6 PM** is set for today." in texts
+    await save(bot, "Dishes", more=True)                      # adding goals still works
+    assert (await mine(bot)).finish_by == six and len((await mine(bot)).goals) == 2
+    await at(bot, 19)
+    await press(bot, f"mf:qg:tick:{(await mine(bot)).id}", values=["1", "2"])
+    assert "by" in await form(bot)                            # all done, and it passed: a new round, a new time
+    await save(bot, "More", by="9 pm", more=True)
+    assert (await mine(bot)).finish_by == six + 3 * 3600
+
+
+async def test_finish_by_can_change_right_away(bot):
     await enroll_via_ui(bot)
     await at(bot, 9)
     await save(bot, "Laundry", by="5 pm")
