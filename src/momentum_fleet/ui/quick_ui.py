@@ -36,7 +36,7 @@ SEE_MAX = 10            # 👀 See goals: goals listed per person
 ADD_TITLE = "Quick goals"
 LIST_LABEL = "Your goals, one per line"
 # Above the box, so it stays while they type (owner 2026-12-21); Discord allows 100 characters.
-LIST_HELP = "Just type them. Want a ping? Add a time, like: Gym 3 pm"
+LIST_HELP = "Just type them. Want a ping? Add a time, like: Gym 3 pm. Only you get pinged."
 # In the box, not on the card (owner 2026-12-21).
 CLEARS = "-# 🕓 Goals clear at 4 AM your time. Next time, you can bring back the unfinished ones."
 SOME_PLACEHOLDER = "Or pick only some…"

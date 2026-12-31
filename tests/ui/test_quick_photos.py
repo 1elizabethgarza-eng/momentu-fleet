@@ -176,7 +176,8 @@ async def test_the_card_with_names_counts_photos_too(named, send):  # noqa: F811
 async def test_photo_proof_no_photo_no_check_mark(bot, send):  # noqa: F811
     """Owner 2026-12-21: if it isn't checked off, the others see it at a glance."""
     label, _by, clears = (await press(bot, "mf:qg:new")).response.calls[0][1]["modal"].children
-    assert "like: Gym 3 pm" in label.description and "📷" in label.component.placeholder
+    assert "Gym 3 pm. Only you get pinged." in label.description and len(label.description) <= 100
+    assert "📷" in label.component.placeholder
     assert _by.description.startswith("One deadline for all your goals") and len(_by.description) <= 100
     assert "4 AM your time" in clears.content
     i = await add(bot, "Gym 3 pm (photo)\nRead")
