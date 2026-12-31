@@ -20,7 +20,7 @@ URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
 VOICE = "en-US-Chirp3-HD-Aoede"
 SPEED = 1.1                      # "a tiny bit faster"
 MONTHLY_LIMIT = 50_000
-TIMEOUT = aiohttp.ClientTimeout(total=60)
+TIMEOUT = aiohttp.ClientTimeout(total=180)      # the longest show takes Google about 50 seconds (measured 2026-12-30)
 
 
 class VoiceError(RuntimeError):
