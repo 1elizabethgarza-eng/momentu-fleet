@@ -2,7 +2,18 @@
 
 import pytest
 
-from momentum_fleet.domain.crew_news import MAX_BYTES, Boat, Person, Review, Week, listed, quote, script, spoken_name
+from momentum_fleet.domain.crew_news import (
+    MAX_BYTES,
+    Boat,
+    Person,
+    Review,
+    Week,
+    listed,
+    quote,
+    script,
+    spoken_name,
+    without,
+)
 
 
 def week(**kw):
@@ -74,3 +85,17 @@ def test_only_words_a_voice_can_read():
     assert len(quote("word " * 100)) <= 171 and quote("word " * 100).endswith("word.")
     assert spoken_name("⚓ Liz ✨") == "Liz" and spoken_name("sue_j | 🌊") == "sue j" and spoken_name("🔥") == ""
     assert listed(["A"]) == "A" and listed(["A", "B", "C"]) == "A, B and C"
+
+
+def test_no_sentence_names_someone_who_opted_out():
+    """Owner 2026-12-30: a friend's review must not bring them back in."""
+    left = {7: {"Ana María ✨"}, 8: {"sue-j"}, 9: set()}
+    keep = "I walked every day."
+    for bad in ("Thanks to Ana!", "ana maria was great.", "I loved ANA's note.", "Sue helped me.", "Sue-J rocks!",
+                "Thanks <@7>!", "<@!9> cheered me on."):
+        assert without(f"{keep} {bad} I read too.", left).split("\n") == [keep, "I read too."], bad
+        assert without(bad, left) == ""
+    for fine in ("Banana bread every day.", "I managed an analysis.", "I pursued it.", "<@77> helped."):
+        assert without(fine, left) == fine
+    assert without("The gym was good.", {1: {"The Rock"}}) and not without("The Rock ran.", {1: {"The Rock"}})
+    assert without("Ana.\nTwo lines", {}) == "Ana.\nTwo lines"

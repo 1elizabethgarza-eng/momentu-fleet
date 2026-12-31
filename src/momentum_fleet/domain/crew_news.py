@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
 MAX_BYTES = 4500          # Google reads at most 5,000 bytes in one request; about 5 minutes
@@ -17,6 +17,7 @@ BOATS_NAMED = 3
 SHOW_PERCENT = 50         # a boat below this gets its place, not its number
 GOOD_SCORE = 70
 JUMP = 5                  # points up from the last week that are worth a mention
+NOT_A_NAME = frozenset("the and not just its you your who mrs miss mister doctor captain big little old new".split())
 CHEERS = {"five": "{a} and {b} shared a high five.", "row": "{a} and {b} rowed together.",
           "fist": "{a} and {b} shared a fist bump."}
 
@@ -68,6 +69,25 @@ def _plain(text: str) -> str:
 def spoken_name(name: str) -> str:
     out = " ".join(re.sub(r"[^\w\s'’.-]", " ", _plain(name).replace("_", " ")).split()).strip(" .-'’")
     return out[:40] if any(ch.isalpha() for ch in out) else ""
+
+
+def _fold(text: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFKD", text.casefold()) if not unicodedata.combining(ch))
+
+
+def without(text: str, left: Mapping[int, Collection[str]]) -> str:
+    """The text without any sentence that names or tags someone who opted out (user id -> what they're called)."""
+    words = set()
+    for name in (n for names in left.values() for n in names):
+        name = _fold(spoken_name(name))
+        first = {name.split(" ")[0], re.split(r"[\W\d_]+", name)[0]}      # "Sue-J" is also "Sue"
+        words |= ({w for w in first if len(w) >= 3 and w not in NOT_A_NAME} | {name}) - {""}
+    names = "|".join(map(re.escape, sorted(words, key=len, reverse=True)))
+    named = re.compile(rf"(?<!\w)(?:{names})(?:s|'s|’s)?(?!\w)") if words else None
+    tagged = re.compile("<@!?(?:" + "|".join(map(str, left)) + ")>") if left else None
+    kept = [s for s in re.split(r"(?<=[.!?])\s+|\n+", text)
+            if not (named and named.search(_fold(s).replace("_", " "))) and not (tagged and tagged.search(s))]
+    return "\n".join(kept)
 
 
 def quote(text: str) -> str:

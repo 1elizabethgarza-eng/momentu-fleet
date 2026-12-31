@@ -107,7 +107,9 @@ async def test_leaving_removes_name_and_words(bot, google):  # noqa: F811
         assert "You're out" in (await press(bot, "mf:news:out", A)).last()
     await bot.worker.tick()
     assert before == {cid: len(ch.messages) for cid, ch in bot.channels.items()}      # nobody is told
+    await review(bot, B, went_well="Ana cheered me on. I slept well.", didnt="Missing Ana")
     text, _ = await crew_news.make(bot, W1)
+    assert "Ben said: I slept well." in text and "Missing" not in text
     assert "Ana" not in text and "private win" not in text and "See you next Monday" in text
     assert "back in" in (await press(bot, "mf:news:back", A)).last()
     assert "My private win" in (await crew_news.make(bot, W1))[0]

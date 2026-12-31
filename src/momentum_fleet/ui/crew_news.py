@@ -47,7 +47,7 @@ def _answers(msg) -> dict[str, str]:
     return out
 
 
-async def _reviews(bot: MomentumBot, week: WeekId, called: dict[int, str]) -> list[rules.Review]:
+async def _reviews(bot: MomentumBot, week: WeekId, called: dict[int, str], left: dict[int, set[str]]) -> list[rules.Review]:
     out, gid = [], bot.cfg.guild.guild_id
     for e in await bot.repos.enrollments.for_week(gid, week):
         ref = await bot.repos.messages.get(gid, REVIEW_POST, str(e.id)) if called.get(e.user_id) and not e.personal else None
@@ -58,8 +58,19 @@ async def _reviews(bot: MomentumBot, week: WeekId, called: dict[int, str]) -> li
             got = _answers(await channel.fetch_message(ref[1]))
         except (discord.HTTPException, KeyError):      # they deleted it: then it isn't in the show either
             continue
-        if got:
+        got = {k: rules.without(text, left) for k, text in got.items()}      # nobody else brings them back in
+        if any(got.values()):
             out.append(rules.Review(called[e.user_id], **got))
+    return out
+
+
+async def _left(bot: MomentumBot, off: set[int]) -> dict[int, set[str]]:
+    """Everyone who opted out and what the crew may call them: server name and intro name."""
+    names = await bot.worker.display_names(sorted(off)) if off else {}
+    out = {}
+    for u in off:
+        intro = await bot.repos.intros.get(bot.cfg.guild.guild_id, u)
+        out[u] = {n for n in (names.get(u), intro.name if intro else None) if n and n != "Member"}
     return out
 
 
@@ -107,7 +118,7 @@ async def gather(bot: MomentumBot, week: WeekId) -> rules.Week | None:
         [rules.Person(called[r.user_id], round(r.progress), r.total > 0 and r.completed == r.total,
                       round(r.progress - before[r.user_id]) if r.user_id in before else None)
          for r in made if called[r.user_id]],
-        await _reviews(bot, week, called), await _cheers(bot, week, called))
+        await _reviews(bot, week, called, await _left(bot, off)), await _cheers(bot, week, called))
 
 
 async def make(bot: MomentumBot, week: WeekId) -> tuple[str, bytes] | None:
